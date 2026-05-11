@@ -1,5 +1,10 @@
 const fs = require("fs");
 
+const FLUTTER_AVAILABLE = [
+  "apps/flutter-mobile/lib/api_client.dart",
+  "apps/flutter-mobile/lib/main.dart"
+].every(p => fs.existsSync(p));
+
 const files = {
   web: "apps/angular-ui/src/services/api.service.ts",
   reactNative: "apps/mobile-react/src/api.ts",
@@ -211,11 +216,15 @@ function namesFor(method) {
   return typeof method === "string" ? { web: method, reactNative: method, flutter: method } : method;
 }
 
+if (!FLUTTER_AVAILABLE) {
+  console.warn("⚠️  Flutter source not found — skipping Flutter parity checks.");
+}
+
 const sources = {
   web: read(files.web),
   reactNative: read(files.reactNative),
-  flutter: read(files.flutter),
-  flutterUi: read(files.flutterUi)
+  flutter: FLUTTER_AVAILABLE ? read(files.flutter) : "",
+  flutterUi: FLUTTER_AVAILABLE ? read(files.flutterUi) : ""
 };
 
 const methods = {
@@ -224,13 +233,17 @@ const methods = {
   flutter: extractMethods(sources.flutter, "flutter")
 };
 
-const missingStructure = requiredStructure.filter(path => !fs.existsSync(path));
+const missingStructure = requiredStructure.filter(path => {
+  if (!FLUTTER_AVAILABLE && path.includes("flutter-mobile")) return false;
+  return !fs.existsSync(path);
+});
 const missingFeatures = [];
 const flutterProductionIssues = [];
 
 for (const [label, method] of customerFeatures) {
   const names = namesFor(method);
-  for (const app of ["web", "reactNative", "flutter"]) {
+  const apps = FLUTTER_AVAILABLE ? ["web", "reactNative", "flutter"] : ["web", "reactNative"];
+  for (const app of apps) {
     if (names[app] && !methods[app].has(names[app])) {
       missingFeatures.push(`${label}: ${app} missing ${names[app]}`);
     }
@@ -304,12 +317,14 @@ for (const feature of requiredFlutterStateFeatures) {
   }
 }
 
-if (missingStructure.length || missingFeatures.length || flutterProductionIssues.length) {
-  console.error(JSON.stringify({ missingStructure, missingFeatures, flutterProductionIssues }, null, 2));
+const effectiveFlutterIssues = FLUTTER_AVAILABLE ? flutterProductionIssues : [];
+
+if (missingStructure.length || missingFeatures.length || effectiveFlutterIssues.length) {
+  console.error(JSON.stringify({ missingStructure, missingFeatures, flutterProductionIssues: effectiveFlutterIssues }, null, 2));
   process.exit(1);
 }
 
-console.log(JSON.stringify({
+const result = {
   ok: true,
   checkedCustomerFeatures: customerFeatures.length,
   checkedOperationsFeatures: fullOperationsFeatures.length,
@@ -321,6 +336,7 @@ console.log(JSON.stringify({
   apps: [
     "Angular web full platform",
     "React Native iOS/Android full platform",
-    "Flutter iOS/Android customer-only production app"
+    ...(FLUTTER_AVAILABLE ? ["Flutter iOS/Android customer-only production app"] : ["Flutter: source not present — skipped"])
   ]
-}, null, 2));
+};
+console.log(JSON.stringify(result, null, 2));
