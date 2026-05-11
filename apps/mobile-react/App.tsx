@@ -1,4 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { NavigationContainer } from "@react-navigation/native";
+import { AuthProvider } from "./src/context/AuthContext";
+import { RootNavigator } from "./src/navigation/RootNavigator";
 import {
   ActivityIndicator,
   Alert,
@@ -82,6 +85,18 @@ Notifications.setNotificationHandler({
 const roleOptions: Role[] = ["driver", "restaurant", "admin", "super_admin", "delivery_admin"];
 
 export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <NavigationContainer>
+          <RootNavigator />
+        </NavigationContainer>
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}
+
+export function LegacyApp() {
   const [token, setToken] = useState("");
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
