@@ -7,4 +7,3 @@ out-tsc/
 .expo/
 ios/Pods/
 ios/build/
-.claude/
