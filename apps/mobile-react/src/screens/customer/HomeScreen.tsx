@@ -13,8 +13,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Toast from "react-native-toast-message";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import { HomeCardSkeleton } from "../../components/Skeleton";
 import { RestaurantSearchResult, TrendingRestaurant } from "../../types";
 import { formatCurrency, TEAL, useOperation } from "../../utils";
 
@@ -126,10 +128,16 @@ export function CustomerHomeScreen() {
     );
     if (result) {
       setCheckoutRestaurant(null);
-      Alert.alert(
-        "Order placed!",
-        `Order #${result.id.slice(-8).toUpperCase()}\nTotal: ${formatCurrency(result.totalPaise)}\nEstimated delivery: ${result.estimatedDeliveryAt ? new Date(result.estimatedDeliveryAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "—"}`
-      );
+      const eta = result.estimatedDeliveryAt
+        ? new Date(result.estimatedDeliveryAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : null;
+      Toast.show({
+        type: "success",
+        text1: `Order placed — ${formatCurrency(result.totalPaise)}`,
+        text2: eta ? `Estimated delivery by ${eta}` : `Order #${result.id.slice(-8).toUpperCase()}`,
+        position: "bottom",
+        visibilityTime: 4000,
+      });
     }
   }
 
@@ -201,7 +209,7 @@ export function CustomerHomeScreen() {
                   : null
               }
             </View>
-            {loading && !refreshing && <ActivityIndicator color="#E23744" style={{ marginVertical: 8 }} />}
+            {searching && <ActivityIndicator color="#E23744" style={{ marginVertical: 8 }} />}
             <Text style={styles.sectionLabel}>
               {showSearch ? `Results (${searchResults!.length})` : "Trending Near You"}
             </Text>
@@ -214,7 +222,11 @@ export function CustomerHomeScreen() {
           : ({ item }) => renderTrending({ item: item as TrendingRestaurant })
         }
         ListEmptyComponent={
-          !loading ? (
+          loading && !refreshing && !showSearch ? (
+            <View>
+              {Array.from({ length: 5 }).map((_, i) => <HomeCardSkeleton key={i} />)}
+            </View>
+          ) : !loading ? (
             <View style={styles.emptyBox}>
               <Text style={styles.emptyIcon}>🍽️</Text>
               <Text style={styles.emptyTitle}>No restaurants found</Text>

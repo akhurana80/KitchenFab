@@ -3,6 +3,7 @@ import { NavigationContainer } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
 import * as Sentry from "@sentry/react-native";
 import { Pressable, Text, View } from "react-native";
+import Toast from "react-native-toast-message";
 import { AuthProvider } from "./src/context/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { OfflineBanner } from "./src/components/OfflineBanner";
@@ -53,6 +54,7 @@ export default function App() {
           <OfflineBanner />
         </NavigationContainer>
       </AuthProvider>
+      <Toast />
     </Sentry.ErrorBoundary>
   );
 }

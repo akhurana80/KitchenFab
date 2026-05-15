@@ -10,8 +10,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import Toast from "react-native-toast-message";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import { UserCardSkeleton } from "../../components/Skeleton";
 import { TEAL, titleCase, useOperation } from "../../utils";
 
 type User = { id: string; phone: string | null; email: string | null; name: string | null; role: string; is_banned: boolean };
@@ -82,10 +84,7 @@ export function AdminUsersScreen() {
             const updated = await api.banUser(token, user.id, !user.is_banned);
             if (updated) {
               updateUserInList(updated);
-              Alert.alert(
-                "Done",
-                `${user.phone ?? user.email ?? "User"} has been ${updated.is_banned ? "banned" : "unbanned"}.`
-              );
+              Toast.show({ type: "success", text1: updated.is_banned ? "User banned" : "User unbanned", text2: user.phone ?? user.email ?? user.id, position: "bottom" });
             }
           });
         },
@@ -102,7 +101,7 @@ export function AdminUsersScreen() {
             const updated = await api.changeUserRole(token, user.id, r);
             if (updated) {
               updateUserInList(updated);
-              Alert.alert("Done", `Role changed to ${titleCase(updated.role)}.`);
+              Toast.show({ type: "success", text1: "Role updated", text2: `Changed to ${titleCase(updated.role)}`, position: "bottom" });
             }
           });
         },
@@ -179,7 +178,11 @@ export function AdminUsersScreen() {
       keyExtractor={item => item.id}
       renderItem={renderUser}
       ListEmptyComponent={
-        !loading ? (
+        loading && !refreshing ? (
+          <View>
+            {Array.from({ length: 6 }).map((_, i) => <UserCardSkeleton key={i} />)}
+          </View>
+        ) : (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyIcon}>👤</Text>
             <Text style={styles.emptyTitle}>No users found</Text>
@@ -187,7 +190,7 @@ export function AdminUsersScreen() {
               {query.trim() ? "Try a different search." : "No users in the system yet."}
             </Text>
           </View>
-        ) : null
+        )
       }
       ListFooterComponent={
         page < totalPages ? (
