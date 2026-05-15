@@ -3,10 +3,10 @@ import { NavigationContainer } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
 import * as Sentry from "@sentry/react-native";
 import { Pressable, Text, View } from "react-native";
-import Toast from "react-native-toast-message";
 import { AuthProvider } from "./src/context/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { OfflineBanner } from "./src/components/OfflineBanner";
+import { ToastProvider } from "./src/components/Toast";
 
 Sentry.init({
   dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? "",
@@ -63,13 +63,14 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, EB
 export default function App() {
   return (
     <AppErrorBoundary>
-      <AuthProvider>
-        <NavigationContainer>
-          <RootNavigator />
-          <OfflineBanner />
-        </NavigationContainer>
-      </AuthProvider>
-      <Toast />
+      <ToastProvider>
+        <AuthProvider>
+          <NavigationContainer>
+            <RootNavigator />
+            <OfflineBanner />
+          </NavigationContainer>
+        </AuthProvider>
+      </ToastProvider>
     </AppErrorBoundary>
   );
 }

@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import Toast from "react-native-toast-message";
+import { Toast } from "../../components/Toast";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { HomeCardSkeleton } from "../../components/Skeleton";
