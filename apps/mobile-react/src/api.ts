@@ -252,6 +252,13 @@ export class ApiClient {
     return this.get<Array<{ id: string; name: string; approval_status: string; onboarding_status: string }>>("/api/v1/restaurants/mine", { token });
   }
 
+  async getRestaurantMenu(token: string, restaurantId: string) {
+    return this.get<Array<{ id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean }>>(
+      `/api/v1/restaurants/${restaurantId}/menu`,
+      { token }
+    );
+  }
+
   async createMenuItem(token: string, restaurantId: string, item: {
     name: string;
     pricePaise: number;
@@ -293,14 +300,14 @@ export class ApiClient {
     return this.get<AdminDashboard>("/api/v1/admin/dashboard", { token });
   }
 
-  async adminRestaurants(token: string) {
-    return this.get<Array<{ id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean }>>("/api/v1/admin/restaurants", { token });
-  }
-
-  async adminRestaurantsSearch(token: string, search: string) {
-    return this.get<Array<{ id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean }>>(
-      `/api/v1/admin/restaurants?search=${encodeURIComponent(search)}`,
-      { token }
+  async adminRestaurants(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {
+    type R = { id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean };
+    const p = new URLSearchParams();
+    if (opts.page)   p.set("page",   String(opts.page));
+    if (opts.limit)  p.set("limit",  String(opts.limit));
+    if (opts.search) p.set("search", opts.search);
+    return this.get<{ items: R[]; total: number; page: number; limit: number; totalPages: number }>(
+      `/api/v1/admin/restaurants?${p}`, { token }
     );
   }
 
@@ -312,25 +319,25 @@ export class ApiClient {
     return this.patch(`/api/v1/admin/restaurants/${id}/offboard`, {}, { token });
   }
 
-  async adminAllOrders(token: string) {
-    return this.get<Array<{ id: string; status: string; total_paise: number; restaurant_name: string }>>("/api/v1/admin/orders", { token });
-  }
-
-  async adminOrdersSearch(token: string, search: string) {
-    return this.get<Array<{ id: string; status: string; total_paise: number; restaurant_name: string; created_at: string }>>(
-      `/api/v1/admin/orders?search=${encodeURIComponent(search)}`,
-      { token }
+  async adminAllOrders(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {
+    type O = { id: string; status: string; total_paise: number; restaurant_name: string; created_at?: string };
+    const p = new URLSearchParams();
+    if (opts.page)   p.set("page",   String(opts.page));
+    if (opts.limit)  p.set("limit",  String(opts.limit));
+    if (opts.search) p.set("search", opts.search);
+    return this.get<{ items: O[]; total: number; page: number; limit: number; totalPages: number }>(
+      `/api/v1/admin/orders?${p}`, { token }
     );
   }
 
-  async adminUsers(token: string) {
-    return this.get<Array<{ id: string; phone: string | null; email: string | null; name: string | null; role: string; is_banned: boolean }>>("/api/v1/admin/users", { token });
-  }
-
-  async adminUsersSearch(token: string, search: string) {
-    return this.get<Array<{ id: string; phone: string | null; email: string | null; name: string | null; role: string; is_banned: boolean }>>(
-      `/api/v1/admin/users?search=${encodeURIComponent(search)}`,
-      { token }
+  async adminUsers(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {
+    type U = { id: string; phone: string | null; email: string | null; name: string | null; role: string; is_banned: boolean };
+    const p = new URLSearchParams();
+    if (opts.page)   p.set("page",   String(opts.page));
+    if (opts.limit)  p.set("limit",  String(opts.limit));
+    if (opts.search) p.set("search", opts.search);
+    return this.get<{ items: U[]; total: number; page: number; limit: number; totalPages: number }>(
+      `/api/v1/admin/users?${p}`, { token }
     );
   }
 
@@ -351,10 +358,12 @@ export class ApiClient {
   }
 
   async adminUserOrders(token: string, userId: string) {
-    return this.get<Array<{ id: string; status: string; total_paise: number; restaurant_name: string; created_at: string }>>(
-      `/api/v1/admin/orders?userId=${encodeURIComponent(userId)}`,
+    type O = { id: string; status: string; total_paise: number; restaurant_name: string; created_at: string };
+    const result = await this.get<{ items: O[] } | O[]>(
+      `/api/v1/admin/orders?userId=${encodeURIComponent(userId)}&limit=100`,
       { token }
     );
+    return Array.isArray(result) ? result : (result as { items: O[] }).items;
   }
 
   async paymentReports(token: string) {

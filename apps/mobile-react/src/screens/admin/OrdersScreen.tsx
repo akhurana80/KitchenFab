@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -20,67 +20,82 @@ type Payout = { id: string; amount_paise: number; method: string; status: string
 
 const STATUS_FILTERS = ["all", "pending", "accepted", "preparing", "picked_up", "delivered", "cancelled"] as const;
 type StatusFilter = typeof STATUS_FILTERS[number];
+const PAGE_SIZE = 50;
 
 export function AdminOrdersScreen() {
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
   const [orders, setOrders] = useState<Order[]>([]);
-  const [searchResults, setSearchResults] = useState<Order[] | null>(null);
   const [payouts, setPayouts] = useState<Payout[]>([]);
   const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<StatusFilter>("all");
-  const [ordersLimit, setOrdersLimit] = useState(20);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
   const [payoutsLimit, setPayoutsLimit] = useState(20);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const displayed = searchResults ?? orders;
-  const filtered = filter === "all" ? displayed : displayed.filter(o => o.status === filter);
+  const loadOrders = useCallback(async (p: number, search: string, append = false) => {
+    const result = await run("Loading orders", () => api.adminAllOrders(token, { page: p, limit: PAGE_SIZE, search: search || undefined }));
+    if (result) {
+      setOrders(prev => append ? [...prev, ...result.items] : result.items);
+      setPage(result.page);
+      setTotalPages(result.totalPages);
+      setTotal(result.total);
+    }
+  }, [token, run]);
 
-  const load = useCallback(async () => {
-    const [ordersResult, payoutsResult] = await Promise.allSettled([
-      api.adminAllOrders(token),
-      api.adminPayouts(token),
-    ]);
-    if (ordersResult.status === "fulfilled" && ordersResult.value) setOrders(ordersResult.value);
-    if (payoutsResult.status === "fulfilled" && payoutsResult.value) setPayouts(payoutsResult.value);
+  const loadPayouts = useCallback(async () => {
+    const result = await api.adminPayouts(token);
+    if (result) setPayouts(result);
   }, [token]);
 
-  useEffect(() => { void load(); }, [load]);
+  const load = useCallback(async () => {
+    await Promise.allSettled([loadOrders(1, query.trim()), loadPayouts()]);
+  }, [loadOrders, loadPayouts, query]);
+
+  useEffect(() => { void loadOrders(1, ""); void loadPayouts(); }, [loadOrders, loadPayouts]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setSearchResults(null);
     setQuery("");
-    await load();
+    await Promise.allSettled([loadOrders(1, ""), loadPayouts()]);
     setRefreshing(false);
-  }, [load]);
+  }, [loadOrders, loadPayouts]);
 
-  async function handleSearch() {
-    if (!query.trim()) { setSearchResults(null); return; }
-    setSearching(true);
-    try {
-      const result = await api.adminOrdersSearch(token, query.trim());
-      setSearchResults(result ?? []);
-    } catch {
-      setSearchResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }
+  const onQueryChange = useCallback((text: string) => {
+    setQuery(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      void loadOrders(1, text.trim());
+    }, 350);
+  }, [loadOrders]);
 
-  function clearSearch() {
-    setQuery("");
-    setSearchResults(null);
-  }
+  const loadMore = useCallback(async () => {
+    if (page >= totalPages || loadingMore) return;
+    setLoadingMore(true);
+    await loadOrders(page + 1, query.trim(), true);
+    setLoadingMore(false);
+  }, [page, totalPages, loadingMore, loadOrders, query]);
+
+  const onFilterChange = useCallback((f: StatusFilter) => {
+    setFilter(f);
+  }, []);
+
+  const displayed = filter === "all" ? orders : orders.filter(o => o.status === filter);
 
   async function handlePayoutAction(id: string, action: "approved" | "rejected") {
     const label = action === "approved" ? "Approving" : "Rejecting";
     await run(label, async () => {
       await api.updatePayoutApproval(token, id, action);
       const updated = await api.adminPayouts(token);
-      if (updated) setPayouts(updated);
+      if (updated) {
+        setPayouts(updated);
+        Alert.alert("Done", `Payout ${action === "approved" ? "approved" : "rejected"} successfully.`);
+      }
     });
   }
 
@@ -152,35 +167,29 @@ export function AdminOrdersScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
       ListHeaderComponent={
         <>
-          {/* Search */}
           <View style={styles.searchRow}>
             <TextInput
               style={styles.searchInput}
               value={query}
-              onChangeText={setQuery}
+              onChangeText={onQueryChange}
               placeholder="Search by order ID, restaurant…"
               placeholderTextColor="#555"
               returnKeyType="search"
-              onSubmitEditing={handleSearch}
               autoCapitalize="none"
             />
-            {searching
-              ? <ActivityIndicator color="#E23744" style={styles.searchIcon} size="small" />
-              : query.length > 0
-                ? <Pressable style={styles.searchIcon} onPress={clearSearch}>
-                    <Text style={styles.clearText}>✕</Text>
-                  </Pressable>
-                : null
-            }
+            {query.length > 0 && (
+              <Pressable style={styles.searchIcon} onPress={() => onQueryChange("")}>
+                <Text style={styles.clearText}>✕</Text>
+              </Pressable>
+            )}
           </View>
 
-          {/* Filter chips */}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
             {STATUS_FILTERS.map(f => (
               <Pressable
                 key={f}
                 style={[styles.chip, filter === f && styles.chipActive]}
-                onPress={() => { setFilter(f); setOrdersLimit(20); }}
+                onPress={() => onFilterChange(f)}
               >
                 <Text style={[styles.chipText, filter === f && styles.chipTextActive]}>
                   {f === "all" ? "All" : titleCase(f)}
@@ -190,20 +199,31 @@ export function AdminOrdersScreen() {
           </ScrollView>
 
           {loading && !refreshing && <ActivityIndicator color="#E23744" style={{ marginVertical: 8 }} />}
-          <Text style={styles.sectionLabel}>Orders ({filtered.length})</Text>
+          <Text style={styles.sectionLabel}>Orders ({total})</Text>
         </>
       }
-      data={filtered.slice(0, ordersLimit)}
+      data={displayed}
       keyExtractor={item => item.id}
       renderItem={renderOrder}
       ListEmptyComponent={
-        <Text style={styles.empty}>No orders found.</Text>
+        !loading ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyIcon}>📋</Text>
+            <Text style={styles.emptyTitle}>No orders found</Text>
+            <Text style={styles.emptySub}>
+              {query.trim() ? "Try a different search." : filter !== "all" ? `No ${titleCase(filter)} orders.` : "No orders in the system yet."}
+            </Text>
+          </View>
+        ) : null
       }
       ListFooterComponent={
         <>
-          {filtered.length > ordersLimit && (
-            <Pressable style={styles.moreBtn} onPress={() => setOrdersLimit(l => l + 20)}>
-              <Text style={styles.moreBtnText}>Load more orders</Text>
+          {page < totalPages && (
+            <Pressable style={styles.moreBtn} onPress={loadMore} disabled={loadingMore}>
+              {loadingMore
+                ? <ActivityIndicator color="#E23744" />
+                : <Text style={styles.moreBtnText}>Load more orders ({total - orders.length} remaining)</Text>
+              }
             </Pressable>
           )}
 
@@ -211,7 +231,11 @@ export function AdminOrdersScreen() {
             Pending Payouts ({pendingPayouts.length})
           </Text>
           {pendingPayouts.length === 0 && (
-            <Text style={styles.empty}>No pending payouts.</Text>
+            <View style={styles.emptyBox}>
+              <Text style={styles.emptyIcon}>✅</Text>
+              <Text style={styles.emptyTitle}>All caught up</Text>
+              <Text style={styles.emptySub}>No pending payouts to review.</Text>
+            </View>
           )}
           {payouts.slice(0, payoutsLimit).map(item => renderPayout({ item }))}
           {payouts.length > payoutsLimit && (
@@ -276,7 +300,10 @@ const styles = StyleSheet.create({
   actionRow: { flexDirection: "row", gap: 8, marginTop: 8 },
   actionBtn: { flex: 1, borderRadius: 7, paddingVertical: 8, alignItems: "center" },
   actionBtnText: { color: "#fff", fontWeight: "600", fontSize: 12 },
-  empty: { color: "#555", fontSize: 14, textAlign: "center", marginVertical: 16 },
-  moreBtn: { alignItems: "center", paddingVertical: 12 },
+  emptyBox: { alignItems: "center", paddingVertical: 32 },
+  emptyIcon: { fontSize: 36, marginBottom: 10 },
+  emptyTitle: { color: "#aaa", fontSize: 15, fontWeight: "600", marginBottom: 4 },
+  emptySub: { color: "#555", fontSize: 13, textAlign: "center" },
+  moreBtn: { alignItems: "center", paddingVertical: 16 },
   moreBtnText: { color: "#E23744", fontSize: 14 },
 });

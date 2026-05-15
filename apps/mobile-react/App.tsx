@@ -1,38 +1,17 @@
 import React from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
-import { Text, View } from "react-native";
+import * as Sentry from "@sentry/react-native";
+import { Pressable, Text, View } from "react-native";
 import { AuthProvider } from "./src/context/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
+import { OfflineBanner } from "./src/components/OfflineBanner";
 
-export class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { error: Error | null }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { error: null };
-  }
-  static getDerivedStateFromError(error: Error) { return { error }; }
-  render() {
-    if (this.state.error) {
-      return (
-        <View style={{ flex: 1, backgroundColor: "#0f0f0f", padding: 24, paddingTop: 80 }}>
-          <Text style={{ color: "#E23744", fontSize: 18, fontWeight: "bold", marginBottom: 12 }}>
-            Runtime Error
-          </Text>
-          <Text style={{ color: "#ffffff", fontSize: 13, marginBottom: 8 }}>
-            {this.state.error.message}
-          </Text>
-          <Text style={{ color: "#888888", fontSize: 11 }}>
-            {this.state.error.stack?.split("\n").slice(0, 8).join("\n")}
-          </Text>
-        </View>
-      );
-    }
-    return this.props.children;
-  }
-}
+Sentry.init({
+  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? "",
+  enabled: !__DEV__,
+  tracesSampleRate: 0.2,
+});
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -44,14 +23,36 @@ Notifications.setNotificationHandler({
   }),
 });
 
+function FallbackScreen({ error, resetError }: { error: Error; resetError: () => void }) {
+  return (
+    <View style={{ flex: 1, backgroundColor: "#0f0f0f", padding: 24, paddingTop: 80 }}>
+      <Text style={{ color: "#E23744", fontSize: 18, fontWeight: "bold", marginBottom: 12 }}>
+        Something went wrong
+      </Text>
+      <Text style={{ color: "#ffffff", fontSize: 13, marginBottom: 16 }}>
+        {error.message}
+      </Text>
+      <Pressable
+        onPress={resetError}
+        style={{ backgroundColor: "#E23744", borderRadius: 8, paddingVertical: 12, alignItems: "center" }}
+      >
+        <Text style={{ color: "#fff", fontWeight: "600" }}>Try Again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function App() {
   return (
-    <ErrorBoundary>
+    <Sentry.ErrorBoundary fallback={({ error, resetError }) => (
+      <FallbackScreen error={error as Error} resetError={resetError} />
+    )}>
       <AuthProvider>
         <NavigationContainer>
           <RootNavigator />
+          <OfflineBanner />
         </NavigationContainer>
       </AuthProvider>
-    </ErrorBoundary>
+    </Sentry.ErrorBoundary>
   );
 }

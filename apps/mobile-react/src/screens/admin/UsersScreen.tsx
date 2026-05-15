@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -17,56 +17,57 @@ import { TEAL, titleCase, useOperation } from "../../utils";
 type User = { id: string; phone: string | null; email: string | null; name: string | null; role: string; is_banned: boolean };
 
 const ROLE_OPTIONS = ["customer", "driver", "restaurant", "admin"];
+const PAGE_SIZE = 50;
 
 export function AdminUsersScreen() {
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
   const [users, setUsers] = useState<User[]>([]);
-  const [searchResults, setSearchResults] = useState<User[] | null>(null);
   const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [limit, setLimit] = useState(20);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [total, setTotal] = useState(0);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const displayed = searchResults ?? users;
-
-  const load = useCallback(async () => {
-    const result = await run("Loading users", () => api.adminUsers(token));
-    if (result) setUsers(result);
+  const load = useCallback(async (p: number, search: string, append = false) => {
+    const result = await run("Loading users", () => api.adminUsers(token, { page: p, limit: PAGE_SIZE, search: search || undefined }));
+    if (result) {
+      setUsers(prev => append ? [...prev, ...result.items] : result.items);
+      setPage(result.page);
+      setTotalPages(result.totalPages);
+      setTotal(result.total);
+    }
   }, [token, run]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(1, ""); }, [load]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setSearchResults(null);
     setQuery("");
-    await load();
+    await load(1, "");
     setRefreshing(false);
   }, [load]);
 
-  async function handleSearch() {
-    if (!query.trim()) { setSearchResults(null); return; }
-    setSearching(true);
-    try {
-      const result = await api.adminUsersSearch(token, query.trim());
-      setSearchResults(result ?? []);
-    } catch {
-      setSearchResults([]);
-    } finally {
-      setSearching(false);
-    }
-  }
+  const onQueryChange = useCallback((text: string) => {
+    setQuery(text);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      void load(1, text.trim());
+    }, 350);
+  }, [load]);
 
-  function clearSearch() {
-    setQuery("");
-    setSearchResults(null);
-  }
+  const loadMore = useCallback(async () => {
+    if (page >= totalPages || loadingMore) return;
+    setLoadingMore(true);
+    await load(page + 1, query.trim(), true);
+    setLoadingMore(false);
+  }, [page, totalPages, loadingMore, load, query]);
 
   function updateUserInList(updated: User) {
     setUsers(prev => prev.map(u => u.id === updated.id ? updated : u));
-    setSearchResults(prev => prev ? prev.map(u => u.id === updated.id ? updated : u) : null);
   }
 
   async function handleBanToggle(user: User) {
@@ -79,7 +80,13 @@ export function AdminUsersScreen() {
         onPress: async () => {
           await run(action, async () => {
             const updated = await api.banUser(token, user.id, !user.is_banned);
-            if (updated) updateUserInList(updated);
+            if (updated) {
+              updateUserInList(updated);
+              Alert.alert(
+                "Done",
+                `${user.phone ?? user.email ?? "User"} has been ${updated.is_banned ? "banned" : "unbanned"}.`
+              );
+            }
           });
         },
       },
@@ -89,11 +96,14 @@ export function AdminUsersScreen() {
   async function handleChangeRole(user: User) {
     Alert.alert("Change Role", `Select new role for ${user.phone ?? user.email ?? user.id}`,
       ROLE_OPTIONS.map(r => ({
-        text: r,
+        text: titleCase(r),
         onPress: async () => {
           await run("Changing role", async () => {
             const updated = await api.changeUserRole(token, user.id, r);
-            if (updated) updateUserInList(updated);
+            if (updated) {
+              updateUserInList(updated);
+              Alert.alert("Done", `Role changed to ${titleCase(updated.role)}.`);
+            }
           });
         },
       })).concat([{ text: "Cancel", style: "cancel" } as never])
@@ -149,40 +159,43 @@ export function AdminUsersScreen() {
             <TextInput
               style={styles.searchInput}
               value={query}
-              onChangeText={setQuery}
+              onChangeText={onQueryChange}
               placeholder="Search by phone, email, name…"
               placeholderTextColor="#555"
               returnKeyType="search"
-              onSubmitEditing={handleSearch}
               autoCapitalize="none"
             />
-            {searching
-              ? <ActivityIndicator color="#E23744" style={styles.searchIcon} size="small" />
-              : query.length > 0
-                ? <Pressable style={styles.searchIcon} onPress={clearSearch}>
-                    <Text style={styles.clearText}>✕</Text>
-                  </Pressable>
-                : null
-            }
+            {query.length > 0 && (
+              <Pressable style={styles.searchIcon} onPress={() => onQueryChange("")}>
+                <Text style={styles.clearText}>✕</Text>
+              </Pressable>
+            )}
           </View>
           {loading && !refreshing && <ActivityIndicator color="#E23744" style={{ marginVertical: 8 }} />}
-          {searchResults !== null && (
-            <Text style={styles.resultCount}>{searchResults.length} result{searchResults.length !== 1 ? "s" : ""}</Text>
-          )}
+          <Text style={styles.resultCount}>{total} user{total !== 1 ? "s" : ""}</Text>
         </>
       }
-      data={displayed.slice(0, limit)}
+      data={users}
       keyExtractor={item => item.id}
       renderItem={renderUser}
       ListEmptyComponent={
-        <Text style={styles.empty}>
-          {searchResults !== null ? "No users match your search." : "No users found."}
-        </Text>
+        !loading ? (
+          <View style={styles.emptyBox}>
+            <Text style={styles.emptyIcon}>👤</Text>
+            <Text style={styles.emptyTitle}>No users found</Text>
+            <Text style={styles.emptySub}>
+              {query.trim() ? "Try a different search." : "No users in the system yet."}
+            </Text>
+          </View>
+        ) : null
       }
       ListFooterComponent={
-        displayed.length > limit ? (
-          <Pressable style={styles.moreBtn} onPress={() => setLimit(l => l + 20)}>
-            <Text style={styles.moreBtnText}>Load more</Text>
+        page < totalPages ? (
+          <Pressable style={styles.moreBtn} onPress={loadMore} disabled={loadingMore}>
+            {loadingMore
+              ? <ActivityIndicator color="#E23744" />
+              : <Text style={styles.moreBtnText}>Load more ({total - users.length} remaining)</Text>
+            }
           </Pressable>
         ) : null
       }
@@ -228,7 +241,10 @@ const styles = StyleSheet.create({
   unbanBtn: { backgroundColor: "#14532d" },
   roleBtn: { backgroundColor: "#1e3a5f" },
   actionBtnText: { color: "#fff", fontWeight: "600", fontSize: 12 },
-  empty: { color: "#555", fontSize: 14, textAlign: "center", marginVertical: 24 },
-  moreBtn: { alignItems: "center", paddingVertical: 12 },
+  emptyBox: { alignItems: "center", paddingVertical: 48 },
+  emptyIcon: { fontSize: 40, marginBottom: 12 },
+  emptyTitle: { color: "#aaa", fontSize: 16, fontWeight: "600", marginBottom: 6 },
+  emptySub: { color: "#555", fontSize: 13, textAlign: "center" },
+  moreBtn: { alignItems: "center", paddingVertical: 16 },
   moreBtnText: { color: "#E23744", fontSize: 14 },
 });

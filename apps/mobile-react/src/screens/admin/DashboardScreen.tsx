@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useRef } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -20,10 +20,17 @@ export function AdminDashboardScreen() {
 
   const [dashboard, setDashboard] = useState<AdminDashboard | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const result = await run("Loading dashboard", () => api.adminDashboard(token));
-    if (result) setDashboard(result);
+    setError(null);
+    try {
+      const result = await run("Loading dashboard", () => api.adminDashboard(token));
+      if (result) setDashboard(result);
+      else setError("Could not load dashboard data.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load dashboard.");
+    }
   }, [token, run]);
 
   useEffect(() => { void load(); }, [load]);
@@ -36,6 +43,17 @@ export function AdminDashboardScreen() {
 
   if (!dashboard && loading) {
     return <View style={styles.centered}><ActivityIndicator color="#E23744" size="large" /></View>;
+  }
+
+  if (!dashboard && error) {
+    return (
+      <View style={styles.centered}>
+        <Text style={styles.errorText}>{error}</Text>
+        <Pressable style={styles.retryBtn} onPress={load}>
+          <Text style={styles.retryBtnText}>Retry</Text>
+        </Pressable>
+      </View>
+    );
   }
 
   return (
@@ -112,7 +130,10 @@ function StatCard({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#0f0f0f" },
   content: { padding: 16, paddingBottom: 40 },
-  centered: { flex: 1, backgroundColor: "#0f0f0f", justifyContent: "center", alignItems: "center" },
+  centered: { flex: 1, backgroundColor: "#0f0f0f", justifyContent: "center", alignItems: "center", padding: 24 },
+  errorText: { color: "#888", fontSize: 14, textAlign: "center", marginBottom: 16 },
+  retryBtn: { backgroundColor: "#E23744", borderRadius: 8, paddingHorizontal: 24, paddingVertical: 10 },
+  retryBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
   heading: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 16 },
   statsStrip: { flexDirection: "row", gap: 10, marginBottom: 20 },
   statCard: {
