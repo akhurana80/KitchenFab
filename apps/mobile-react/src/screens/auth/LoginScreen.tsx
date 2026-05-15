@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { Role } from "../../types";
@@ -98,11 +99,11 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.title}>AmberKitchen</Text>
+        <Text style={styles.title}>MyKitchen</Text>
         <Text style={styles.subtitle}>Sign in to continue</Text>
 
         <Text style={styles.label}>Role</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.roleRow}>
+        <View style={styles.roleRow}>
           {ROLE_OPTIONS.map(r => (
             <Pressable
               key={r}
@@ -110,11 +111,11 @@ export function LoginScreen() {
               onPress={() => setSelectedRole(r)}
             >
               <Text style={[styles.roleChipText, selectedRole === r && styles.roleChipTextActive]}>
-                {r}
+                {r.replace("_", " ")}
               </Text>
             </Pressable>
           ))}
-        </ScrollView>
+        </View>
 
         <Text style={styles.label}>Phone</Text>
         <TextInput
@@ -197,14 +198,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#333",
   },
-  roleRow: { marginBottom: 16 },
+  roleRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 16 },
   roleChip: {
     borderRadius: 20,
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderWidth: 1,
     borderColor: "#444",
-    marginRight: 8,
   },
   roleChipActive: { backgroundColor: "#E23744", borderColor: "#E23744" },
   roleChipText: { color: "#aaa", fontSize: 13 },

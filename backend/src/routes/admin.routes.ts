@@ -42,6 +42,9 @@ adminRoutes.get("/dashboard", async (_req, res, next) => {
 
 adminRoutes.get("/orders", requireRole("admin", "super_admin"), async (req, res, next) => {
   try {
+    const page   = Math.max(1, Number(req.query.page)  || 1);
+    const limit  = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const offset = (page - 1) * limit;
     const userId = req.query.userId as string | undefined;
     const search = (req.query.search as string | undefined)?.trim();
     const params: unknown[] = [];
@@ -53,18 +56,23 @@ adminRoutes.get("/orders", requireRole("admin", "super_admin"), async (req, res,
       params.push(search, `%${search}%`);
       whereClause = `where o.id::text = $1 or r.name ilike $2`;
     }
-    const result = await query(
-      `select o.*, r.name as restaurant_name, u.phone as customer_phone, d.phone as driver_phone
-       from orders o
+    const baseQuery = `from orders o
        left join restaurants r on r.id = o.restaurant_id
        left join users u on u.id = o.customer_id
        left join users d on d.id = o.driver_id
-       ${whereClause}
-       order by o.created_at desc
-       limit 200`,
-      params
-    );
-    res.json(result.rows);
+       ${whereClause}`;
+    const [countResult, dataResult] = await Promise.all([
+      query(`select count(*) ${baseQuery}`, params),
+      query(
+        `select o.*, r.name as restaurant_name, u.phone as customer_phone, d.phone as driver_phone
+         ${baseQuery}
+         order by o.created_at desc
+         limit $${params.length + 1} offset $${params.length + 2}`,
+        [...params, limit, offset]
+      ),
+    ]);
+    const total = Number(countResult.rows[0]?.count ?? 0);
+    res.json({ items: dataResult.rows, total, page, limit, totalPages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
@@ -72,20 +80,26 @@ adminRoutes.get("/orders", requireRole("admin", "super_admin"), async (req, res,
 
 adminRoutes.get("/users", requireRole("admin", "super_admin"), async (req, res, next) => {
   try {
+    const page   = Math.max(1, Number(req.query.page)  || 1);
+    const limit  = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const offset = (page - 1) * limit;
     const search = (req.query.search as string | undefined)?.trim();
     const params: unknown[] = [];
     const whereClause = search
       ? (params.push(`%${search}%`, search), `where name ilike $1 or phone ilike $1 or email ilike $1 or id::text = $2`)
       : "";
-    const result = await query(
-      `select id, phone, email, name, role, is_banned, created_at, updated_at
-       from users
-       ${whereClause}
-       order by created_at desc
-       limit 200`,
-      params
-    );
-    res.json(result.rows);
+    const [countResult, dataResult] = await Promise.all([
+      query(`select count(*) from users ${whereClause}`, params),
+      query(
+        `select id, phone, email, name, role, is_banned, created_at, updated_at
+         from users ${whereClause}
+         order by created_at desc
+         limit $${params.length + 1} offset $${params.length + 2}`,
+        [...params, limit, offset]
+      ),
+    ]);
+    const total = Number(countResult.rows[0]?.count ?? 0);
+    res.json({ items: dataResult.rows, total, page, limit, totalPages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }
@@ -123,19 +137,28 @@ adminRoutes.patch("/users/:id/ban", requireRole("super_admin"), async (req, res,
 
 adminRoutes.get("/restaurants", requireRole("admin", "super_admin"), async (req, res, next) => {
   try {
+    const page   = Math.max(1, Number(req.query.page)  || 1);
+    const limit  = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
+    const offset = (page - 1) * limit;
     const search = (req.query.search as string | undefined)?.trim();
     const params: unknown[] = [];
-    const whereClause = search ? (params.push(`%${search}%`), `where r.name ilike $1`) : "";
-    const result = await query(
-      `select r.id, r.name, r.address, r.approval_status, r.rejection_reason, r.is_active, r.cuisine_type, r.created_at,
-              u.phone as owner_phone, u.email as owner_email
-       from restaurants r
-       left join users u on u.id = r.owner_id
-       ${whereClause}
-       order by r.created_at desc`,
-      params
-    );
-    res.json(result.rows);
+    const whereClause = search
+      ? (params.push(`%${search}%`), `where r.name ilike $1 or r.address ilike $1 or r.approval_status ilike $1`)
+      : "";
+    const baseQuery = `from restaurants r left join users u on u.id = r.owner_id ${whereClause}`;
+    const [countResult, dataResult] = await Promise.all([
+      query(`select count(*) ${baseQuery}`, params),
+      query(
+        `select r.id, r.name, r.address, r.approval_status, r.rejection_reason, r.is_active, r.cuisine_type, r.created_at,
+                u.phone as owner_phone, u.email as owner_email
+         ${baseQuery}
+         order by r.created_at desc
+         limit $${params.length + 1} offset $${params.length + 2}`,
+        [...params, limit, offset]
+      ),
+    ]);
+    const total = Number(countResult.rows[0]?.count ?? 0);
+    res.json({ items: dataResult.rows, total, page, limit, totalPages: Math.ceil(total / limit) });
   } catch (error) {
     next(error);
   }

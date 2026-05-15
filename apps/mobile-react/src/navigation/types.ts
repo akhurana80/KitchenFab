@@ -29,6 +29,8 @@ export type AdminTabParamList = {
   AdminDashboard: undefined;
   AdminUsers: undefined;
   AdminOrders: undefined;
+  AdminRestaurants: undefined;
+  AdminProfile: undefined;
 };
 
 export type AuthStackScreenProps<T extends keyof AuthStackParamList> =
