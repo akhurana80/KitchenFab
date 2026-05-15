@@ -24,30 +24,45 @@ Notifications.setNotificationHandler({
   }),
 });
 
-function FallbackScreen({ error, resetError }: { error: Error; resetError: () => void }) {
-  return (
-    <View style={{ flex: 1, backgroundColor: "#0f0f0f", padding: 24, paddingTop: 80 }}>
-      <Text style={{ color: "#E23744", fontSize: 18, fontWeight: "bold", marginBottom: 12 }}>
-        Something went wrong
-      </Text>
-      <Text style={{ color: "#ffffff", fontSize: 13, marginBottom: 16 }}>
-        {error.message}
-      </Text>
-      <Pressable
-        onPress={resetError}
-        style={{ backgroundColor: "#E23744", borderRadius: 8, paddingVertical: 12, alignItems: "center" }}
-      >
-        <Text style={{ color: "#fff", fontWeight: "600" }}>Try Again</Text>
-      </Pressable>
-    </View>
-  );
+type EBState = { error: Error | null };
+
+class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, EBState> {
+  state: EBState = { error: null };
+
+  static getDerivedStateFromError(error: Error): EBState {
+    return { error };
+  }
+
+  componentDidCatch(error: Error) {
+    Sentry.captureException(error);
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <View style={{ flex: 1, backgroundColor: "#0f0f0f", padding: 24, paddingTop: 80 }}>
+          <Text style={{ color: "#E23744", fontSize: 18, fontWeight: "bold", marginBottom: 12 }}>
+            Something went wrong
+          </Text>
+          <Text style={{ color: "#fff", fontSize: 13, marginBottom: 20 }}>
+            {this.state.error.message}
+          </Text>
+          <Pressable
+            onPress={() => this.setState({ error: null })}
+            style={{ backgroundColor: "#E23744", borderRadius: 8, paddingVertical: 12, alignItems: "center" }}
+          >
+            <Text style={{ color: "#fff", fontWeight: "600" }}>Try Again</Text>
+          </Pressable>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function App() {
   return (
-    <Sentry.ErrorBoundary fallback={({ error, resetError }) => (
-      <FallbackScreen error={error as Error} resetError={resetError} />
-    )}>
+    <AppErrorBoundary>
       <AuthProvider>
         <NavigationContainer>
           <RootNavigator />
@@ -55,6 +70,6 @@ export default function App() {
         </NavigationContainer>
       </AuthProvider>
       <Toast />
-    </Sentry.ErrorBoundary>
+    </AppErrorBoundary>
   );
 }
