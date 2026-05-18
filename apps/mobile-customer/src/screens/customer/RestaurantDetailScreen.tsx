@@ -30,8 +30,8 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const load = useCallback(async () => {
     setError(null);
     try {
-      const results = await api.searchRestaurants({ lat: 28.6139, lng: 77.209 });
-      setItems(results.filter(i => i.restaurant_id === restaurantId));
+      const results = await api.getRestaurantMenu(restaurantId);
+      setItems(results);
     } catch (e) {
       setError('Could not load menu. Check your connection.');
     }

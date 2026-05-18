@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform,
+  KeyboardAvoidingView, Linking, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,7 +17,7 @@ function formatCurrency(paise: number) {
 
 type PaymentMethod = 'cod' | 'phonepe' | 'paytm' | 'razorpay';
 
-const DELIVERY_FEE = 2900;
+const DELIVERY_FEE = 3900;
 
 const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: string }[] = [
   { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives' },
@@ -71,7 +71,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       if (paymentMethod !== 'cod') {
         try {
           const { Linking } = await import('react-native');
-          const payment = await api.createPayment(paymentMethod, order.id, order.total_paise);
+          const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
           if (url) await Linking.openURL(url).catch(() => {});
           else showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
@@ -233,9 +233,9 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
         <Text style={styles.terms}>
           By placing this order you agree to our{' '}
-          <Text style={styles.termsLink}>Terms of Service</Text>
+          <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>Terms of Service</Text>
           {' '}and{' '}
-          <Text style={styles.termsLink}>Privacy Policy</Text>
+          <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>Privacy Policy</Text>
         </Text>
 
       </ScrollView>

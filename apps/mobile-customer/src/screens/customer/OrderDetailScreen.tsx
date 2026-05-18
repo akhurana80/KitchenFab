@@ -39,7 +39,8 @@ const STATUS_STEPS = [
 ] as const;
 
 function statusIndex(status: string) {
-  const idx = STATUS_STEPS.findIndex(s => s.key === status.toLowerCase());
+  const normalized = status.toLowerCase() === 'created' ? 'pending' : status.toLowerCase();
+  const idx = STATUS_STEPS.findIndex(s => s.key === normalized);
   return idx >= 0 ? idx : 0;
 }
 
