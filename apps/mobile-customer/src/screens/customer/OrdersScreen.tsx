@@ -3,6 +3,7 @@ import {
   Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { api, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { OrderCardSkeleton } from '../../components/Skeleton';
@@ -49,14 +50,16 @@ export default function OrdersScreen({ navigation }: OrdersScreenProps) {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
+    setError(null);
     try {
       const data = await api.getOrders();
       setOrders(data);
     } catch (e) {
-      showToast({ message: 'Failed to load orders', type: 'error' });
+      setError('Could not load orders. Check your connection.');
     }
   }, [token]);
 
@@ -96,9 +99,18 @@ export default function OrdersScreen({ navigation }: OrdersScreenProps) {
       >
         {loading ? (
           [0, 1, 2, 3].map(i => <OrderCardSkeleton key={i} />)
+        ) : error ? (
+          <View style={styles.errorView}>
+            <Ionicons name="cloud-offline-outline" size={52} color={colors.textMuted} />
+            <Text style={styles.errorTitle}>Could not load orders</Text>
+            <Text style={styles.errorSub}>{error}</Text>
+            <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
+              <Text style={styles.retryText}>Try Again</Text>
+            </Pressable>
+          </View>
         ) : orders.length === 0 ? (
           <View style={styles.empty}>
-            <Text style={styles.emptyIcon}>📦</Text>
+            <Ionicons name="receipt-outline" size={52} color={colors.textMuted} />
             <Text style={styles.emptyTitle}>No orders yet</Text>
             <Text style={styles.emptySub}>Your order history will appear here</Text>
           </View>
@@ -226,8 +238,13 @@ const styles = StyleSheet.create({
   },
   trackText: { color: colors.primary, fontWeight: '700', fontSize: 13 },
 
+  errorView: { alignItems: 'center', paddingVertical: spacing.xxxl * 2, gap: spacing.md },
+  errorTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  errorSub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
+  retryBtn: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
+  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+
   empty: { alignItems: 'center', paddingVertical: spacing.xxxl * 2, gap: spacing.sm },
-  emptyIcon: { fontSize: 52 },
   emptyTitle: { fontSize: 20, fontWeight: '800', color: colors.text },
   emptySub: { ...typography.sm, color: colors.textSub },
 });

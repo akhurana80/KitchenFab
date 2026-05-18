@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
@@ -15,18 +15,37 @@ export default function LoginScreen() {
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
+  const resendTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const phoneClean = phone.trim().replace(/\s/g, '');
+  const phoneValid = phoneClean.length === 10;
+
+  useEffect(() => {
+    if (resendIn <= 0) {
+      if (resendTimer.current) {
+        clearInterval(resendTimer.current);
+        resendTimer.current = null;
+      }
+      return;
+    }
+    resendTimer.current = setInterval(() => setResendIn(r => r - 1), 1000);
+    return () => {
+      if (resendTimer.current) clearInterval(resendTimer.current);
+    };
+  }, [resendIn > 0]);
 
   async function sendOtp() {
-    const cleaned = phone.trim().replace(/\s/g, '');
-    if (cleaned.length < 10) {
-      showToast({ message: 'Enter a valid phone number', type: 'error' });
+    if (!phoneValid) {
+      showToast({ message: 'Enter a valid 10-digit number', type: 'error' });
       return;
     }
     setLoading(true);
     try {
-      const res = await api.requestOtp(cleaned);
+      const res = await api.requestOtp(phoneClean);
       if (__DEV__ && res.devCode) setOtp(res.devCode);
       setStep('otp');
+      setResendIn(60);
       showToast({ message: 'OTP sent!', type: 'success' });
     } catch (e) {
       showToast({ message: e instanceof Error ? e.message : 'Failed to send OTP', type: 'error' });
@@ -42,13 +61,19 @@ export default function LoginScreen() {
     }
     setLoading(true);
     try {
-      const res = await api.verifyOtp(phone.trim().replace(/\s/g, ''), otp.trim());
+      const res = await api.verifyOtp(phoneClean, otp.trim());
       await login(res.token);
     } catch (e) {
       showToast({ message: e instanceof Error ? e.message : 'Invalid OTP', type: 'error' });
     } finally {
       setLoading(false);
     }
+  }
+
+  function handleChangeNumber() {
+    setStep('phone');
+    setOtp('');
+    setResendIn(0);
   }
 
   return (
@@ -74,7 +99,7 @@ export default function LoginScreen() {
             <Text style={styles.cardSub}>
               {step === 'phone'
                 ? 'Enter your phone number to continue'
-                : `Code sent to ${phone}`}
+                : `Code sent to +91 ${phone}`}
             </Text>
 
             {step === 'phone' ? (
@@ -94,10 +119,13 @@ export default function LoginScreen() {
                     maxLength={10}
                   />
                 </View>
+                {phone.length > 0 && !phoneValid && (
+                  <Text style={styles.validationHint}>Enter a 10-digit number</Text>
+                )}
                 <Pressable
-                  style={[styles.btn, loading && styles.btnDisabled]}
+                  style={[styles.btn, (!phoneValid || loading) && styles.btnDisabled]}
                   onPress={sendOtp}
-                  disabled={loading}
+                  disabled={!phoneValid || loading}
                 >
                   <Text style={styles.btnText}>{loading ? 'Sending…' : 'Send OTP'}</Text>
                 </Pressable>
@@ -122,9 +150,21 @@ export default function LoginScreen() {
                 >
                   <Text style={styles.btnText}>{loading ? 'Verifying…' : 'Verify & Login'}</Text>
                 </Pressable>
-                <Pressable onPress={() => { setStep('phone'); setOtp(''); }} style={styles.changeLink}>
-                  <Text style={styles.changeLinkText}>Change number</Text>
-                </Pressable>
+
+                {/* Resend row */}
+                <View style={styles.resendRow}>
+                  {resendIn > 0 ? (
+                    <Text style={styles.resendTimer}>Resend in {resendIn}s</Text>
+                  ) : (
+                    <Pressable onPress={sendOtp} disabled={loading}>
+                      <Text style={styles.resendLink}>Resend OTP</Text>
+                    </Pressable>
+                  )}
+                  <Text style={styles.resendSep}>·</Text>
+                  <Pressable onPress={handleChangeNumber}>
+                    <Text style={styles.changeLinkText}>Change number</Text>
+                  </Pressable>
+                </View>
               </>
             )}
           </View>
@@ -181,6 +221,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontWeight: '600',
   },
+  validationHint: { fontSize: 12, color: colors.error, marginTop: -spacing.sm },
 
   otpInput: {
     backgroundColor: colors.card,
@@ -200,11 +241,20 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg,
     alignItems: 'center',
   },
-  btnDisabled: { opacity: 0.6 },
+  btnDisabled: { opacity: 0.5 },
   btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
 
-  changeLink: { alignItems: 'center', paddingVertical: spacing.xs },
-  changeLinkText: { color: colors.primary, fontWeight: '700', ...typography.sm },
+  resendRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: -spacing.xs,
+  },
+  resendTimer: { ...typography.sm, color: colors.textMuted },
+  resendLink: { ...typography.sm, color: colors.primary, fontWeight: '700' },
+  resendSep: { color: colors.textMuted },
+  changeLinkText: { ...typography.sm, color: colors.primary, fontWeight: '700' },
 
   legal: { ...typography.xs, color: colors.textMuted, textAlign: 'center' },
 });

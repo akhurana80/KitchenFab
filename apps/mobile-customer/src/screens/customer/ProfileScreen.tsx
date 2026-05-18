@@ -6,7 +6,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
+import { PaymentMethodsModal } from '../../components/PaymentMethodsModal';
 import { colors, radius, spacing, typography } from '../../theme';
+import type { ProfileScreenProps } from '../../navigation/types';
 
 type SupportCategory = 'general' | 'order' | 'payment' | 'delivery' | 'other';
 
@@ -16,12 +18,13 @@ function titleCase(s: string) {
   return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-export default function ProfileScreen() {
+export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { phone, logout } = useAuth();
   const [category, setCategory] = useState<SupportCategory>('general');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
+  const [showPayments, setShowPayments] = useState(false);
 
   async function submitTicket() {
     if (!subject.trim() || !message.trim()) {
@@ -68,12 +71,14 @@ export default function ProfileScreen() {
 
         {/* Quick actions */}
         <View style={styles.actionsCard}>
-          <ActionRow icon="📦" label="My Orders" sub="View order history" />
+          <ActionRow icon="📦" label="My Orders" sub="View order history" onPress={() => navigation.navigate('OrdersTab')} />
           <View style={styles.rowDivider} />
-          <ActionRow icon="💳" label="Payment Methods" sub="Manage saved cards" />
+          <ActionRow icon="💳" label="Payment Methods" sub="Manage saved cards" onPress={() => setShowPayments(true)} />
           <View style={styles.rowDivider} />
           <ActionRow icon="📍" label="Saved Addresses" sub="Manage delivery addresses" />
         </View>
+
+        <PaymentMethodsModal visible={showPayments} onClose={() => setShowPayments(false)} />
 
         {/* Support */}
         <View style={styles.sectionHeader}>
@@ -145,9 +150,9 @@ export default function ProfileScreen() {
   );
 }
 
-function ActionRow({ icon, label, sub }: { icon: string; label: string; sub: string }) {
+function ActionRow({ icon, label, sub, onPress }: { icon: string; label: string; sub: string; onPress?: () => void }) {
   return (
-    <Pressable style={({ pressed }) => [styles.actionRow, pressed && { opacity: 0.7 }]}>
+    <Pressable style={({ pressed }) => [styles.actionRow, pressed && { opacity: 0.7 }]} onPress={onPress}>
       <Text style={styles.actionIcon}>{icon}</Text>
       <View style={styles.actionBody}>
         <Text style={styles.actionLabel}>{label}</Text>

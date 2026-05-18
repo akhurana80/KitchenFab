@@ -1,7 +1,8 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Text, View } from 'react-native';
+import { View, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import type { HomeStackParamList, MainTabParamList, OrdersStackParamList } from './types';
 
@@ -45,22 +46,11 @@ function OrdersStackNavigator() {
   );
 }
 
-function TabIcon({ icon, label, focused }: { icon: string; label: string; focused: boolean }) {
-  return (
-    <View style={{ alignItems: 'center', gap: 2 }}>
-      <Text style={{ fontSize: 22 }}>{icon}</Text>
-      <Text style={{ fontSize: 10, fontWeight: '600', color: focused ? colors.primary : colors.textMuted }}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
 function CartBadge({ count }: { count: number }) {
   if (count === 0) return null;
   return (
     <View style={{
-      position: 'absolute', top: -2, right: -6,
+      position: 'absolute', top: -4, right: -8,
       backgroundColor: colors.primary, borderRadius: 10,
       minWidth: 16, height: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3,
     }}>
@@ -80,20 +70,27 @@ export function CustomerNavigator() {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          height: 80,
-          paddingBottom: 16,
-          paddingTop: 8,
+          height: 60,
+          paddingBottom: 8,
+          paddingTop: 6,
         },
-        tabBarShowLabel: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' as const, marginTop: 1 },
       }}
     >
       <Tab.Screen
         name="HomeTab"
         component={HomeStackNavigator}
         options={{
-          tabBarIcon: ({ focused }) => (
+          tabBarLabel: 'Home',
+          tabBarIcon: ({ color, size, focused }) => (
             <View>
-              <TabIcon icon="🏠" label="Home" focused={focused} />
+              <Ionicons
+                name={focused ? 'restaurant' : 'restaurant-outline'}
+                size={size}
+                color={color}
+              />
               <CartBadge count={totalItems} />
             </View>
           ),
@@ -103,8 +100,13 @@ export function CustomerNavigator() {
         name="OrdersTab"
         component={OrdersStackNavigator}
         options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="📦" label="Orders" focused={focused} />
+          tabBarLabel: 'Orders',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'receipt' : 'receipt-outline'}
+              size={size}
+              color={color}
+            />
           ),
         }}
       />
@@ -112,8 +114,13 @@ export function CustomerNavigator() {
         name="ProfileTab"
         component={ProfileScreen}
         options={{
-          tabBarIcon: ({ focused }) => (
-            <TabIcon icon="👤" label="Profile" focused={focused} />
+          tabBarLabel: 'Profile',
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? 'person' : 'person-outline'}
+              size={size}
+              color={color}
+            />
           ),
         }}
       />

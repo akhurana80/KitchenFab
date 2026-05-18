@@ -32,3 +32,4 @@ export type RestaurantDetailScreenProps = NativeStackScreenProps<HomeStackParamL
 export type CheckoutScreenProps = NativeStackScreenProps<HomeStackParamList, 'Checkout'>;
 export type OrdersScreenProps = NativeStackScreenProps<OrdersStackParamList, 'Orders'>;
 export type OrderDetailScreenProps = NativeStackScreenProps<OrdersStackParamList, 'OrderDetail'>;
+export type ProfileScreenProps = BottomTabScreenProps<MainTabParamList, 'ProfileTab'>;

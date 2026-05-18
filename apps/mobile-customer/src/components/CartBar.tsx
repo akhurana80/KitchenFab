@@ -1,5 +1,6 @@
 import React from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, radius, spacing } from '../theme';
 import { useCart } from '../context/CartContext';
 
@@ -13,11 +14,15 @@ type Props = {
 
 export function CartBar({ onPress }: Props) {
   const { totalItems, totalPaise, restaurantName } = useCart();
+  const { bottom } = useSafeAreaInsets();
 
   if (totalItems === 0) return null;
 
   return (
-    <Pressable style={styles.bar} onPress={onPress}>
+    <Pressable
+      style={[styles.bar, { marginBottom: Math.max(spacing.md, bottom) }]}
+      onPress={onPress}
+    >
       <View style={styles.left}>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{totalItems}</Text>
@@ -41,7 +46,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
     marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
     borderRadius: radius.lg,
     shadowColor: colors.primary,
     shadowOpacity: 0.4,

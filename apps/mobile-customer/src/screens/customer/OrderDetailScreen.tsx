@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { api, EtaResult, OrderDetail } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
@@ -28,12 +29,12 @@ function isActive(status: string) {
 }
 
 const STATUS_STEPS = [
-  { key: 'pending', label: 'Order Placed', icon: '📋' },
-  { key: 'confirmed', label: 'Confirmed', icon: '✅' },
-  { key: 'preparing', label: 'Preparing', icon: '👨‍🍳' },
-  { key: 'picked_up', label: 'Picked Up', icon: '🛵' },
-  { key: 'out_for_delivery', label: 'Out for Delivery', icon: '📍' },
-  { key: 'delivered', label: 'Delivered', icon: '🎉' },
+  { key: 'pending', label: 'Order Placed' },
+  { key: 'confirmed', label: 'Confirmed' },
+  { key: 'preparing', label: 'Preparing' },
+  { key: 'picked_up', label: 'Picked Up' },
+  { key: 'out_for_delivery', label: 'Out for Delivery' },
+  { key: 'delivered', label: 'Delivered' },
 ];
 
 function statusIndex(status: string) {
@@ -48,18 +49,19 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
   const [eta, setEta] = useState<EtaResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(async () => {
     if (!token) return;
-    try {
-      const [o, e] = await Promise.allSettled([
-        api.getOrder(orderId),
-        api.orderEta(orderId),
-      ]);
-      if (o.status === 'fulfilled') setOrder(o.value);
-      if (e.status === 'fulfilled') setEta(e.value);
-    } catch {}
+    setError(null);
+    const [o, e] = await Promise.allSettled([
+      api.getOrder(orderId),
+      api.orderEta(orderId),
+    ]);
+    if (o.status === 'fulfilled') setOrder(o.value);
+    else setError('Could not load order details.');
+    if (e.status === 'fulfilled') setEta(e.value);
   }, [token, orderId]);
 
   useEffect(() => {
@@ -110,12 +112,17 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
     );
   }
 
-  if (!order) {
+  if (error || !order) {
     return (
       <View style={styles.root}>
         <View style={styles.empty}>
-          <Text style={styles.emptyIcon}>❌</Text>
-          <Text style={styles.emptyTitle}>Order not found</Text>
+          <Ionicons name="alert-circle-outline" size={52} color={colors.error} />
+          <Text style={styles.emptyTitle}>{error ?? 'Order not found'}</Text>
+          {error && (
+            <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
+              <Text style={styles.retryText}>Try Again</Text>
+            </Pressable>
+          )}
         </View>
       </View>
     );
@@ -163,15 +170,17 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
           <Text style={styles.sectionLabel}>Order Progress</Text>
           {STATUS_STEPS.map((step, i) => {
             const done = i <= currentStep;
-            const current = i === currentStep;
+            const isCurrent = i === currentStep;
+            const isPast = i < currentStep;
             return (
               <View key={step.key} style={styles.timelineRow}>
                 <View style={styles.timelineLeft}>
-                  <View style={[styles.timelineDot, done && styles.timelineDotDone, current && styles.timelineDotCurrent]}>
-                    {done && <Text style={{ fontSize: 10 }}>{step.icon}</Text>}
+                  <View style={[styles.timelineDot, done && styles.timelineDotDone, isCurrent && styles.timelineDotCurrent]}>
+                    {isPast && <Ionicons name="checkmark" size={14} color={colors.primary} />}
+                    {isCurrent && <View style={styles.timelineDotInner} />}
                   </View>
                   {i < STATUS_STEPS.length - 1 && (
-                    <View style={[styles.timelineLine, done && i < currentStep && styles.timelineLineDone]} />
+                    <View style={[styles.timelineLine, isPast && styles.timelineLineDone]} />
                   )}
                 </View>
                 <Text style={[styles.timelineLabel, done && styles.timelineLabelDone]}>{step.label}</Text>
@@ -316,6 +325,7 @@ const styles = StyleSheet.create({
   },
   timelineDotDone: { backgroundColor: colors.primaryFaded, borderColor: colors.primary },
   timelineDotCurrent: { borderColor: colors.primary, borderWidth: 2 },
+  timelineDotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   timelineLine: { width: 2, flex: 1, backgroundColor: colors.border, marginTop: 4 },
   timelineLineDone: { backgroundColor: colors.primary },
   timelineLabel: { ...typography.sm, color: colors.textMuted, paddingTop: 6, flex: 1 },
@@ -371,6 +381,7 @@ const styles = StyleSheet.create({
   cancelBtnText: { color: colors.error, fontWeight: '700', fontSize: 15 },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxxl, gap: spacing.md },
-  emptyIcon: { fontSize: 48 },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  retryBtn: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
+  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
 });
