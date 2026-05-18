@@ -27,9 +27,10 @@ function titleCase(s: string) {
 }
 
 const STATUS_COLORS: Record<string, { bg: string; text: string }> = {
+  created: { bg: 'rgba(245,158,11,0.12)', text: colors.warning },
+  pending: { bg: 'rgba(245,158,11,0.12)', text: colors.warning },
   delivered: { bg: colors.successFaded, text: colors.success },
   cancelled: { bg: colors.errorFaded, text: colors.error },
-  pending: { bg: 'rgba(245,158,11,0.12)', text: colors.warning },
   confirmed: { bg: colors.infoFaded, text: colors.info },
   accepted: { bg: colors.infoFaded, text: colors.info },
   preparing: { bg: 'rgba(168,85,247,0.12)', text: '#a855f7' },

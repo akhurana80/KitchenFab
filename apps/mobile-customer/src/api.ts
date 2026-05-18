@@ -65,6 +65,9 @@ class ApiClient {
     if (params.lng != null) qs.set('lng', String(params.lng));
     return this.get<MenuItem[]>(`/api/v1/restaurants/search?${qs}`);
   }
+  getRestaurantMenu(restaurantId: string) {
+    return this.get<MenuItem[]>(`/api/v1/restaurants/${restaurantId}/menu`);
+  }
   trendingRestaurants(lat?: number, lng?: number) {
     const qs = new URLSearchParams();
     if (lat != null) qs.set('lat', String(lat));
@@ -174,12 +177,12 @@ export type Offer = {
 export type OrderCreated = {
   id: string;
   status: string;
-  total_paise: number;
-  subtotal_paise?: number;
-  tax_paise?: number;
-  delivery_fee_paise?: number;
-  discount_paise?: number;
-  estimated_delivery_at?: string;
+  totalPaise: number;
+  subtotalPaise?: number;
+  taxPaise?: number;
+  deliveryFeePaise?: number;
+  discountPaise?: number;
+  estimatedDeliveryAt?: string;
 };
 
 export type OrderSummary = {
@@ -245,4 +248,5 @@ export type CartLine = {
   quantity: number;
   restaurantId: string;
   restaurantName: string;
+  isVeg?: boolean;
 };
