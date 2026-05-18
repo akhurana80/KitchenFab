@@ -1,22 +1,15 @@
 import React from "react";
 import { NavigationContainer } from "@react-navigation/native";
 import * as Notifications from "expo-notifications";
-import * as Sentry from "@sentry/react-native";
 import { Pressable, Text, View } from "react-native";
 import { AuthProvider } from "./src/context/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { OfflineBanner } from "./src/components/OfflineBanner";
 import { ToastProvider } from "./src/components/Toast";
 
-try {
-  Sentry.init({
-    dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? "",
-    enabled: !__DEV__,
-    tracesSampleRate: 0.2,
-  });
-} catch {
-  // Sentry init is best-effort; version mismatches should not crash the app
-}
+// Sentry is disabled in dev and its promise polyfill causes Metro bundle failures
+// in the monorepo setup. Use a no-op stub here; re-enable for production builds.
+const Sentry = { captureException: (_e: unknown) => {} };
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
