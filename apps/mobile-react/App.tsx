@@ -8,11 +8,15 @@ import { RootNavigator } from "./src/navigation/RootNavigator";
 import { OfflineBanner } from "./src/components/OfflineBanner";
 import { ToastProvider } from "./src/components/Toast";
 
-Sentry.init({
-  dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? "",
-  enabled: !__DEV__,
-  tracesSampleRate: 0.2,
-});
+try {
+  Sentry.init({
+    dsn: process.env.EXPO_PUBLIC_SENTRY_DSN ?? "",
+    enabled: !__DEV__,
+    tracesSampleRate: 0.2,
+  });
+} catch {
+  // Sentry init is best-effort; version mismatches should not crash the app
+}
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -34,7 +38,7 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, EB
   }
 
   componentDidCatch(error: Error) {
-    Sentry.captureException(error);
+    try { Sentry.captureException(error); } catch {}
   }
 
   render() {

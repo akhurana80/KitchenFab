@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
@@ -12,6 +11,7 @@ import {
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, formatCurrency, orderStatusColor, titleCase, useOperation } from "../../utils";
+import { CustomerOrderSkeleton } from "../../components/Skeleton";
 
 type Order = { id: string; status: string; total_paise: number; restaurant_name: string; created_at: string };
 
@@ -93,16 +93,17 @@ export function CustomerOrdersScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
       ListHeaderComponent={
-        <>
-          <Text style={styles.heading}>My Orders</Text>
-          {loading && !refreshing && <ActivityIndicator color="#E23744" style={{ marginVertical: 8 }} />}
-        </>
+        <Text style={styles.heading}>My Orders</Text>
       }
       data={orders.slice(0, limit)}
       keyExtractor={item => item.id}
       renderItem={renderOrder}
       ListEmptyComponent={
-        !loading ? <Text style={styles.empty}>No orders yet.</Text> : null
+        loading && !refreshing ? (
+          <View>{Array.from({ length: 5 }).map((_, i) => <CustomerOrderSkeleton key={i} />)}</View>
+        ) : (
+          <Text style={styles.empty}>No orders yet.</Text>
+        )
       }
       ListFooterComponent={
         orders.length > limit ? (

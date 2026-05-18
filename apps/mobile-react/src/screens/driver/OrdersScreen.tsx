@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
@@ -14,6 +13,7 @@ import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { DriverOrder } from "../../types";
 import { formatCurrency, orderStatusColor, titleCase, TEAL, useOperation } from "../../utils";
+import { DriverOrderSkeleton, DriverIncentiveSkeleton } from "../../components/Skeleton";
 
 type Incentive = { id: string; title: string; target_deliveries: number; reward_paise: number; status: string };
 
@@ -152,9 +152,11 @@ export function DriverOrdersScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
       ListHeaderComponent={
         <>
-          {loading && <ActivityIndicator color="#E23744" style={{ marginVertical: 16 }} />}
           {renderActiveOrder()}
           <Text style={styles.sectionLabel}>Available Orders</Text>
+          {loading && !refreshing && availableOrders.length === 0 && (
+            <View>{Array.from({ length: 3 }).map((_, i) => <DriverOrderSkeleton key={i} />)}</View>
+          )}
           {availableOrders.length === 0 && !loading && (
             <Text style={styles.empty}>No available orders right now.</Text>
           )}
@@ -171,6 +173,9 @@ export function DriverOrdersScreen() {
             </Pressable>
           )}
           <Text style={styles.sectionLabel}>Incentives</Text>
+          {loading && !refreshing && incentives.length === 0 && (
+            <View>{Array.from({ length: 2 }).map((_, i) => <DriverIncentiveSkeleton key={i} />)}</View>
+          )}
           {incentives.length === 0 && !loading && (
             <Text style={styles.empty}>No active incentives.</Text>
           )}
