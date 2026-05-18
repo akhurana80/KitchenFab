@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
+  Alert, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, EtaResult, OrderDetail } from '../../api';
@@ -29,13 +29,13 @@ function isActive(status: string) {
 }
 
 const STATUS_STEPS = [
-  { key: 'pending', label: 'Order Placed' },
-  { key: 'confirmed', label: 'Confirmed' },
-  { key: 'preparing', label: 'Preparing' },
-  { key: 'picked_up', label: 'Picked Up' },
-  { key: 'out_for_delivery', label: 'Out for Delivery' },
-  { key: 'delivered', label: 'Delivered' },
-];
+  { key: 'pending',          label: 'Placed',     icon: 'document-text-outline'   },
+  { key: 'confirmed',        label: 'Confirmed',  icon: 'checkmark-circle-outline' },
+  { key: 'preparing',        label: 'Preparing',  icon: 'flame-outline'            },
+  { key: 'picked_up',        label: 'Picked Up',  icon: 'bicycle-outline'          },
+  { key: 'out_for_delivery', label: 'En Route',   icon: 'car-outline'              },
+  { key: 'delivered',        label: 'Delivered',  icon: 'home-outline'             },
+] as const;
 
 function statusIndex(status: string) {
   const idx = STATUS_STEPS.findIndex(s => s.key === status.toLowerCase());
@@ -69,7 +69,6 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
     load().finally(() => setLoading(false));
   }, [load]);
 
-  // Poll every 30s for active orders
   useEffect(() => {
     if (!order || !isActive(order.status)) return;
     pollingRef.current = setInterval(load, 30000);
@@ -164,29 +163,10 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
         </View>
       )}
 
-      {/* Progress tracker */}
+      {/* Premium progress tracker */}
       {order.status !== 'cancelled' && (
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Order Progress</Text>
-          {STATUS_STEPS.map((step, i) => {
-            const done = i <= currentStep;
-            const isCurrent = i === currentStep;
-            const isPast = i < currentStep;
-            return (
-              <View key={step.key} style={styles.timelineRow}>
-                <View style={styles.timelineLeft}>
-                  <View style={[styles.timelineDot, done && styles.timelineDotDone, isCurrent && styles.timelineDotCurrent]}>
-                    {isPast && <Ionicons name="checkmark" size={14} color={colors.primary} />}
-                    {isCurrent && <View style={styles.timelineDotInner} />}
-                  </View>
-                  {i < STATUS_STEPS.length - 1 && (
-                    <View style={[styles.timelineLine, isPast && styles.timelineLineDone]} />
-                  )}
-                </View>
-                <Text style={[styles.timelineLabel, done && styles.timelineLabelDone]}>{step.label}</Text>
-              </View>
-            );
-          })}
+        <View style={styles.progressCard}>
+          <OrderProgressBar currentStep={currentStep} />
         </View>
       )}
 
@@ -260,6 +240,93 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
   );
 }
 
+// ─── Premium horizontal progress bar ────────────────────────────────────────
+
+function OrderProgressBar({ currentStep }: { currentStep: number }) {
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const isDelivered = currentStep === STATUS_STEPS.length - 1;
+  const pct = Math.round((currentStep / (STATUS_STEPS.length - 1)) * 100);
+
+  useEffect(() => {
+    if (isDelivered) { pulseAnim.setValue(1); return; }
+    pulseAnim.setValue(1);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 2.4, duration: 1100, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1, duration: 1100, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [currentStep, isDelivered, pulseAnim]);
+
+  return (
+    <View>
+      {/* Header */}
+      <View style={pb.header}>
+        <Text style={pb.title}>Order Progress</Text>
+        <View style={pb.pctBadge}>
+          <Text style={pb.pctText}>{pct}%</Text>
+        </View>
+      </View>
+
+      {/* Thin total track behind steps */}
+      <View style={pb.stepsRow}>
+        {STATUS_STEPS.map((step, i) => {
+          const isDone = i < currentStep;
+          const isCurrent = i === currentStep;
+          const isFirst = i === 0;
+          const isLast = i === STATUS_STEPS.length - 1;
+          const leftFilled = i <= currentStep;
+          const rightFilled = i < currentStep;
+
+          return (
+            <View key={step.key} style={pb.stepItem}>
+              {/* Track row: left-connector → dot → right-connector */}
+              <View style={pb.trackRow}>
+                <View style={[pb.connector, isFirst && pb.invisible, leftFilled && pb.connectorFilled]} />
+
+                <View style={pb.dotWrapper}>
+                  {isCurrent && !isDelivered && (
+                    <Animated.View style={[pb.pulseRing, { transform: [{ scale: pulseAnim }] }]} />
+                  )}
+                  <View style={[pb.dot, isDone && pb.dotDone, isCurrent && pb.dotCurrent]}>
+                    {isDone
+                      ? <Ionicons name="checkmark" size={12} color="#fff" />
+                      : <Ionicons
+                          name={step.icon as any}
+                          size={12}
+                          color={isCurrent ? colors.primary : colors.textMuted}
+                        />
+                    }
+                  </View>
+                </View>
+
+                <View style={[pb.connector, isLast && pb.invisible, rightFilled && pb.connectorFilled]} />
+              </View>
+
+              {/* Label */}
+              <Text style={[pb.stepLabel, (isDone || isCurrent) && pb.stepLabelActive]} numberOfLines={2}>
+                {step.label}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {/* Current step callout */}
+      <View style={pb.callout}>
+        <View style={[pb.calloutDot, isDelivered && { backgroundColor: colors.success }]} />
+        <Text style={pb.calloutText}>
+          {isDelivered ? 'Your order has been delivered' : STATUS_STEPS[currentStep].label}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+// ─── Pricing row ─────────────────────────────────────────────────────────────
+
 function PricingRow({ label, value, bold, positive }: { label: string; value: number; bold?: boolean; positive?: boolean }) {
   return (
     <View style={styles.pricingRow}>
@@ -270,6 +337,8 @@ function PricingRow({ label, value, bold, positive }: { label: string; value: nu
     </View>
   );
 }
+
+// ─── Styles ───────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
@@ -305,6 +374,15 @@ const styles = StyleSheet.create({
   etaLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
   etaSub: { ...typography.sm, color: colors.textSub, marginTop: 2 },
 
+  progressCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    paddingBottom: spacing.xl,
+  },
+
   card: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -314,22 +392,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   sectionLabel: { fontSize: 12, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
-
-  timelineRow: { flexDirection: 'row', gap: spacing.md, minHeight: 40 },
-  timelineLeft: { alignItems: 'center', width: 28 },
-  timelineDot: {
-    width: 28, height: 28, borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5, borderColor: colors.border,
-    alignItems: 'center', justifyContent: 'center',
-  },
-  timelineDotDone: { backgroundColor: colors.primaryFaded, borderColor: colors.primary },
-  timelineDotCurrent: { borderColor: colors.primary, borderWidth: 2 },
-  timelineDotInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
-  timelineLine: { width: 2, flex: 1, backgroundColor: colors.border, marginTop: 4 },
-  timelineLineDone: { backgroundColor: colors.primary },
-  timelineLabel: { ...typography.sm, color: colors.textMuted, paddingTop: 6, flex: 1 },
-  timelineLabelDone: { color: colors.text, fontWeight: '600' },
 
   driverCard: {
     backgroundColor: colors.infoFaded,
@@ -384,4 +446,116 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
   retryBtn: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
   retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+});
+
+// Progress bar dedicated styles
+const pb = StyleSheet.create({
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.lg,
+  },
+  title: { fontSize: 12, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
+  pctBadge: {
+    backgroundColor: colors.primaryFaded,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  pctText: { fontSize: 12, fontWeight: '800', color: colors.primary },
+
+  stepsRow: { flexDirection: 'row', alignItems: 'flex-start' },
+
+  stepItem: { flex: 1, alignItems: 'center' },
+
+  trackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: '100%',
+    height: 32,
+  },
+
+  connector: {
+    flex: 1,
+    height: 3,
+    backgroundColor: colors.border,
+    borderRadius: 2,
+  },
+  connectorFilled: { backgroundColor: colors.primary },
+  invisible: { opacity: 0 },
+
+  dotWrapper: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pulseRing: {
+    position: 'absolute',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(245,158,11,0.25)',
+  },
+  dot: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dotDone: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  dotCurrent: {
+    borderColor: colors.primary,
+    borderWidth: 2.5,
+    backgroundColor: colors.bg,
+    shadowColor: colors.primary,
+    shadowOpacity: 0.6,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
+  },
+
+  stepLabel: {
+    fontSize: 10,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginTop: 6,
+    lineHeight: 13,
+    fontWeight: '500',
+  },
+  stepLabelActive: {
+    color: colors.text,
+    fontWeight: '700',
+  },
+
+  callout: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  calloutDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.primary,
+  },
+  calloutText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text,
+  },
 });
