@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable, RefreshControl, SectionList, StyleSheet, Text, View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
@@ -24,13 +25,15 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setError(null);
     try {
       const results = await api.searchRestaurants({ lat: 28.6139, lng: 77.209 });
       setItems(results.filter(i => i.restaurant_id === restaurantId));
     } catch (e) {
-      showToast({ message: 'Failed to load menu', type: 'error' });
+      setError('Could not load menu. Check your connection.');
     }
   }, [restaurantId, token]);
 
@@ -75,6 +78,19 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     );
   }
 
+  if (error) {
+    return (
+      <View style={[styles.root, styles.errorView]}>
+        <Ionicons name="wifi-outline" size={52} color={colors.textMuted} />
+        <Text style={styles.errorTitle}>Menu unavailable</Text>
+        <Text style={styles.errorSub}>{error}</Text>
+        <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
+          <Text style={styles.retryText}>Try Again</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
       <SectionList
@@ -86,7 +102,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyIcon}>🍽️</Text>
+            <Ionicons name="fast-food-outline" size={48} color={colors.textMuted} />
             <Text style={styles.emptyTitle}>Menu not available</Text>
             <Text style={styles.emptySub}>Check back soon</Text>
           </View>
@@ -208,8 +224,13 @@ const styles = StyleSheet.create({
   },
   addBtnText: { color: colors.primary, fontWeight: '800', fontSize: 13, letterSpacing: 0.5 },
 
+  errorView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxxl, gap: spacing.md },
+  errorTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  errorSub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
+  retryBtn: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
+  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+
   empty: { alignItems: 'center', paddingVertical: spacing.xxxl, gap: spacing.sm },
-  emptyIcon: { fontSize: 48 },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
   emptySub: { ...typography.sm, color: colors.textSub },
 });

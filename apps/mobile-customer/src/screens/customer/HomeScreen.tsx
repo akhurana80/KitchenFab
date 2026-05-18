@@ -4,6 +4,7 @@ import {
   Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
@@ -42,6 +43,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [activeOrder, setActiveOrder] = useState<OrderSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [filtered, setFiltered] = useState<TrendingRestaurant[]>([]);
   const [lat, setLat] = useState(28.6139);
@@ -61,18 +63,23 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
   const load = useCallback(async () => {
     if (!token) return;
+    setError(null);
     try {
-      const [t, o, orders] = await Promise.all([
+      const [t, o, orders] = await Promise.allSettled([
         api.trendingRestaurants(lat, lng),
         api.marketplaceOffers(),
         api.getOrders(),
       ]);
-      setTrending(t);
-      setFiltered(t);
-      setOffers(o);
-      const active = orders.find(ord => !['delivered', 'cancelled'].includes(ord.status));
-      setActiveOrder(active ?? null);
-    } catch {}
+      if (t.status === 'fulfilled') { setTrending(t.value); setFiltered(t.value); }
+      else setError('Could not load restaurants. Check your connection.');
+      if (o.status === 'fulfilled') setOffers(o.value);
+      if (orders.status === 'fulfilled') {
+        const active = orders.value.find(ord => !['delivered', 'cancelled'].includes(ord.status));
+        setActiveOrder(active ?? null);
+      }
+    } catch {
+      setError('Something went wrong. Please try again.');
+    }
   }, [token, lat, lng]);
 
   useEffect(() => {
@@ -98,6 +105,21 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     }, 300);
   }
 
+  if (error && !loading && trending.length === 0) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <View style={styles.errorView}>
+          <Ionicons name="wifi-outline" size={52} color={colors.textMuted} />
+          <Text style={styles.errorTitle}>Could not load</Text>
+          <Text style={styles.errorSub}>{error}</Text>
+          <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
+            <Text style={styles.retryText}>Try Again</Text>
+          </Pressable>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView
@@ -116,7 +138,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
         {/* Search */}
         <View style={styles.searchRow}>
-          <Text style={styles.searchIcon}>🔍</Text>
+          <Ionicons name="search-outline" size={16} color={colors.textMuted} />
           <TextInput
             style={styles.searchInput}
             value={query}
@@ -181,7 +203,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             : filtered.length === 0
               ? (
                 <View style={styles.empty}>
-                  <Text style={styles.emptyIcon}>🍽️</Text>
+                  <Ionicons name="restaurant-outline" size={48} color={colors.textMuted} />
                   <Text style={styles.emptyTitle}>No restaurants found</Text>
                   <Text style={styles.emptySub}>Try a different search or check back later</Text>
                 </View>
@@ -242,7 +264,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  searchIcon: { fontSize: 16 },
+  errorView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxxl, gap: spacing.md },
+  errorTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  errorSub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
+  retryBtn: { marginTop: spacing.sm, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
+  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   searchInput: {
     flex: 1,
     paddingVertical: spacing.md,

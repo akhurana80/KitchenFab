@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../theme';
 
@@ -23,24 +23,44 @@ const typeConfig: Record<ToastType, { bg: string; icon: string }> = {
 };
 
 export function ToastProvider() {
-  const [toast, setToast] = useState<ToastData | null>(null);
+  const [current, setCurrent] = useState<ToastData | null>(null);
   const opacity = useRef(new Animated.Value(0)).current;
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queue = useRef<ToastData[]>([]);
+  const active = useRef(false);
+
+  const showNext = useCallback(() => {
+    const next = queue.current.shift();
+    if (!next) {
+      active.current = false;
+      return;
+    }
+    active.current = true;
+    setCurrent(next);
+    opacity.setValue(0);
+    Animated.spring(opacity, { toValue: 1, useNativeDriver: true, speed: 20 }).start();
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+    hideTimer.current = setTimeout(() => {
+      Animated.timing(opacity, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+        setCurrent(null);
+        setTimeout(showNext, 120);
+      });
+    }, next.duration ?? 3000);
+  }, [opacity]);
 
   useEffect(() => {
     globalShow = (data) => {
-      if (timer.current) clearTimeout(timer.current);
-      setToast(data);
-      Animated.spring(opacity, { toValue: 1, useNativeDriver: true, speed: 20 }).start();
-      timer.current = setTimeout(() => {
-        Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }).start(() => setToast(null));
-      }, data.duration ?? 3000);
+      queue.current.push(data);
+      if (!active.current) showNext();
     };
-    return () => { globalShow = null; };
-  }, [opacity]);
+    return () => {
+      globalShow = null;
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, [showNext]);
 
-  if (!toast) return null;
-  const cfg = typeConfig[toast.type];
+  if (!current) return null;
+  const cfg = typeConfig[current.type];
 
   return (
     <Animated.View style={[styles.container, { opacity }]} pointerEvents="none">
@@ -48,7 +68,7 @@ export function ToastProvider() {
         <View style={styles.icon}>
           <Text style={styles.iconText}>{cfg.icon}</Text>
         </View>
-        <Text style={styles.message} numberOfLines={2}>{toast.message}</Text>
+        <Text style={styles.message} numberOfLines={2}>{current.message}</Text>
       </View>
     </Animated.View>
   );
