@@ -1,4 +1,5 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 
 export type CartLine = {
   menuItemId: string;
@@ -27,6 +28,10 @@ const CartContext = createContext<CartState | null>(null);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
 
+  // Always-current ref so addItem never has a stale closure
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+
   const restaurantId = items[0]?.restaurantId ?? '';
   const restaurantName = items[0]?.restaurantName ?? '';
 
@@ -34,11 +39,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const totalPaise = useMemo(() => items.reduce((s, l) => s + l.pricePaise * l.quantity, 0), [items]);
 
   const addItem = useCallback((item: Omit<CartLine, 'quantity'>) => {
+    const current = itemsRef.current;
+
+    if (current.length > 0 && current[0].restaurantId !== item.restaurantId) {
+      Alert.alert(
+        'Start new cart?',
+        `Your cart has items from ${current[0].restaurantName}. Adding from ${item.restaurantName} will clear your current cart.`,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          {
+            text: 'Clear & Add',
+            style: 'destructive',
+            onPress: () => setItems([{ ...item, quantity: 1 }]),
+          },
+        ]
+      );
+      return;
+    }
+
     setItems(prev => {
-      if (prev.length > 0 && prev[0].restaurantId !== item.restaurantId) {
-        // Different restaurant — replace cart
-        return [{ ...item, quantity: 1 }];
-      }
       const existing = prev.find(l => l.menuItemId === item.menuItemId);
       if (existing) {
         return prev.map(l => l.menuItemId === item.menuItemId ? { ...l, quantity: l.quantity + 1 } : l);
