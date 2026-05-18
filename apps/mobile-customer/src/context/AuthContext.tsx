@@ -31,6 +31,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
+    api.setUnauthorizedHandler(async () => {
+      await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+      api.clearToken();
+      setToken('');
+      setUserId('');
+      setPhone('');
+    });
+
     SecureStore.getItemAsync(TOKEN_KEY).then(saved => {
       if (saved) {
         const claims = decodeJwt(saved);
