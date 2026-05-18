@@ -2,9 +2,11 @@ import { config } from './config';
 
 class ApiClient {
   private token = '';
+  private onUnauthorized?: () => void;
 
   setToken(t: string) { this.token = t; }
   clearToken() { this.token = ''; }
+  setUnauthorizedHandler(fn: () => void) { this.onUnauthorized = fn; }
 
   private headers(extra?: Record<string, string>): Record<string, string> {
     return {
@@ -21,6 +23,9 @@ class ApiClient {
     });
     const text = await res.text();
     const body = text ? JSON.parse(text) : null;
+    if (res.status === 401) {
+      this.onUnauthorized?.();
+    }
     if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
     return body as T;
   }
