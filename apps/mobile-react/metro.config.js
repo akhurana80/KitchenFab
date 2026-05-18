@@ -6,15 +6,21 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// Resolve modules from both the app's local node_modules and the hoisted root node_modules.
-// Do NOT add workspaceRoot to watchFolders — that shifts Metro's server root and breaks
-// bundle URL resolution (entry file gets resolved against the monorepo root instead of projectRoot).
+// Expo auto-detects the npm workspace and sets server root to the workspace root.
+// The bundle URL path then becomes /apps/mobile-react/index.bundle — which is correct.
+// Do NOT override watchFolders or unstable_serverRoot here.
+
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
-  // @sentry/react-native imports 'promise/setimmediate/*' which npm nests inside react-native
   path.resolve(workspaceRoot, 'node_modules/react-native/node_modules'),
 ];
+
+// @sentry/react-native requires 'promise' which npm nests under react-native.
+// extraNodeModules aliases it so Metro can find it regardless of server root.
+config.resolver.extraNodeModules = {
+  promise: path.resolve(workspaceRoot, 'node_modules/react-native/node_modules/promise'),
+};
 
 
 module.exports = config;

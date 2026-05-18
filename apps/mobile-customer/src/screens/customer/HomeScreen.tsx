@@ -1,0 +1,309 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Pressable, RefreshControl, ScrollView, StyleSheet,
+  Text, TextInput, View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Location from 'expo-location';
+import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
+import { useAuth } from '../../context/AuthContext';
+import { OfferChipSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
+import { colors, radius, spacing, typography } from '../../theme';
+import type { HomeScreenProps } from '../../navigation/types';
+
+function formatCurrency(paise: number) {
+  return `₹${Math.round(paise / 100)}`;
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function statusColor(s: string) {
+  switch (s) {
+    case 'delivered': return colors.success;
+    case 'cancelled': return colors.error;
+    case 'confirmed': case 'accepted': return colors.info;
+    default: return colors.primary;
+  }
+}
+
+function titleCase(s: string) {
+  return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+
+export default function HomeScreen({ navigation }: HomeScreenProps) {
+  const { token } = useAuth();
+  const [trending, setTrending] = useState<TrendingRestaurant[]>([]);
+  const [offers, setOffers] = useState<Offer[]>([]);
+  const [activeOrder, setActiveOrder] = useState<OrderSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filtered, setFiltered] = useState<TrendingRestaurant[]>([]);
+  const [lat, setLat] = useState(28.6139);
+  const [lng, setLng] = useState(77.209);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    void Location.requestForegroundPermissionsAsync().then(p => {
+      if (p.status === 'granted') {
+        Location.getCurrentPositionAsync({}).then(pos => {
+          setLat(pos.coords.latitude);
+          setLng(pos.coords.longitude);
+        }).catch(() => {});
+      }
+    });
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!token) return;
+    try {
+      const [t, o, orders] = await Promise.all([
+        api.trendingRestaurants(lat, lng),
+        api.marketplaceOffers(),
+        api.getOrders(),
+      ]);
+      setTrending(t);
+      setFiltered(t);
+      setOffers(o);
+      const active = orders.find(ord => !['delivered', 'cancelled'].includes(ord.status));
+      setActiveOrder(active ?? null);
+    } catch {}
+  }, [token, lat, lng]);
+
+  useEffect(() => {
+    setLoading(true);
+    load().finally(() => setLoading(false));
+  }, [load]);
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    load().finally(() => setRefreshing(false));
+  }, [load]);
+
+  function onSearch(q: string) {
+    setQuery(q);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      const lower = q.toLowerCase();
+      setFiltered(q.trim()
+        ? trending.filter(r =>
+            r.name.toLowerCase().includes(lower) ||
+            (r.cuisine_type?.toLowerCase().includes(lower) ?? false))
+        : trending);
+    }, 300);
+  }
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top']}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      >
+        {/* Header */}
+        <View style={styles.header}>
+          <View>
+            <Text style={styles.greeting}>{greeting()}! 👋</Text>
+            <Text style={styles.subheading}>What are you craving today?</Text>
+          </View>
+        </View>
+
+        {/* Search */}
+        <View style={styles.searchRow}>
+          <Text style={styles.searchIcon}>🔍</Text>
+          <TextInput
+            style={styles.searchInput}
+            value={query}
+            onChangeText={onSearch}
+            placeholder="Search restaurants or dishes…"
+            placeholderTextColor={colors.textMuted}
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => onSearch('')} hitSlop={8}>
+              <Text style={{ color: colors.textMuted, fontSize: 18 }}>✕</Text>
+            </Pressable>
+          )}
+        </View>
+
+        {/* Active order banner */}
+        {activeOrder && (
+          <Pressable
+            style={styles.activeBanner}
+            onPress={() => navigation.getParent()?.navigate('OrdersTab', {
+              screen: 'OrderDetail',
+              params: { orderId: activeOrder.id },
+            })}
+          >
+            <View style={styles.activeBannerLeft}>
+              <View style={[styles.activeDot, { backgroundColor: statusColor(activeOrder.status) }]} />
+              <View>
+                <Text style={styles.activeBannerTitle}>Active Order</Text>
+                <Text style={styles.activeBannerStatus}>{titleCase(activeOrder.status)}</Text>
+              </View>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={styles.activeBannerTotal}>{formatCurrency(activeOrder.total_paise)}</Text>
+              <Text style={styles.activeBannerCta}>Track →</Text>
+            </View>
+          </Pressable>
+        )}
+
+        {/* Offers */}
+        {(loading || offers.length > 0) && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Today's Offers</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.offersRow}>
+              {loading
+                ? [0, 1, 2].map(i => <OfferChipSkeleton key={i} />)
+                : offers.map(o => (
+                    <View key={o.id} style={styles.offerChip}>
+                      <Text style={styles.offerCode}>{o.code}</Text>
+                      <Text style={styles.offerTitle} numberOfLines={2}>{o.title}</Text>
+                    </View>
+                  ))}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Restaurant list */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>
+            {query ? `Results for "${query}"` : 'Trending Near You'}
+          </Text>
+          {loading
+            ? [0, 1, 2, 4].map(i => <RestaurantCardSkeleton key={i} />)
+            : filtered.length === 0
+              ? (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyIcon}>🍽️</Text>
+                  <Text style={styles.emptyTitle}>No restaurants found</Text>
+                  <Text style={styles.emptySub}>Try a different search or check back later</Text>
+                </View>
+              )
+              : filtered.map(r => <RestaurantCard key={r.id} restaurant={r} onPress={() =>
+                  navigation.navigate('RestaurantDetail', { restaurantId: r.id, restaurantName: r.name })
+                } />)
+          }
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function RestaurantCard({ restaurant, onPress }: {
+  restaurant: TrendingRestaurant;
+  onPress: () => void;
+}) {
+  const meta = [
+    restaurant.cuisine_type,
+    restaurant.rating != null ? `⭐ ${Number(restaurant.rating).toFixed(1)}` : null,
+    restaurant.distance_km != null ? `${Number(restaurant.distance_km).toFixed(1)} km` : null,
+    restaurant.predicted_eta_minutes > 0 ? `${restaurant.predicted_eta_minutes} min` : null,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <Pressable style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]} onPress={onPress}>
+      <View style={styles.cardImagePlaceholder}>
+        <Text style={{ fontSize: 28 }}>🍽️</Text>
+      </View>
+      <View style={styles.cardBody}>
+        <Text style={styles.cardName} numberOfLines={1}>{restaurant.name}</Text>
+        <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text>
+        {restaurant.starting_price_paise != null && (
+          <Text style={styles.cardPrice}>from {formatCurrency(restaurant.starting_price_paise)}</Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: colors.bg },
+  scroll: { flex: 1 },
+  content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.lg },
+
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  greeting: { fontSize: 24, fontWeight: '900', color: colors.text },
+  subheading: { ...typography.sm, color: colors.textSub, marginTop: 2 },
+
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  searchIcon: { fontSize: 16 },
+  searchInput: {
+    flex: 1,
+    paddingVertical: spacing.md,
+    fontSize: 15,
+    color: colors.text,
+  },
+
+  activeBanner: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  activeBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  activeDot: { width: 10, height: 10, borderRadius: 5 },
+  activeBannerTitle: { ...typography.xs, color: colors.textSub, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  activeBannerStatus: { ...typography.base, color: colors.text, fontWeight: '700', marginTop: 2 },
+  activeBannerTotal: { ...typography.base, color: colors.primary, fontWeight: '800' },
+  activeBannerCta: { ...typography.sm, color: colors.primary, fontWeight: '700', marginTop: 2 },
+
+  section: { gap: spacing.md },
+  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+
+  offersRow: { flexDirection: 'row', gap: spacing.md, paddingRight: spacing.lg },
+  offerChip: {
+    backgroundColor: colors.primaryFaded,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    minWidth: 110,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    gap: 4,
+  },
+  offerCode: { fontSize: 14, fontWeight: '900', color: colors.primary },
+  offerTitle: { fontSize: 11, color: colors.textSub, lineHeight: 15 },
+
+  card: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: 'row',
+    overflow: 'hidden',
+  },
+  cardImagePlaceholder: {
+    width: 72,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardBody: { flex: 1, padding: spacing.md, gap: 4 },
+  cardName: { fontSize: 16, fontWeight: '800', color: colors.text },
+  cardMeta: { ...typography.sm, color: colors.textSub },
+  cardPrice: { ...typography.sm, color: colors.primary, fontWeight: '700' },
+
+  empty: { alignItems: 'center', paddingVertical: spacing.xxxl, gap: spacing.sm },
+  emptyIcon: { fontSize: 48 },
+  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  emptySub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
+});

@@ -28,6 +28,14 @@
     "db:seed": "npm --workspace backend run db:seed",
     "backend:worker": "npm --workspace backend run worker",
     "backend:worker:once": "npm --workspace backend run worker:once",
-    "test:smoke": "npm --workspace backend run test:smoke"
+    "test:smoke": "npm --workspace backend run test:smoke",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
+  },
+  "version": "1.0.0",
+  "dependencies": {
+    "expo": "~54.0.34",
+    "react": "19.1.0",
+    "react-native": "0.81.5"
   }
 }
