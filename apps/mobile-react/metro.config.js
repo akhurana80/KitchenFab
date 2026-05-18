@@ -12,6 +12,8 @@ const config = getDefaultConfig(projectRoot);
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),
   path.resolve(workspaceRoot, 'node_modules'),
+  // @sentry/react-native imports 'promise/setimmediate/*' which npm nests inside react-native
+  path.resolve(workspaceRoot, 'node_modules/react-native/node_modules'),
 ];
 
 

@@ -10,8 +10,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Toast } from "../../components/Toast";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import { RestaurantCardSkeleton } from "../../components/Skeleton";
 import { titleCase, useOperation } from "../../utils";
 
 type Restaurant = {
@@ -107,7 +109,7 @@ export function AdminRestaurantsScreen() {
         async (reason) => {
           await run("Updating approval", async () => {
             await api.updateRestaurantApproval(token, restaurant.id, status, reason || undefined);
-            Alert.alert("Done", `"${restaurant.name}" has been rejected.`);
+            Toast.show({ type: "success", text1: "Restaurant rejected", text2: restaurant.name, position: "bottom" });
             await load(1, query.trim());
           });
         },
@@ -117,8 +119,8 @@ export function AdminRestaurantsScreen() {
     }
     await run("Updating approval", async () => {
       await api.updateRestaurantApproval(token, restaurant.id, status);
-      const label = status === "approved" ? "approved" : "set to pending";
-      Alert.alert("Done", `"${restaurant.name}" has been ${label}.`);
+      const label = status === "approved" ? "Approved" : "Set to pending";
+      Toast.show({ type: "success", text1: label, text2: restaurant.name, position: "bottom" });
       await load(1, query.trim());
     });
   }
@@ -135,7 +137,7 @@ export function AdminRestaurantsScreen() {
           onPress: async () => {
             await run("Offboarding", async () => {
               await api.offboardRestaurant(token, restaurant.id);
-              Alert.alert("Done", `"${restaurant.name}" has been offboarded.`);
+              Toast.show({ type: "success", text1: "Offboarded", text2: restaurant.name, position: "bottom" });
               await load(1, query.trim());
             });
           },
@@ -202,7 +204,11 @@ export function AdminRestaurantsScreen() {
       keyExtractor={item => item.id}
       renderItem={renderItem}
       ListEmptyComponent={
-        !loading ? (
+        loading && !refreshing ? (
+          <View>
+            {Array.from({ length: 6 }).map((_, i) => <RestaurantCardSkeleton key={i} />)}
+          </View>
+        ) : (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyIcon}>🏪</Text>
             <Text style={styles.emptyTitle}>No restaurants found</Text>
@@ -210,7 +216,7 @@ export function AdminRestaurantsScreen() {
               {query.trim() ? "Try a different search." : "No restaurants in the system yet."}
             </Text>
           </View>
-        ) : null
+        )
       }
       ListFooterComponent={
         page < totalPages ? (

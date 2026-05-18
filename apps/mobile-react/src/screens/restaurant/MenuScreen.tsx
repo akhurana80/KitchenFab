@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,6 +11,7 @@ import {
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { formatCurrency, TEAL, useOperation } from "../../utils";
+import { MenuItemSkeleton } from "../../components/Skeleton";
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
 type MenuItem = { menu_item_id: string; menu_item_name: string; price_paise: number; is_veg: boolean | null; cuisine_type: string | null; description: string | null };
@@ -113,7 +113,9 @@ export function RestaurantMenuScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
     >
-      {loading && <ActivityIndicator color="#E23744" style={{ marginVertical: 16 }} />}
+      {loading && !refreshing && menuItems.length === 0 && (
+        <View>{Array.from({ length: 4 }).map((_, i) => <MenuItemSkeleton key={i} />)}</View>
+      )}
 
       {restaurant && <Text style={styles.heading}>{restaurant.name}</Text>}
 

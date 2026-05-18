@@ -11,8 +11,10 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Toast } from "../../components/Toast";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import { OrderCardSkeleton } from "../../components/Skeleton";
 import { fmtDate, formatCurrency, orderStatusColor, TEAL, titleCase, useOperation } from "../../utils";
 
 type Order = { id: string; status: string; total_paise: number; restaurant_name: string; created_at?: string };
@@ -94,7 +96,7 @@ export function AdminOrdersScreen() {
       const updated = await api.adminPayouts(token);
       if (updated) {
         setPayouts(updated);
-        Alert.alert("Done", `Payout ${action === "approved" ? "approved" : "rejected"} successfully.`);
+        Toast.show({ type: "success", text1: action === "approved" ? "Payout approved" : "Payout rejected", position: "bottom" });
       }
     });
   }
@@ -206,7 +208,11 @@ export function AdminOrdersScreen() {
       keyExtractor={item => item.id}
       renderItem={renderOrder}
       ListEmptyComponent={
-        !loading ? (
+        loading && !refreshing ? (
+          <View>
+            {Array.from({ length: 6 }).map((_, i) => <OrderCardSkeleton key={i} />)}
+          </View>
+        ) : (
           <View style={styles.emptyBox}>
             <Text style={styles.emptyIcon}>📋</Text>
             <Text style={styles.emptyTitle}>No orders found</Text>
@@ -214,7 +220,7 @@ export function AdminOrdersScreen() {
               {query.trim() ? "Try a different search." : filter !== "all" ? `No ${titleCase(filter)} orders.` : "No orders in the system yet."}
             </Text>
           </View>
-        ) : null
+        )
       }
       ListFooterComponent={
         <>

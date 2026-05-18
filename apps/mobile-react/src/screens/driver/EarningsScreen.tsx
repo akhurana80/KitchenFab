@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
@@ -13,6 +12,7 @@ import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { WalletSummary } from "../../types";
 import { fmtTs, formatCurrency, titleCase, useOperation } from "../../utils";
+import { WalletCardSkeleton, TransactionSkeleton } from "../../components/Skeleton";
 
 type Transaction = { id: string; type: string; amount_paise: number; status: string; created_at: string };
 
@@ -96,7 +96,7 @@ export function DriverEarningsScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
       ListHeaderComponent={
         <>
-          {loading && <ActivityIndicator color="#E23744" style={{ marginVertical: 16 }} />}
+          {loading && !refreshing && !wallet && <WalletCardSkeleton />}
           {wallet && (
             <View style={styles.walletCard}>
               <Text style={styles.walletLabel}>Wallet Balance</Text>
@@ -123,6 +123,9 @@ export function DriverEarningsScreen() {
             </View>
           )}
           <Text style={styles.sectionLabel}>Transactions</Text>
+          {loading && !refreshing && transactions.length === 0 && (
+            <View>{Array.from({ length: 4 }).map((_, i) => <TransactionSkeleton key={i} />)}</View>
+          )}
           {transactions.length === 0 && !loading && (
             <Text style={styles.empty}>No transactions yet.</Text>
           )}

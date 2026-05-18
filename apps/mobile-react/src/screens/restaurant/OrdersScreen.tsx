@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
   Pressable,
@@ -12,6 +11,7 @@ import {
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { formatCurrency, orderStatusColor, titleCase, useOperation } from "../../utils";
+import { RestaurantOrderSkeleton } from "../../components/Skeleton";
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
 type Order = { id: string; status: string; total_paise: number };
@@ -55,7 +55,7 @@ export function RestaurantOrdersScreen() {
 
   function renderOrder({ item }: { item: Order }) {
     const shortId = item.id.slice(-8).toUpperCase();
-    const isPending = item.status === "pending";
+    const isPending = item.status === "pending" || item.status === "created";
     return (
       <View style={styles.card}>
         <View style={styles.cardRow}>
@@ -91,8 +91,12 @@ export function RestaurantOrdersScreen() {
     );
   }
 
-  if (restaurant === undefined || loading) {
-    return <View style={styles.centered}><ActivityIndicator color="#E23744" size="large" /></View>;
+  if (restaurant === undefined || (loading && !refreshing && orders.length === 0)) {
+    return (
+      <View style={[styles.container, { padding: 16, paddingTop: 24 }]}>
+        {Array.from({ length: 5 }).map((_, i) => <RestaurantOrderSkeleton key={i} />)}
+      </View>
+    );
   }
 
   if (restaurant === null) {
