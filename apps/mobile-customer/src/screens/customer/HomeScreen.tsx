@@ -9,6 +9,7 @@ import * as Location from 'expo-location';
 import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { OfferChipSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
+import { CartBar } from '../../components/CartBar';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
 
@@ -122,6 +123,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
+      <View style={styles.flex}>
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.content}
@@ -214,6 +216,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           }
         </View>
       </ScrollView>
+      <CartBar onPress={() => navigation.navigate('Checkout')} />
+      </View>
     </SafeAreaView>
   );
 }
@@ -247,6 +251,7 @@ function RestaurantCard({ restaurant, onPress }: {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bg },
+  flex: { flex: 1 },
   scroll: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.lg },
 

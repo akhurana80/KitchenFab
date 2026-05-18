@@ -181,6 +181,7 @@ export type OrderSummary = {
   id: string;
   status: string;
   total_paise: number;
+  restaurant_id?: string;
   estimated_delivery_at?: string;
   created_at?: string;
 };

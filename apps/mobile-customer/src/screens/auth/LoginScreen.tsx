@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, ScrollView,
+  KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -170,7 +170,14 @@ export default function LoginScreen() {
           </View>
 
           <Text style={styles.legal}>
-            By continuing, you agree to our Terms of Service and Privacy Policy.
+            By continuing, you agree to our{' '}
+            <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>
+              Terms of Service
+            </Text>
+            {' '}and{' '}
+            <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>
+              Privacy Policy
+            </Text>
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -256,5 +263,6 @@ const styles = StyleSheet.create({
   resendSep: { color: colors.textMuted },
   changeLinkText: { ...typography.sm, color: colors.primary, fontWeight: '700' },
 
-  legal: { ...typography.xs, color: colors.textMuted, textAlign: 'center' },
+  legal: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18 },
+  legalLink: { color: colors.primary, fontWeight: '600' },
 });

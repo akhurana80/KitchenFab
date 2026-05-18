@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import {
-  Alert, KeyboardAvoidingView, Linking, Platform,
+  KeyboardAvoidingView, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useCart } from '../../context/CartContext';
 import { showToast } from '../../components/Toast';
+import { successFeedback } from '../../utils/haptics';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { CheckoutScreenProps } from '../../navigation/types';
 
@@ -13,31 +15,40 @@ function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
 
-type Provider = 'phonepe' | 'paytm' | 'razorpay';
+type PaymentMethod = 'cod' | 'phonepe' | 'paytm' | 'razorpay';
 
 const DELIVERY_FEE = 2900;
 
-const providerLabels: Record<Provider, string> = {
-  phonepe: 'PhonePe',
-  paytm: 'Paytm',
-  razorpay: 'Razorpay',
-};
-
-const providerIcons: Record<Provider, string> = {
-  phonepe: '💜',
-  paytm: '💙',
-  razorpay: '💳',
-};
+const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: string }[] = [
+  { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives' },
+  { key: 'phonepe',  label: 'PhonePe',          icon: '💜', sub: 'UPI / Wallet'           },
+  { key: 'paytm',    label: 'Paytm',            icon: '💙', sub: 'UPI / Wallet'           },
+  { key: 'razorpay', label: 'Razorpay',         icon: '💳', sub: 'Card / Net banking'     },
+];
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear } = useCart();
   const [address, setAddress] = useState('');
+  const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState('');
-  const [provider, setProvider] = useState<Provider>('phonepe');
+  const [couponApplied, setCouponApplied] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [loading, setLoading] = useState(false);
 
   const deliveryFee = totalPaise > 0 ? DELIVERY_FEE : 0;
   const grandTotal = totalPaise + deliveryFee;
+
+  function applyCoupon() {
+    if (!coupon.trim()) return;
+    // Coupon validation happens server-side on order creation; here we just mark it staged
+    setCouponApplied(true);
+    showToast({ message: `Coupon "${coupon.trim()}" will be applied`, type: 'success' });
+  }
+
+  function clearCoupon() {
+    setCoupon('');
+    setCouponApplied(false);
+  }
 
   async function placeOrder() {
     if (!address.trim()) {
@@ -53,20 +64,25 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         deliveryLat: 28.6139,
         deliveryLng: 77.209,
         items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise })),
-        couponCode: coupon.trim() || undefined,
+        couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      const payment = await api.createPayment(provider, order.id, order.total_paise);
-      const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
-      if (url) {
-        await Linking.openURL(url).catch(() => {});
-      } else {
-        showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+      if (paymentMethod !== 'cod') {
+        try {
+          const { Linking } = await import('react-native');
+          const payment = await api.createPayment(paymentMethod, order.id, order.total_paise);
+          const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
+          if (url) await Linking.openURL(url).catch(() => {});
+          else showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+        } catch {
+          showToast({ message: 'Payment link unavailable. Your order is placed — pay on delivery.', type: 'info' });
+        }
       }
 
       clear();
-      showToast({ message: 'Order placed successfully!', type: 'success', duration: 4000 });
+      successFeedback();
+      showToast({ message: paymentMethod === 'cod' ? 'Order placed! Pay on delivery.' : 'Order placed!', type: 'success', duration: 4000 });
       navigation.getParent()?.navigate('OrdersTab', {
         screen: 'OrderDetail',
         params: { orderId: order.id },
@@ -93,7 +109,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
   return (
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
         {/* Restaurant header */}
         <View style={styles.restaurantBadge}>
@@ -121,6 +137,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           <Text style={styles.sectionLabel}>Bill Details</Text>
           <PricingRow label="Subtotal" value={totalPaise} />
           <PricingRow label="Delivery fee" value={deliveryFee} />
+          {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
           <View style={styles.divider} />
           <PricingRow label="Total" value={grandTotal} bold />
         </View>
@@ -140,40 +157,67 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           />
         </View>
 
+        {/* Special instructions */}
+        <View style={styles.card}>
+          <Text style={styles.sectionLabel}>Special Instructions</Text>
+          <TextInput
+            style={[styles.input, { minHeight: 60 }]}
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="E.g. no onions, extra spicy, ring bell… (optional)"
+            placeholderTextColor={colors.textMuted}
+            multiline
+            numberOfLines={2}
+            textAlignVertical="top"
+          />
+        </View>
+
         {/* Coupon */}
-        <View style={styles.couponRow}>
+        <View style={styles.couponCard}>
+          <Ionicons name="pricetag-outline" size={16} color={couponApplied ? colors.success : colors.textMuted} />
           <TextInput
             style={styles.couponInput}
             value={coupon}
-            onChangeText={setCoupon}
-            placeholder="Coupon code (optional)"
+            onChangeText={t => { setCoupon(t); if (couponApplied) setCouponApplied(false); }}
+            placeholder="Enter coupon code"
             placeholderTextColor={colors.textMuted}
             autoCapitalize="characters"
+            editable={!couponApplied}
           />
-          {coupon.length > 0 && (
-            <View style={styles.couponApplied}>
-              <Text style={styles.couponAppliedText}>Applied ✓</Text>
-            </View>
+          {couponApplied ? (
+            <Pressable onPress={clearCoupon} hitSlop={8}>
+              <Ionicons name="close-circle" size={20} color={colors.success} />
+            </Pressable>
+          ) : (
+            <Pressable
+              style={[styles.applyBtn, !coupon.trim() && { opacity: 0.4 }]}
+              onPress={applyCoupon}
+              disabled={!coupon.trim()}
+            >
+              <Text style={styles.applyBtnText}>Apply</Text>
+            </Pressable>
           )}
         </View>
 
-        {/* Payment provider */}
+        {/* Payment method */}
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Payment Method</Text>
-          <View style={styles.providerRow}>
-            {(['phonepe', 'paytm', 'razorpay'] as Provider[]).map(p => (
-              <Pressable
-                key={p}
-                style={[styles.providerChip, provider === p && styles.providerChipActive]}
-                onPress={() => setProvider(p)}
-              >
-                <Text style={styles.providerIcon}>{providerIcons[p]}</Text>
-                <Text style={[styles.providerLabel, provider === p && styles.providerLabelActive]}>
-                  {providerLabels[p]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          {PAYMENT_METHODS.map(m => (
+            <Pressable
+              key={m.key}
+              style={[styles.methodRow, paymentMethod === m.key && styles.methodRowActive]}
+              onPress={() => setPaymentMethod(m.key)}
+            >
+              <Text style={styles.methodIcon}>{m.icon}</Text>
+              <View style={styles.methodBody}>
+                <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive]}>{m.label}</Text>
+                <Text style={styles.methodSub}>{m.sub}</Text>
+              </View>
+              <View style={[styles.radio, paymentMethod === m.key && styles.radioActive]}>
+                {paymentMethod === m.key && <View style={styles.radioInner} />}
+              </View>
+            </Pressable>
+          ))}
         </View>
 
         {/* Place order CTA */}
@@ -183,23 +227,32 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           disabled={loading}
         >
           <Text style={styles.ctaBtnText}>
-            {loading ? 'Placing order…' : `Pay ${formatCurrency(grandTotal)}`}
+            {loading ? 'Placing order…' : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}` : `Pay ${formatCurrency(grandTotal)}`}
           </Text>
         </Pressable>
 
-        <Text style={styles.disclaimer}>
-          You will be redirected to complete payment securely.
+        <Text style={styles.terms}>
+          By placing this order you agree to our{' '}
+          <Text style={styles.termsLink}>Terms of Service</Text>
+          {' '}and{' '}
+          <Text style={styles.termsLink}>Privacy Policy</Text>
         </Text>
+
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-function PricingRow({ label, value, bold }: { label: string; value: number; bold?: boolean }) {
+function PricingRow({ label, value, bold, note }: { label: string; value: number; bold?: boolean; note?: string }) {
   return (
     <View style={styles.pricingRow}>
-      <Text style={[styles.pricingLabel, bold && styles.bold]}>{label}</Text>
-      <Text style={[styles.pricingValue, bold && styles.pricingValueBold]}>{formatCurrency(value)}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.pricingLabel, bold && styles.bold]}>{label}</Text>
+        {note && <Text style={styles.pricingNote}>{note}</Text>}
+      </View>
+      <Text style={[styles.pricingValue, bold && styles.pricingValueBold]}>
+        {value === 0 && note ? '—' : formatCurrency(value)}
+      </Text>
     </View>
   );
 }
@@ -209,27 +262,18 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.md },
 
   restaurantBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.primaryFaded,
-    borderRadius: radius.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderColor: colors.primary,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.primaryFaded, borderRadius: radius.md,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.primary,
   },
   restaurantIcon: { fontSize: 16 },
   restaurantName: { color: colors.primary, fontWeight: '700', fontSize: 14 },
 
   card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.sm,
+    backgroundColor: colors.card, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: colors.border,
+    padding: spacing.lg, gap: spacing.sm,
   },
   sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
 
@@ -240,73 +284,65 @@ const styles = StyleSheet.create({
   lineQty: { color: colors.textSub, fontSize: 13, fontWeight: '600' },
   linePrice: { color: colors.text, fontWeight: '700', fontSize: 14, minWidth: 56, textAlign: 'right' },
 
-  pricingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  pricingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   pricingLabel: { color: colors.textSub, fontSize: 14 },
+  pricingNote: { ...typography.xs, color: colors.success, marginTop: 1 },
   pricingValue: { color: colors.text, fontSize: 14 },
   pricingValueBold: { color: colors.primary, fontWeight: '900', fontSize: 16 },
   bold: { fontWeight: '700', color: colors.text },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
 
   input: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.md,
-    color: colors.text,
-    fontSize: 15,
-    minHeight: 80,
+    backgroundColor: colors.surface, borderRadius: radius.sm,
+    borderWidth: 1, borderColor: colors.border,
+    padding: spacing.md, color: colors.text, fontSize: 15, minHeight: 80,
   },
 
-  couponRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    backgroundColor: colors.card,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
+  couponCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.card, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
   },
   couponInput: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
-  couponApplied: { backgroundColor: colors.successFaded, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 4 },
-  couponAppliedText: { color: colors.success, fontWeight: '700', fontSize: 12 },
+  applyBtn: {
+    backgroundColor: colors.primaryFaded, borderRadius: radius.sm,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+    borderWidth: 1, borderColor: colors.primary,
+  },
+  applyBtnText: { color: colors.primary, fontWeight: '800', fontSize: 13 },
 
-  providerRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
-  providerChip: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-    justifyContent: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
+  methodRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    padding: spacing.md, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  providerChipActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
-  providerIcon: { fontSize: 18 },
-  providerLabel: { color: colors.textSub, fontWeight: '700', fontSize: 13 },
-  providerLabelActive: { color: colors.primary },
+  methodRowActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
+  methodIcon: { fontSize: 22, width: 32, textAlign: 'center' },
+  methodBody: { flex: 1 },
+  methodLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
+  methodLabelActive: { color: colors.primary },
+  methodSub: { ...typography.xs, color: colors.textMuted, marginTop: 2 },
+  radio: {
+    width: 20, height: 20, borderRadius: 10,
+    borderWidth: 2, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  radioActive: { borderColor: colors.primary },
+  radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
 
   ctaBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.xl,
-    alignItems: 'center',
-    shadowColor: colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    backgroundColor: colors.primary, borderRadius: radius.lg,
+    paddingVertical: spacing.xl, alignItems: 'center',
+    shadowColor: colors.primary, shadowOpacity: 0.4,
+    shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
   },
   ctaBtnDisabled: { opacity: 0.6 },
   ctaBtnText: { color: '#fff', fontWeight: '900', fontSize: 17 },
 
-  disclaimer: { ...typography.xs, color: colors.textMuted, textAlign: 'center' },
+  terms: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18 },
+  termsLink: { color: colors.primary, fontWeight: '600' },
 
   empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxxl },
   emptyIcon: { fontSize: 52 },
