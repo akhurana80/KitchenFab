@@ -1,5 +1,9 @@
-import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+import { lightImpact } from '../utils/haptics';
+
+const CART_KEY = 'amber_cart_v1';
 
 export type CartLine = {
   menuItemId: string;
@@ -27,10 +31,27 @@ const CartContext = createContext<CartState | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
+  const [hydrated, setHydrated] = useState(false);
 
   // Always-current ref so addItem never has a stale closure
   const itemsRef = useRef(items);
   itemsRef.current = items;
+
+  // Load persisted cart on mount
+  useEffect(() => {
+    SecureStore.getItemAsync(CART_KEY)
+      .then(raw => {
+        if (raw) setItems(JSON.parse(raw));
+      })
+      .catch(() => {})
+      .finally(() => setHydrated(true));
+  }, []);
+
+  // Persist cart on every change (after hydration to avoid overwriting on load)
+  useEffect(() => {
+    if (!hydrated) return;
+    SecureStore.setItemAsync(CART_KEY, JSON.stringify(items)).catch(() => {});
+  }, [items, hydrated]);
 
   const restaurantId = items[0]?.restaurantId ?? '';
   const restaurantName = items[0]?.restaurantName ?? '';
@@ -50,7 +71,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           {
             text: 'Clear & Add',
             style: 'destructive',
-            onPress: () => setItems([{ ...item, quantity: 1 }]),
+            onPress: () => {
+              setItems([{ ...item, quantity: 1 }]);
+              lightImpact();
+            },
           },
         ]
       );
@@ -64,6 +88,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
       return [...prev, { ...item, quantity: 1 }];
     });
+    lightImpact();
   }, []);
 
   const removeItem = useCallback((menuItemId: string) => {

@@ -7,6 +7,7 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { PaymentMethodsModal } from '../../components/PaymentMethodsModal';
+import { SavedAddressesModal } from '../../components/SavedAddressesModal';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { ProfileScreenProps } from '../../navigation/types';
 
@@ -25,6 +26,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
+  const [showAddresses, setShowAddresses] = useState(false);
 
   async function submitTicket() {
     if (!subject.trim() || !message.trim()) {
@@ -75,10 +77,11 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
           <View style={styles.rowDivider} />
           <ActionRow icon="💳" label="Payment Methods" sub="Manage saved cards" onPress={() => setShowPayments(true)} />
           <View style={styles.rowDivider} />
-          <ActionRow icon="📍" label="Saved Addresses" sub="Manage delivery addresses" />
+          <ActionRow icon="📍" label="Saved Addresses" sub="Manage delivery addresses" onPress={() => setShowAddresses(true)} />
         </View>
 
         <PaymentMethodsModal visible={showPayments} onClose={() => setShowPayments(false)} />
+        <SavedAddressesModal visible={showAddresses} onClose={() => setShowAddresses(false)} />
 
         {/* Support */}
         <View style={styles.sectionHeader}>

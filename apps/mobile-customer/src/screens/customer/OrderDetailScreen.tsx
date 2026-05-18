@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Alert, Animated, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
+  Alert, Animated, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import * as SecureStore from 'expo-secure-store';
 import { api, EtaResult, OrderDetail } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
@@ -50,7 +51,15 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedRating, setSavedRating] = useState(0);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Load persisted rating for this order
+  useEffect(() => {
+    SecureStore.getItemAsync(`amber_rating_${orderId}`)
+      .then(v => { if (v) setSavedRating(Number(v)); })
+      .catch(() => {});
+  }, [orderId]);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -180,7 +189,18 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
             <Text style={styles.driverLabel}>Your delivery partner</Text>
             <Text style={styles.driverName}>{order.driver_name}</Text>
             {order.driver_phone && (
-              <Text style={styles.driverPhone}>{order.driver_phone}</Text>
+              <Pressable
+                onPress={() => {
+                  const phone = order.driver_phone!;
+                  Alert.alert('Contact Driver', phone, [
+                    { text: 'Call', onPress: () => Linking.openURL(`tel:${phone}`) },
+                    { text: 'WhatsApp', onPress: () => Linking.openURL(`whatsapp://send?phone=${phone}`) },
+                    { text: 'Cancel', style: 'cancel' },
+                  ]);
+                }}
+              >
+                <Text style={styles.driverPhone}>{order.driver_phone} <Text style={styles.driverPhoneTap}>· tap to contact</Text></Text>
+              </Pressable>
             )}
           </View>
         </View>
@@ -228,6 +248,16 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
             </View>
           ))}
         </View>
+      )}
+
+      {/* Rating card for delivered orders */}
+      {order.status === 'delivered' && (
+        <RatingCard
+          orderId={orderId}
+          restaurantId={order.restaurant_id ?? ''}
+          savedRating={savedRating}
+          onRated={setSavedRating}
+        />
       )}
 
       {/* Actions */}
@@ -325,6 +355,77 @@ function OrderProgressBar({ currentStep }: { currentStep: number }) {
   );
 }
 
+// ─── Rating card ─────────────────────────────────────────────────────────────
+
+function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
+  orderId: string;
+  restaurantId: string;
+  savedRating: number;
+  onRated: (r: number) => void;
+}) {
+  const [selected, setSelected] = useState(savedRating);
+  const [comment, setComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(savedRating > 0);
+
+  async function submitRating(star: number) {
+    if (submitted) return;
+    setSelected(star);
+    setSubmitting(true);
+    try {
+      await api.createReview(restaurantId, star, comment, orderId);
+      await SecureStore.setItemAsync(`amber_rating_${orderId}`, String(star));
+      onRated(star);
+      setSubmitted(true);
+      showToast({ message: 'Thanks for your feedback!', type: 'success' });
+    } catch {
+      showToast({ message: 'Could not save rating', type: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <View style={styles.ratingCard}>
+      <Text style={styles.ratingTitle}>{submitted ? 'Your Rating' : 'How was your order?'}</Text>
+      <View style={styles.starsRow}>
+        {[1, 2, 3, 4, 5].map(star => (
+          <Pressable key={star} onPress={() => submitRating(star)} disabled={submitted || submitting} hitSlop={6}>
+            <Ionicons
+              name={star <= selected ? 'star' : 'star-outline'}
+              size={36}
+              color={star <= selected ? '#FBBF24' : colors.textMuted}
+            />
+          </Pressable>
+        ))}
+      </View>
+      {!submitted && (
+        <>
+          <TextInput
+            style={styles.ratingInput}
+            value={comment}
+            onChangeText={setComment}
+            placeholder="Leave a comment (optional)"
+            placeholderTextColor={colors.textMuted}
+          />
+          {selected > 0 && (
+            <Pressable
+              style={[styles.ratingSubmit, submitting && { opacity: 0.6 }]}
+              onPress={() => submitRating(selected)}
+              disabled={submitting}
+            >
+              <Text style={styles.ratingSubmitText}>{submitting ? 'Submitting…' : 'Submit Review'}</Text>
+            </Pressable>
+          )}
+        </>
+      )}
+      {submitted && (
+        <Text style={styles.ratingThanks}>Thank you for your feedback!</Text>
+      )}
+    </View>
+  );
+}
+
 // ─── Pricing row ─────────────────────────────────────────────────────────────
 
 function PricingRow({ label, value, bold, positive }: { label: string; value: number; bold?: boolean; positive?: boolean }) {
@@ -411,7 +512,8 @@ const styles = StyleSheet.create({
   driverInfo: { flex: 1, gap: 3 },
   driverLabel: { fontSize: 11, fontWeight: '700', color: colors.info, textTransform: 'uppercase', letterSpacing: 0.5 },
   driverName: { fontSize: 16, fontWeight: '800', color: colors.text },
-  driverPhone: { ...typography.sm, color: colors.textSub },
+  driverPhone: { ...typography.sm, color: colors.info },
+  driverPhoneTap: { ...typography.xs, color: colors.textMuted },
 
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   itemQty: { color: colors.textSub, fontWeight: '700', fontSize: 14, width: 28 },
@@ -446,6 +548,37 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
   retryBtn: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
   retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+
+  ratingCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    padding: spacing.lg,
+    gap: spacing.md,
+    alignItems: 'center',
+  },
+  ratingTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  starsRow: { flexDirection: 'row', gap: spacing.sm },
+  ratingInput: {
+    width: '100%',
+    backgroundColor: colors.surface,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    color: colors.text,
+    fontSize: 14,
+  },
+  ratingSubmit: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.xxl,
+  },
+  ratingSubmitText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  ratingThanks: { ...typography.sm, color: colors.success, fontWeight: '600' },
 });
 
 // Progress bar dedicated styles
