@@ -165,7 +165,25 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
 
 restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) => {
   try {
-    const result = await query("select * from menu_items where restaurant_id = $1 and is_available = true order by created_at desc", [req.params.restaurantId]);
+    const result = await query(
+      `SELECT mi.id           AS menu_item_id,
+              mi.name         AS menu_item_name,
+              mi.description,
+              mi.price_paise,
+              mi.photo_url,
+              mi.is_veg,
+              mi.cuisine_type,
+              mi.rating,
+              r.id            AS restaurant_id,
+              r.name          AS restaurant_name,
+              r.address       AS restaurant_address
+       FROM   menu_items mi
+       JOIN   restaurants r ON r.id = mi.restaurant_id
+       WHERE  mi.restaurant_id = $1
+         AND  mi.is_available = true
+       ORDER  BY mi.created_at DESC`,
+      [req.params.restaurantId]
+    );
     res.json(result.rows);
   } catch (error) {
     next(error);
