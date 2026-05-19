@@ -21,9 +21,12 @@ type CartState = {
   restaurantName: string;
   totalItems: number;
   totalPaise: number;
+  appliedCoupon: string;
   addItem: (item: Omit<CartLine, 'quantity'>) => void;
   removeItem: (menuItemId: string) => void;
   getQty: (menuItemId: string) => number;
+  applyCouponCode: (code: string) => void;
+  clearCouponCode: () => void;
   clear: () => void;
 };
 
@@ -31,6 +34,7 @@ const CartContext = createContext<CartState | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
+  const [appliedCoupon, setAppliedCoupon] = useState('');
   const [hydrated, setHydrated] = useState(false);
 
   // Always-current ref so addItem never has a stale closure
@@ -104,13 +108,16 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return items.find(l => l.menuItemId === menuItemId)?.quantity ?? 0;
   }, [items]);
 
-  const clear = useCallback(() => setItems([]), []);
+  const applyCouponCode = useCallback((code: string) => setAppliedCoupon(code), []);
+  const clearCouponCode = useCallback(() => setAppliedCoupon(''), []);
+  const clear = useCallback(() => { setItems([]); setAppliedCoupon(''); }, []);
 
   return (
     <CartContext.Provider value={{
       items, restaurantId, restaurantName,
-      totalItems, totalPaise,
-      addItem, removeItem, getQty, clear,
+      totalItems, totalPaise, appliedCoupon,
+      addItem, removeItem, getQty,
+      applyCouponCode, clearCouponCode, clear,
     }}>
       {children}
     </CartContext.Provider>

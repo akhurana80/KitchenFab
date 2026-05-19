@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Pressable, RefreshControl, ScrollView, StyleSheet,
+  Modal, Pressable, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,8 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 import { OfferChipSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
 import { CartBar } from '../../components/CartBar';
+import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
 
@@ -39,6 +41,8 @@ function titleCase(s: string) {
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
   const { token } = useAuth();
+  const { appliedCoupon, applyCouponCode } = useCart();
+  const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
   const [trending, setTrending] = useState<TrendingRestaurant[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [activeOrder, setActiveOrder] = useState<OrderSummary | null>(null);
@@ -185,12 +189,20 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.offersRow}>
               {loading
                 ? [0, 1, 2].map(i => <OfferChipSkeleton key={i} />)
-                : offers.map(o => (
-                    <View key={o.id} style={styles.offerChip}>
-                      <Text style={styles.offerCode}>{o.code}</Text>
-                      <Text style={styles.offerTitle} numberOfLines={2}>{o.title}</Text>
-                    </View>
-                  ))}
+                : offers.map(o => {
+                    const isApplied = appliedCoupon === o.code;
+                    return (
+                      <Pressable
+                        key={o.id}
+                        style={[styles.offerChip, isApplied && styles.offerChipApplied]}
+                        onPress={() => setSelectedOffer(o)}
+                      >
+                        <Text style={styles.offerCode}>{o.code}</Text>
+                        <Text style={styles.offerTitle} numberOfLines={2}>{o.title}</Text>
+                        {isApplied && <Text style={styles.offerAppliedTag}>Applied ✓</Text>}
+                      </Pressable>
+                    );
+                  })}
             </ScrollView>
           </View>
         )}
@@ -218,7 +230,80 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       </ScrollView>
       <CartBar onPress={() => navigation.navigate('Checkout')} />
       </View>
+
+      {/* Offer detail modal */}
+      <OfferModal
+        offer={selectedOffer}
+        isApplied={!!selectedOffer && appliedCoupon === selectedOffer.code}
+        onApply={offer => {
+          applyCouponCode(offer.code);
+          setSelectedOffer(null);
+          showToast({ message: `Coupon "${offer.code}" applied!`, type: 'success' });
+        }}
+        onClose={() => setSelectedOffer(null)}
+      />
     </SafeAreaView>
+  );
+}
+
+function formatDiscount(offer: Offer): string {
+  if (offer.discount_type === 'percentage') return `${offer.discount_value}% off`;
+  return `₹${Math.round(offer.discount_value / 100)} off`;
+}
+
+function OfferModal({ offer, isApplied, onApply, onClose }: {
+  offer: Offer | null;
+  isApplied: boolean;
+  onApply: (offer: Offer) => void;
+  onClose: () => void;
+}) {
+  if (!offer) return null;
+  return (
+    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+      <Pressable style={styles.modalOverlay} onPress={onClose}>
+        <Pressable style={styles.modalSheet} onPress={e => e.stopPropagation()}>
+          {/* Handle */}
+          <View style={styles.modalHandle} />
+
+          {/* Discount badge */}
+          <View style={styles.discountBadge}>
+            <Text style={styles.discountBadgeText}>{formatDiscount(offer)}</Text>
+          </View>
+
+          {/* Code */}
+          <Text style={styles.modalCode}>{offer.code}</Text>
+
+          {/* Title */}
+          <Text style={styles.modalTitle}>{offer.title}</Text>
+
+          {/* Min order */}
+          {offer.min_order_paise > 0 && (
+            <View style={styles.modalMeta}>
+              <Ionicons name="information-circle-outline" size={14} color={colors.textMuted} />
+              <Text style={styles.modalMetaText}>
+                Min. order {formatCurrency(offer.min_order_paise)}
+              </Text>
+            </View>
+          )}
+
+          {/* CTA */}
+          {isApplied ? (
+            <View style={styles.appliedRow}>
+              <Ionicons name="checkmark-circle" size={20} color={colors.success} />
+              <Text style={styles.appliedText}>Coupon applied to your cart</Text>
+            </View>
+          ) : (
+            <Pressable style={styles.applyOfferBtn} onPress={() => onApply(offer)}>
+              <Text style={styles.applyOfferBtnText}>Apply to Cart</Text>
+            </Pressable>
+          )}
+
+          <Pressable onPress={onClose} style={styles.modalDismiss}>
+            <Text style={styles.modalDismissText}>Maybe later</Text>
+          </Pressable>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -311,8 +396,51 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     gap: 4,
   },
+  offerChipApplied: { backgroundColor: colors.successFaded, borderColor: colors.success },
   offerCode: { fontSize: 14, fontWeight: '900', color: colors.primary },
   offerTitle: { fontSize: 11, color: colors.textSub, lineHeight: 15 },
+  offerAppliedTag: { fontSize: 10, fontWeight: '700', color: colors.success },
+
+  modalOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    padding: spacing.xxl,
+    paddingBottom: 36,
+    gap: spacing.md,
+    alignItems: 'center',
+  },
+  modalHandle: {
+    width: 36, height: 4, borderRadius: 2,
+    backgroundColor: colors.border, marginBottom: spacing.sm,
+  },
+  discountBadge: {
+    backgroundColor: colors.primaryFaded,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.primary,
+  },
+  discountBadgeText: { fontSize: 22, fontWeight: '900', color: colors.primary },
+  modalCode: { fontSize: 28, fontWeight: '900', color: colors.text, letterSpacing: 1 },
+  modalTitle: { fontSize: 15, color: colors.textSub, textAlign: 'center', lineHeight: 22 },
+  modalMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  modalMetaText: { ...typography.xs, color: colors.textMuted },
+  appliedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  appliedText: { color: colors.success, fontWeight: '700', fontSize: 15 },
+  applyOfferBtn: {
+    backgroundColor: colors.primary, borderRadius: radius.lg,
+    paddingVertical: spacing.lg, paddingHorizontal: spacing.xxxl,
+    marginTop: spacing.sm, width: '100%', alignItems: 'center',
+  },
+  applyOfferBtnText: { color: '#fff', fontWeight: '900', fontSize: 16 },
+  modalDismiss: { paddingVertical: spacing.sm },
+  modalDismissText: { color: colors.textMuted, fontSize: 14 },
 
   card: {
     backgroundColor: colors.card,
