@@ -27,11 +27,11 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: s
 ];
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
-  const { items, restaurantId, restaurantName, totalPaise, clear } = useCart();
+  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode } = useCart();
   const [address, setAddress] = useState('');
   const [notes, setNotes] = useState('');
-  const [coupon, setCoupon] = useState('');
-  const [couponApplied, setCouponApplied] = useState(false);
+  const [coupon, setCoupon] = useState(appliedCoupon);
+  const [couponApplied, setCouponApplied] = useState(!!appliedCoupon);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [loading, setLoading] = useState(false);
 
@@ -48,6 +48,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   function clearCoupon() {
     setCoupon('');
     setCouponApplied(false);
+    clearCouponCode();
   }
 
   async function placeOrder() {
