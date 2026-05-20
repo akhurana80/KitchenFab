@@ -46,6 +46,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [trending, setTrending] = useState<TrendingRestaurant[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [activeOrder, setActiveOrder] = useState<OrderSummary | null>(null);
+  const [recentOrders, setRecentOrders] = useState<OrderSummary[]>([]);
+  const [reordering, setReordering] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,8 +81,21 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       else setError('Could not load restaurants. Check your connection.');
       if (o.status === 'fulfilled') setOffers(o.value);
       if (orders.status === 'fulfilled') {
-        const active = orders.value.find(ord => !['delivered', 'cancelled'].includes(ord.status));
+        const all = orders.value;
+        const active = all.find(ord => !['delivered', 'cancelled'].includes(ord.status));
         setActiveOrder(active ?? null);
+
+        // Last delivered order per unique restaurant, up to 3
+        const seen = new Set<string>();
+        const recent: OrderSummary[] = [];
+        for (const ord of all) {
+          if (ord.status === 'delivered' && ord.restaurant_id && !seen.has(ord.restaurant_id)) {
+            seen.add(ord.restaurant_id);
+            recent.push(ord);
+            if (recent.length === 3) break;
+          }
+        }
+        setRecentOrders(recent);
       }
     } catch {
       setError('Something went wrong. Please try again.');
@@ -108,6 +123,22 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             (r.cuisine_type?.toLowerCase().includes(lower) ?? false))
         : trending);
     }, 300);
+  }
+
+  async function handleReorder(orderId: string) {
+    setReordering(orderId);
+    try {
+      const res = await api.reorder(orderId);
+      showToast({ message: 'Order placed!', type: 'success' });
+      navigation.getParent()?.navigate('OrdersTab', {
+        screen: 'OrderDetail',
+        params: { orderId: res.id },
+      });
+    } catch (e) {
+      showToast({ message: e instanceof Error ? e.message : 'Could not reorder', type: 'error' });
+    } finally {
+      setReordering(null);
+    }
   }
 
   if (error && !loading && trending.length === 0) {
@@ -183,6 +214,35 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               <Text style={styles.activeBannerCta}>Track →</Text>
             </View>
           </Pressable>
+        )}
+
+        {/* Order Again */}
+        {!loading && recentOrders.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Order Again</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.reorderRow}>
+              {recentOrders.map(order => (
+                <View key={order.id} style={styles.reorderCard}>
+                  <View style={styles.reorderCardIcon}>
+                    <Text style={{ fontSize: 26 }}>🍽️</Text>
+                  </View>
+                  <Text style={styles.reorderName} numberOfLines={1}>
+                    {order.restaurant_name ?? 'Restaurant'}
+                  </Text>
+                  <Text style={styles.reorderTotal}>{formatCurrency(order.total_paise)}</Text>
+                  <Pressable
+                    style={[styles.reorderBtn, reordering === order.id && { opacity: 0.6 }]}
+                    onPress={() => handleReorder(order.id)}
+                    disabled={reordering !== null}
+                  >
+                    <Text style={styles.reorderBtnText}>
+                      {reordering === order.id ? 'Ordering…' : '↺ Reorder'}
+                    </Text>
+                  </Pressable>
+                </View>
+              ))}
+            </ScrollView>
+          </View>
         )}
 
         {/* Offers */}
@@ -469,4 +529,35 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 48 },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
   emptySub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
+
+  reorderRow: { flexDirection: 'row', gap: spacing.md, paddingRight: spacing.lg },
+  reorderCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    width: 130,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  reorderCardIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reorderName: { fontSize: 13, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  reorderTotal: { fontSize: 12, color: colors.textSub, fontWeight: '600' },
+  reorderBtn: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.sm,
+    paddingVertical: spacing.xs,
+    paddingHorizontal: spacing.md,
+    width: '100%',
+    alignItems: 'center',
+  },
+  reorderBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
 });
