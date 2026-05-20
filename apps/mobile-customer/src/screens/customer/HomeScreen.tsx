@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet,
@@ -15,6 +15,19 @@ import { CartBar } from '../../components/CartBar';
 import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
+
+const CUISINE_CATEGORIES = [
+  { label: 'All',          emoji: '🍽️' },
+  { label: 'Biryani',      emoji: '🍚' },
+  { label: 'Pizza',        emoji: '🍕' },
+  { label: 'Burger',       emoji: '🍔' },
+  { label: 'Chinese',      emoji: '🥡' },
+  { label: 'South Indian', emoji: '🥘' },
+  { label: 'North Indian', emoji: '🍛' },
+  { label: 'Rolls',        emoji: '🌯' },
+  { label: 'Desserts',     emoji: '🍮' },
+  { label: 'Healthy',      emoji: '🥗' },
+] as const;
 
 const BANNER_PALETTES = [
   { bg: '#E23744', circle: 'rgba(255,255,255,0.14)', emoji: '🍕' },
@@ -62,10 +75,21 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [filtered, setFiltered] = useState<TrendingRestaurant[]>([]);
+  const [selectedCuisine, setSelectedCuisine] = useState<string | null>(null);
   const [lat, setLat] = useState(28.6139);
   const [lng, setLng] = useState(77.209);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const filtered = useMemo(() => {
+    const lower = query.toLowerCase();
+    return trending.filter(r => {
+      const matchesQuery = !query.trim()
+        || r.name.toLowerCase().includes(lower)
+        || (r.cuisine_type?.toLowerCase().includes(lower) ?? false);
+      const matchesCuisine = !selectedCuisine
+        || (r.cuisine_type?.toLowerCase().includes(selectedCuisine.toLowerCase()) ?? false);
+      return matchesQuery && matchesCuisine;
+    });
+  }, [trending, query, selectedCuisine]);
 
   useEffect(() => {
     void Location.requestForegroundPermissionsAsync().then(p => {
@@ -87,7 +111,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         api.marketplaceOffers(),
         api.getOrders(),
       ]);
-      if (t.status === 'fulfilled') { setTrending(t.value); setFiltered(t.value); }
+      if (t.status === 'fulfilled') setTrending(t.value);
       else setError('Could not load restaurants. Check your connection.');
       if (o.status === 'fulfilled') setOffers(o.value);
       if (orders.status === 'fulfilled') {
@@ -125,18 +149,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     load().finally(() => setRefreshing(false));
   }, [load]);
 
-  function onSearch(q: string) {
-    setQuery(q);
-    if (searchTimer.current) clearTimeout(searchTimer.current);
-    searchTimer.current = setTimeout(() => {
-      const lower = q.toLowerCase();
-      setFiltered(q.trim()
-        ? trending.filter(r =>
-            r.name.toLowerCase().includes(lower) ||
-            (r.cuisine_type?.toLowerCase().includes(lower) ?? false))
-        : trending);
-    }, 300);
-  }
+  function onSearch(q: string) { setQuery(q); }
+  function onCuisineSelect(c: string | null) { setSelectedCuisine(c); }
 
   async function handleReorder(orderId: string) {
     setReordering(orderId);
@@ -202,6 +216,28 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             </Pressable>
           )}
         </View>
+
+        {/* Cuisine category pills */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.pillsRow}
+        >
+          {CUISINE_CATEGORIES.map(c => {
+            const isAll = c.label === 'All';
+            const active = isAll ? !selectedCuisine : selectedCuisine === c.label;
+            return (
+              <Pressable
+                key={c.label}
+                style={[styles.pill, active && styles.pillActive]}
+                onPress={() => onCuisineSelect(isAll ? null : c.label)}
+              >
+                <Text style={styles.pillEmoji}>{c.emoji}</Text>
+                <Text style={[styles.pillLabel, active && styles.pillLabelActive]}>{c.label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {/* Active order banner */}
         {activeOrder && (
@@ -269,7 +305,11 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         {/* Restaurant list */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            {query ? `Results for "${query}"` : 'Trending Near You'}
+            {selectedCuisine
+              ? selectedCuisine
+              : query
+                ? `Results for "${query}"`
+                : 'Trending Near You'}
           </Text>
           {loading
             ? [0, 1, 2, 4].map(i => <RestaurantCardSkeleton key={i} />)
@@ -556,6 +596,19 @@ const styles = StyleSheet.create({
 
   section: { gap: spacing.md },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+
+  pillsRow: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.lg },
+  pill: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: colors.surface,
+    borderRadius: radius.full,
+    paddingVertical: 8, paddingHorizontal: spacing.md,
+    borderWidth: 1, borderColor: colors.border,
+  },
+  pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
+  pillEmoji: { fontSize: 15 },
+  pillLabel: { fontSize: 13, fontWeight: '600', color: colors.textSub },
+  pillLabelActive: { color: '#fff', fontWeight: '700' },
 
   bannerCard: {
     borderRadius: radius.xl,
