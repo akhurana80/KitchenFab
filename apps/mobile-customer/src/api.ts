@@ -69,7 +69,7 @@ class ApiClient {
     return this.get<MenuItem[]>(`/api/v1/restaurants/${restaurantId}/menu`);
   }
   trendingRestaurants(lat?: number, lng?: number) {
-    const qs = new URLSearchParams();
+    const qs = new URLSearchParams({ limit: '30' });
     if (lat != null) qs.set('lat', String(lat));
     if (lng != null) qs.set('lng', String(lng));
     return this.get<TrendingRestaurant[]>(`/api/v1/restaurants/trending?${qs}`);
