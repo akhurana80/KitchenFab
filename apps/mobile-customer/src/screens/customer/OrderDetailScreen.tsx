@@ -226,7 +226,14 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
       <View style={styles.card}>
         <Text style={styles.sectionLabel}>Bill Summary</Text>
         {order.subtotal_paise != null && <PricingRow label="Subtotal" value={order.subtotal_paise} />}
-        {order.delivery_fee_paise != null && <PricingRow label="Delivery fee" value={order.delivery_fee_paise} />}
+        {order.delivery_fee_paise != null && (
+          <PricingRow
+            label="Delivery fee"
+            value={order.delivery_fee_paise}
+            free={order.delivery_fee_paise === 0}
+          />
+        )}
+        {order.tax_paise != null && order.tax_paise > 0 && <PricingRow label="GST (5%)" value={order.tax_paise} />}
         {(order.discount_paise ?? 0) > 0 && <PricingRow label="Discount" value={-(order.discount_paise ?? 0)} positive />}
         <View style={styles.divider} />
         <PricingRow label="Total" value={order.total_paise} bold />
@@ -432,12 +439,12 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
 
 // ─── Pricing row ─────────────────────────────────────────────────────────────
 
-function PricingRow({ label, value, bold, positive }: { label: string; value: number; bold?: boolean; positive?: boolean }) {
+function PricingRow({ label, value, bold, positive, free }: { label: string; value: number; bold?: boolean; positive?: boolean; free?: boolean }) {
   return (
     <View style={styles.pricingRow}>
       <Text style={[styles.pricingLabel, bold && styles.bold]}>{label}</Text>
-      <Text style={[styles.pricingValue, bold && styles.pricingBold, positive && { color: colors.success }]}>
-        {value < 0 ? `-₹${Math.round(Math.abs(value) / 100)}` : formatCurrency(value)}
+      <Text style={[styles.pricingValue, bold && styles.pricingBold, positive && { color: colors.success }, free && { color: colors.success, fontWeight: '700' }]}>
+        {free ? 'FREE' : value < 0 ? `-₹${Math.round(Math.abs(value) / 100)}` : formatCurrency(value)}
       </Text>
     </View>
   );
