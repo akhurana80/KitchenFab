@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { useCart } from '../../context/CartContext';
+import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { successFeedback } from '../../utils/haptics';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -28,7 +29,8 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: s
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode } = useCart();
-  const [address, setAddress] = useState('');
+  const { profile } = useAuth();
+  const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
   const [couponApplied, setCouponApplied] = useState(!!appliedCoupon);
@@ -36,7 +38,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [loading, setLoading] = useState(false);
 
   const deliveryFee = totalPaise > 0 ? DELIVERY_FEE : 0;
-  const grandTotal = totalPaise + deliveryFee;
+  const taxPaise = Math.round(totalPaise * 0.05);
+  const grandTotal = totalPaise + deliveryFee + taxPaise;
 
   function applyCoupon() {
     if (!coupon.trim()) return;
@@ -138,6 +141,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           <Text style={styles.sectionLabel}>Bill Details</Text>
           <PricingRow label="Subtotal" value={totalPaise} />
           <PricingRow label="Delivery fee" value={deliveryFee} />
+          <PricingRow label="GST (5%)" value={taxPaise} />
           {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
           <View style={styles.divider} />
           <PricingRow label="Total" value={grandTotal} bold />

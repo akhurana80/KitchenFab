@@ -128,6 +128,14 @@ class ApiClient {
     });
   }
 
+  // Profile
+  getProfile() {
+    return this.get<UserProfile>('/api/v1/auth/profile');
+  }
+  updateProfile(body: Partial<Pick<UserProfile, 'first_name' | 'last_name' | 'default_address'>>) {
+    return this.patch<UserProfile>('/api/v1/auth/profile', body);
+  }
+
   // Push notifications
   registerPushToken(pushToken: string) {
     return this.post<void>('/api/v1/notifications/device-token', { token: pushToken, platform: 'ios' });
@@ -240,6 +248,15 @@ export type EtaResult = {
     distanceToPickupKm: number;
     distanceToDropoffKm: number;
   };
+};
+
+export type UserProfile = {
+  id: string;
+  phone?: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  default_address?: string;
 };
 
 export type CartLine = {

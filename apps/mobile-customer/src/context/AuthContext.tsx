@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { api } from '../api';
+import { api, UserProfile } from '../api';
 
 const TOKEN_KEY = 'amberkitchen.customer.token';
 
@@ -8,9 +8,11 @@ type AuthState = {
   token: string;
   userId: string;
   phone: string;
+  profile: UserProfile | null;
   isLoading: boolean;
   login: (token: string) => Promise<void>;
   logout: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -28,7 +30,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState('');
   const [userId, setUserId] = useState('');
   const [phone, setPhone] = useState('');
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+
+  const refreshProfile = useCallback(async () => {
+    try {
+      const p = await api.getProfile();
+      setProfile(p);
+    } catch { /* silently ignore */ }
+  }, []);
 
   useEffect(() => {
     api.setUnauthorizedHandler(async () => {
@@ -37,15 +47,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken('');
       setUserId('');
       setPhone('');
+      setProfile(null);
     });
 
-    SecureStore.getItemAsync(TOKEN_KEY).then(saved => {
+    SecureStore.getItemAsync(TOKEN_KEY).then(async saved => {
       if (saved) {
         const claims = decodeJwt(saved);
         api.setToken(saved);
         setToken(saved);
         setUserId(claims.sub ?? '');
         setPhone(claims.phone ?? '');
+        try { setProfile(await api.getProfile()); } catch { /* ignore */ }
       }
     }).finally(() => setIsLoading(false));
   }, []);
@@ -57,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(t);
     setUserId(claims.sub ?? '');
     setPhone(claims.phone ?? '');
+    try { setProfile(await api.getProfile()); } catch { /* ignore */ }
   }
 
   async function logout() {
@@ -65,10 +78,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken('');
     setUserId('');
     setPhone('');
+    setProfile(null);
   }
 
   return (
-    <AuthContext.Provider value={{ token, userId, phone, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ token, userId, phone, profile, isLoading, login, logout, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

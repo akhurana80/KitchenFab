@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Pressable, ScrollView, StyleSheet, Text, TextInput, View, Alert,
 } from 'react-native';
@@ -12,7 +12,6 @@ import { colors, radius, spacing, typography } from '../../theme';
 import type { ProfileScreenProps } from '../../navigation/types';
 
 type SupportCategory = 'general' | 'order' | 'payment' | 'delivery' | 'other';
-
 const CATEGORIES: SupportCategory[] = ['general', 'order', 'payment', 'delivery', 'other'];
 
 function titleCase(s: string) {
@@ -20,13 +19,46 @@ function titleCase(s: string) {
 }
 
 export default function ProfileScreen({ navigation }: ProfileScreenProps) {
-  const { phone, logout } = useAuth();
+  const { phone, profile, refreshProfile } = useAuth();
+
+  const [firstName, setFirstName] = useState(profile?.first_name ?? '');
+  const [lastName, setLastName] = useState(profile?.last_name ?? '');
+  const [address, setAddress] = useState(profile?.default_address ?? '');
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const [category, setCategory] = useState<SupportCategory>('general');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
   const [showAddresses, setShowAddresses] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setFirstName(profile.first_name ?? '');
+      setLastName(profile.last_name ?? '');
+      setAddress(profile.default_address ?? '');
+    }
+  }, [profile]);
+
+  const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Your Profile';
+
+  async function saveProfile() {
+    setSavingProfile(true);
+    try {
+      await api.updateProfile({
+        first_name: firstName.trim() || undefined,
+        last_name: lastName.trim() || undefined,
+        default_address: address.trim() || undefined,
+      });
+      await refreshProfile();
+      showToast({ message: 'Profile saved!', type: 'success' });
+    } catch (e) {
+      showToast({ message: e instanceof Error ? e.message : 'Could not save profile', type: 'error' });
+    } finally {
+      setSavingProfile(false);
+    }
+  }
 
   async function submitTicket() {
     if (!subject.trim() || !message.trim()) {
@@ -46,29 +78,77 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
     }
   }
 
-  function confirmLogout() {
-    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Sign Out', style: 'destructive', onPress: logout },
-    ]);
-  }
-
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-      >
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+
         {/* Profile header */}
         <View style={styles.profileHeader}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>👤</Text>
+            <Text style={styles.avatarText}>
+              {profile?.first_name ? profile.first_name[0].toUpperCase() : '👤'}
+            </Text>
           </View>
           <View style={styles.profileInfo}>
-            <Text style={styles.profileName}>AmberKitchen Customer</Text>
+            <Text style={styles.profileName}>{displayName}</Text>
             <Text style={styles.profilePhone}>{phone || 'Not available'}</Text>
           </View>
+        </View>
+
+        {/* Edit Profile */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Edit Profile</Text>
+        </View>
+        <View style={styles.card}>
+          <View style={styles.nameRow}>
+            <View style={styles.nameField}>
+              <Text style={styles.inputLabel}>First Name</Text>
+              <TextInput
+                style={styles.input}
+                value={firstName}
+                onChangeText={setFirstName}
+                placeholder="First name"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="words"
+              />
+            </View>
+            <View style={styles.nameField}>
+              <Text style={styles.inputLabel}>Last Name</Text>
+              <TextInput
+                style={styles.input}
+                value={lastName}
+                onChangeText={setLastName}
+                placeholder="Last name"
+                placeholderTextColor={colors.textMuted}
+                autoCapitalize="words"
+              />
+            </View>
+          </View>
+
+          <Text style={styles.inputLabel}>Phone Number</Text>
+          <View style={styles.inputDisabled}>
+            <Text style={styles.inputDisabledText}>{phone || '—'}</Text>
+          </View>
+
+          <Text style={styles.inputLabel}>Default Delivery Address</Text>
+          <TextInput
+            style={[styles.input, styles.inputMultiline]}
+            value={address}
+            onChangeText={setAddress}
+            placeholder="Enter your default delivery address"
+            placeholderTextColor={colors.textMuted}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+          />
+
+          <Pressable
+            style={[styles.saveBtn, savingProfile && styles.saveBtnDisabled]}
+            onPress={saveProfile}
+            disabled={savingProfile}
+          >
+            <Text style={styles.saveBtnText}>{savingProfile ? 'Saving…' : 'Save Profile'}</Text>
+          </Pressable>
         </View>
 
         {/* Quick actions */}
@@ -88,25 +168,15 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
           <Text style={styles.sectionTitle}>Contact Support</Text>
           <Text style={styles.sectionSub}>We typically reply within 24 hours</Text>
         </View>
-
         <View style={styles.card}>
-          {/* Category */}
           <Text style={styles.inputLabel}>Category</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {CATEGORIES.map(c => (
-              <Pressable
-                key={c}
-                style={[styles.chip, category === c && styles.chipActive]}
-                onPress={() => setCategory(c)}
-              >
-                <Text style={[styles.chipText, category === c && styles.chipTextActive]}>
-                  {titleCase(c)}
-                </Text>
+              <Pressable key={c} style={[styles.chip, category === c && styles.chipActive]} onPress={() => setCategory(c)}>
+                <Text style={[styles.chipText, category === c && styles.chipTextActive]}>{titleCase(c)}</Text>
               </Pressable>
             ))}
           </ScrollView>
-
-          {/* Subject */}
           <Text style={styles.inputLabel}>Subject</Text>
           <TextInput
             style={styles.input}
@@ -115,8 +185,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
             placeholder="Brief description of your issue"
             placeholderTextColor={colors.textMuted}
           />
-
-          {/* Message */}
           <Text style={styles.inputLabel}>Message</Text>
           <TextInput
             style={[styles.input, styles.inputMultiline]}
@@ -128,28 +196,34 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
             numberOfLines={5}
             textAlignVertical="top"
           />
-
-          <Pressable
-            style={[styles.submitBtn, sending && styles.submitBtnDisabled]}
-            onPress={submitTicket}
-            disabled={sending}
-          >
+          <Pressable style={[styles.submitBtn, sending && styles.submitBtnDisabled]} onPress={submitTicket} disabled={sending}>
             <Text style={styles.submitBtnText}>{sending ? 'Sending…' : 'Submit Ticket'}</Text>
           </Pressable>
         </View>
 
-        {/* App info */}
         <View style={styles.appInfo}>
           <Text style={styles.appName}>AmberKitchen</Text>
           <Text style={styles.appVersion}>v1.0.0 • Customer App</Text>
         </View>
 
-        {/* Logout */}
-        <Pressable style={styles.logoutBtn} onPress={confirmLogout}>
-          <Text style={styles.logoutText}>Sign Out</Text>
-        </Pressable>
+        <LogoutButton />
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function LogoutButton() {
+  const { logout } = useAuth();
+  function confirm() {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Sign Out', style: 'destructive', onPress: logout },
+    ]);
+  }
+  return (
+    <Pressable style={styles.logoutBtn} onPress={confirm}>
+      <Text style={styles.logoutText}>Sign Out</Text>
+    </Pressable>
   );
 }
 
@@ -172,14 +246,9 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.lg },
 
   profileHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    backgroundColor: colors.surface,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.xl,
+    flexDirection: 'row', alignItems: 'center', gap: spacing.lg,
+    backgroundColor: colors.surface, borderRadius: radius.xl,
+    borderWidth: 1, borderColor: colors.border, padding: spacing.xl,
   },
   avatar: {
     width: 64, height: 64, borderRadius: 32,
@@ -187,24 +256,48 @@ const styles = StyleSheet.create({
     borderWidth: 2, borderColor: colors.primary,
     alignItems: 'center', justifyContent: 'center',
   },
-  avatarText: { fontSize: 30 },
+  avatarText: { fontSize: 28, fontWeight: '800', color: colors.primary },
   profileInfo: { flex: 1, gap: 4 },
   profileName: { fontSize: 18, fontWeight: '800', color: colors.text },
   profilePhone: { ...typography.sm, color: colors.textSub },
 
+  sectionHeader: { gap: 4 },
+  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
+  sectionSub: { ...typography.sm, color: colors.textSub },
+
+  card: {
+    backgroundColor: colors.card, borderRadius: radius.xl,
+    borderWidth: 1, borderColor: colors.border,
+    padding: spacing.lg, gap: spacing.md,
+  },
+  nameRow: { flexDirection: 'row', gap: spacing.md },
+  nameField: { flex: 1, gap: spacing.xs },
+  inputLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  input: {
+    backgroundColor: colors.surface, borderRadius: radius.sm,
+    borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
+    color: colors.text, fontSize: 15,
+  },
+  inputMultiline: { minHeight: 80 },
+  inputDisabled: {
+    backgroundColor: colors.surface, borderRadius: radius.sm,
+    borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
+  },
+  inputDisabledText: { color: colors.textMuted, fontSize: 15 },
+  saveBtn: {
+    backgroundColor: colors.primary, borderRadius: radius.md,
+    paddingVertical: spacing.lg, alignItems: 'center',
+  },
+  saveBtnDisabled: { opacity: 0.6 },
+  saveBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+
   actionsCard: {
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
+    backgroundColor: colors.card, borderRadius: radius.xl,
+    borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
   },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.lg },
   rowDivider: { height: 1, backgroundColor: colors.border, marginHorizontal: spacing.lg },
   actionIcon: { fontSize: 22, width: 32, textAlign: 'center' },
   actionBody: { flex: 1 },
@@ -212,50 +305,19 @@ const styles = StyleSheet.create({
   actionSub: { ...typography.sm, color: colors.textSub, marginTop: 2 },
   actionArrow: { color: colors.textMuted, fontSize: 22, fontWeight: '300' },
 
-  sectionHeader: { gap: 4 },
-  sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  sectionSub: { ...typography.sm, color: colors.textSub },
-
-  card: {
-    backgroundColor: colors.card,
-    borderRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  inputLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub },
   chipRow: { flexDirection: 'row', gap: spacing.sm },
   chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.full,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
+    borderWidth: 1, borderColor: colors.border, borderRadius: radius.full,
+    paddingVertical: spacing.xs, paddingHorizontal: spacing.md,
     backgroundColor: colors.surface,
   },
   chipActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
   chipText: { color: colors.textSub, fontWeight: '600', fontSize: 13 },
   chipTextActive: { color: colors.primary },
 
-  input: {
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    color: colors.text,
-    fontSize: 15,
-  },
-  inputMultiline: { minHeight: 100 },
-
   submitBtn: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.lg,
-    alignItems: 'center',
-    marginTop: spacing.xs,
+    backgroundColor: colors.primary, borderRadius: radius.md,
+    paddingVertical: spacing.lg, alignItems: 'center', marginTop: spacing.xs,
   },
   submitBtnDisabled: { opacity: 0.6 },
   submitBtnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
@@ -265,11 +327,8 @@ const styles = StyleSheet.create({
   appVersion: { ...typography.sm, color: colors.textMuted },
 
   logoutBtn: {
-    borderWidth: 1.5,
-    borderColor: colors.error,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-    alignItems: 'center',
+    borderWidth: 1.5, borderColor: colors.error,
+    borderRadius: radius.lg, paddingVertical: spacing.lg, alignItems: 'center',
   },
   logoutText: { color: colors.error, fontWeight: '700', fontSize: 15 },
 });
