@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import {
   FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, useWindowDimensions, View,
@@ -115,6 +116,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     setLoading(true);
     load().finally(() => setLoading(false));
   }, [load]);
+
+  // Silently refresh active order whenever the tab comes into focus
+  useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
