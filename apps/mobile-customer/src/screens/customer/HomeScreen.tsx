@@ -76,20 +76,51 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selectedCuisine, setSelectedCuisine] = useState<string | null>(null);
+  const [searchResults, setSearchResults] = useState<TrendingRestaurant[]>([]);
+  const [searching, setSearching] = useState(false);
   const [lat, setLat] = useState(28.6139);
   const [lng, setLng] = useState(77.209);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // When query is non-empty hit the search API (searches dish names + restaurant names)
+  // When query is cleared fall back to the trending list
+  useEffect(() => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    if (!query.trim()) { setSearchResults([]); return; }
+    searchTimer.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const items = await api.searchRestaurants({ q: query, lat, lng });
+        const seen = new Set<string>();
+        const restaurants: TrendingRestaurant[] = [];
+        for (const item of items) {
+          if (!seen.has(item.restaurant_id)) {
+            seen.add(item.restaurant_id);
+            restaurants.push({
+              id: item.restaurant_id,
+              name: item.restaurant_name,
+              address: item.restaurant_address,
+              cuisine_type: item.cuisine_type,
+              rating: item.rating,
+              distance_km: item.distance_km,
+              starting_price_paise: item.price_paise,
+              predicted_eta_minutes: 0,
+            });
+          }
+        }
+        setSearchResults(restaurants);
+      } catch { /* silently ignore */ }
+      finally { setSearching(false); }
+    }, 350);
+  }, [query, lat, lng]);
 
   const filtered = useMemo(() => {
-    const lower = query.toLowerCase();
-    return trending.filter(r => {
-      const matchesQuery = !query.trim()
-        || r.name.toLowerCase().includes(lower)
-        || (r.cuisine_type?.toLowerCase().includes(lower) ?? false);
-      const matchesCuisine = !selectedCuisine
-        || (r.cuisine_type?.toLowerCase().includes(selectedCuisine.toLowerCase()) ?? false);
-      return matchesQuery && matchesCuisine;
-    });
-  }, [trending, query, selectedCuisine]);
+    const base = query.trim() ? searchResults : trending;
+    if (!selectedCuisine) return base;
+    return base.filter(r =>
+      r.cuisine_type?.toLowerCase().includes(selectedCuisine.toLowerCase()) ?? false
+    );
+  }, [trending, searchResults, query, selectedCuisine]);
 
   useEffect(() => {
     void Location.requestForegroundPermissionsAsync().then(p => {
@@ -311,7 +342,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                 ? `Results for "${query}"`
                 : 'Trending Near You'}
           </Text>
-          {loading
+          {loading || searching
             ? [0, 1, 2, 4].map(i => <RestaurantCardSkeleton key={i} />)
             : filtered.length === 0
               ? (
