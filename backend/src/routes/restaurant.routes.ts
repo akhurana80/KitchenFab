@@ -97,7 +97,7 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
     const filters = z.object({
       lat: z.coerce.number().optional(),
       lng: z.coerce.number().optional(),
-      limit: z.coerce.number().int().min(1).max(50).default(10)
+      limit: z.coerce.number().int().min(1).max(50).default(30)
     }).parse(req.query);
 
     const result = await query(
