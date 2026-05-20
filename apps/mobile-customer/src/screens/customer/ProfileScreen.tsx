@@ -73,7 +73,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
 
         {/* Quick actions */}
         <View style={styles.actionsCard}>
-          <ActionRow icon="📦" label="My Orders" sub="View order history" onPress={() => navigation.navigate('OrdersTab')} />
+          <ActionRow icon="📦" label="My Orders" sub="View order history" onPress={() => navigation.navigate('OrdersTab', { screen: 'Orders' })} />
           <View style={styles.rowDivider} />
           <ActionRow icon="💳" label="Payment Methods" sub="Manage saved cards" onPress={() => setShowPayments(true)} />
           <View style={styles.rowDivider} />
