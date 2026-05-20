@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Modal, Pressable, RefreshControl, ScrollView, StyleSheet,
-  Text, TextInput, View,
+  FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet,
+  Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,11 +9,20 @@ import * as Location from 'expo-location';
 import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
-import { OfferChipSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
+import { OfferBannerSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
 import { CartBar } from '../../components/CartBar';
 import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
+
+const BANNER_PALETTES = [
+  { bg: '#E23744', circle: 'rgba(255,255,255,0.14)', emoji: '🍕' },
+  { bg: '#059669', circle: 'rgba(255,255,255,0.14)', emoji: '🍜' },
+  { bg: '#7C3AED', circle: 'rgba(255,255,255,0.14)', emoji: '🍛' },
+  { bg: '#D97706', circle: 'rgba(255,255,255,0.14)', emoji: '🍔' },
+  { bg: '#DB2777', circle: 'rgba(255,255,255,0.14)', emoji: '🎉' },
+  { bg: '#1D4ED8', circle: 'rgba(255,255,255,0.14)', emoji: '🍱' },
+] as const;
 
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
@@ -246,29 +255,12 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         )}
 
         {/* Offers */}
-        {(loading || offers.length > 0) && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Today's Offers</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.offersRow}>
-              {loading
-                ? [0, 1, 2].map(i => <OfferChipSkeleton key={i} />)
-                : offers.map(o => {
-                    const isApplied = appliedCoupon === o.code;
-                    return (
-                      <Pressable
-                        key={o.id}
-                        style={[styles.offerChip, isApplied && styles.offerChipApplied]}
-                        onPress={() => setSelectedOffer(o)}
-                      >
-                        <Text style={styles.offerCode}>{o.code}</Text>
-                        <Text style={styles.offerTitle} numberOfLines={2}>{o.title}</Text>
-                        {isApplied && <Text style={styles.offerAppliedTag}>Applied ✓</Text>}
-                      </Pressable>
-                    );
-                  })}
-            </ScrollView>
-          </View>
-        )}
+        <OfferBanners
+          offers={offers}
+          loading={loading}
+          appliedCoupon={appliedCoupon}
+          onPress={setSelectedOffer}
+        />
 
         {/* Restaurant list */}
         <View style={styles.section}>
@@ -370,6 +362,117 @@ function OfferModal({ offer, isApplied, onApply, onClose }: {
   );
 }
 
+function OfferBanners({ offers, loading, appliedCoupon, onPress }: {
+  offers: Offer[];
+  loading: boolean;
+  appliedCoupon: string;
+  onPress: (offer: Offer) => void;
+}) {
+  const { width } = useWindowDimensions();
+  const cardWidth = width - spacing.lg * 2;
+  const flatRef = useRef<FlatList<Offer>>(null);
+  const [current, setCurrent] = useState(0);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (offers.length <= 1) return;
+    timerRef.current = setInterval(() => {
+      setCurrent(prev => {
+        const next = (prev + 1) % offers.length;
+        flatRef.current?.scrollToIndex({ index: next, animated: true });
+        return next;
+      });
+    }, 3500);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [offers.length]);
+
+  if (loading) {
+    return (
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Today's Offers</Text>
+        <OfferBannerSkeleton width={cardWidth} />
+      </View>
+    );
+  }
+  if (offers.length === 0) return null;
+
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>Today's Offers</Text>
+      <FlatList
+        ref={flatRef}
+        data={offers}
+        horizontal
+        snapToInterval={cardWidth}
+        decelerationRate="fast"
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={o => o.id}
+        renderItem={({ item, index }) => (
+          <OfferBannerCard
+            offer={item}
+            width={cardWidth}
+            palette={BANNER_PALETTES[index % BANNER_PALETTES.length]}
+            isApplied={appliedCoupon === item.code}
+            onPress={() => onPress(item)}
+          />
+        )}
+        onMomentumScrollEnd={e => {
+          const idx = Math.round(e.nativeEvent.contentOffset.x / cardWidth);
+          setCurrent(idx);
+        }}
+      />
+      {offers.length > 1 && (
+        <View style={styles.bannerDots}>
+          {offers.map((_, i) => (
+            <View key={i} style={[styles.bannerDot, i === current && styles.bannerDotActive]} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function OfferBannerCard({ offer, width, palette, isApplied, onPress }: {
+  offer: Offer;
+  width: number;
+  palette: typeof BANNER_PALETTES[number];
+  isApplied: boolean;
+  onPress: () => void;
+}) {
+  const discountText = offer.discount_type === 'percentage'
+    ? `${offer.discount_value}% OFF`
+    : `₹${Math.round(offer.discount_value / 100)} OFF`;
+
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.bannerCard, { width, backgroundColor: palette.bg, opacity: pressed ? 0.93 : 1 }]}
+      onPress={onPress}
+    >
+      <View style={[styles.bannerCircleLg, { backgroundColor: palette.circle }]} />
+      <View style={[styles.bannerCircleSm, { backgroundColor: palette.circle }]} />
+
+      <View style={styles.bannerBody}>
+        <Text style={styles.bannerDiscount}>{discountText}</Text>
+        <Text style={styles.bannerTitle} numberOfLines={1}>{offer.title}</Text>
+        <View style={styles.bannerMeta}>
+          <View style={styles.bannerCodePill}>
+            <Text style={styles.bannerCodeText}>{offer.code}</Text>
+          </View>
+          {offer.min_order_paise > 0 && (
+            <Text style={styles.bannerMinText}>Min ₹{Math.round(offer.min_order_paise / 100)}</Text>
+          )}
+        </View>
+        {isApplied
+          ? <Text style={styles.bannerApplied}>✓ Applied to cart</Text>
+          : <Text style={styles.bannerTap}>Tap to apply →</Text>
+        }
+      </View>
+
+      <Text style={styles.bannerEmoji}>{palette.emoji}</Text>
+    </Pressable>
+  );
+}
+
 function RestaurantCard({ restaurant, onPress }: {
   restaurant: TrendingRestaurant;
   onPress: () => void;
@@ -450,20 +553,42 @@ const styles = StyleSheet.create({
   section: { gap: spacing.md },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
 
-  offersRow: { flexDirection: 'row', gap: spacing.md, paddingRight: spacing.lg },
-  offerChip: {
-    backgroundColor: colors.primaryFaded,
-    borderRadius: radius.md,
-    padding: spacing.md,
-    minWidth: 110,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    gap: 4,
+  bannerCard: {
+    borderRadius: radius.xl,
+    height: 155,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingLeft: spacing.xxl,
+    paddingRight: spacing.xl,
+    position: 'relative',
   },
-  offerChipApplied: { backgroundColor: colors.successFaded, borderColor: colors.success },
-  offerCode: { fontSize: 14, fontWeight: '900', color: colors.primary },
-  offerTitle: { fontSize: 11, color: colors.textSub, lineHeight: 15 },
-  offerAppliedTag: { fontSize: 10, fontWeight: '700', color: colors.success },
+  bannerCircleLg: {
+    position: 'absolute', width: 200, height: 200, borderRadius: 100,
+    top: -70, right: -50,
+  },
+  bannerCircleSm: {
+    position: 'absolute', width: 120, height: 120, borderRadius: 60,
+    bottom: -45, right: 30,
+  },
+  bannerBody: { flex: 1, gap: 5, zIndex: 1 },
+  bannerDiscount: { fontSize: 36, fontWeight: '900', color: '#fff', letterSpacing: -1 },
+  bannerTitle: { fontSize: 12, color: 'rgba(255,255,255,0.88)', fontWeight: '600', lineHeight: 16 },
+  bannerMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  bannerCodePill: {
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderRadius: radius.sm,
+    paddingHorizontal: 8, paddingVertical: 3,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)',
+  },
+  bannerCodeText: { fontSize: 11, fontWeight: '900', color: '#fff', letterSpacing: 0.8 },
+  bannerMinText: { fontSize: 11, color: 'rgba(255,255,255,0.75)', fontWeight: '500' },
+  bannerApplied: { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.95)', marginTop: 2 },
+  bannerTap: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.7)', marginTop: 2 },
+  bannerEmoji: { fontSize: 58, position: 'absolute', right: spacing.xl, zIndex: 1 },
+  bannerDots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5 },
+  bannerDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
+  bannerDotActive: { width: 20, backgroundColor: colors.primary },
 
   modalOverlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.6)',

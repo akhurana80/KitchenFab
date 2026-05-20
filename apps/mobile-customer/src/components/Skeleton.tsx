@@ -78,6 +78,10 @@ export function OfferChipSkeleton() {
   return <SkeletonBox width={110} height={64} borderRadius={radius.md} />;
 }
 
+export function OfferBannerSkeleton({ width }: { width: number }) {
+  return <SkeletonBox width={width} height={155} borderRadius={radius.xl} />;
+}
+
 const styles = StyleSheet.create({
   restaurantCard: {
     backgroundColor: colors.card,
