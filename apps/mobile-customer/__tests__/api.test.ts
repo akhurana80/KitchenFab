@@ -103,14 +103,14 @@ describe('Restaurants & menu', () => {
   test('trendingRestaurants — GET with lat/lng', async () => {
     mockFetch([]);
     await api.trendingRestaurants(28.6139, 77.209);
-    expect(lastUrl()).toBe(`${BASE}/api/v1/restaurants/trending?lat=28.6139&lng=77.209`);
+    expect(lastUrl()).toBe(`${BASE}/api/v1/restaurants/trending?limit=30&lat=28.6139&lng=77.209`);
     expect(lastInit().method).toBe('GET');
   });
 
   test('trendingRestaurants — GET without coords', async () => {
     mockFetch([]);
     await api.trendingRestaurants();
-    expect(lastUrl()).toBe(`${BASE}/api/v1/restaurants/trending?`);
+    expect(lastUrl()).toBe(`${BASE}/api/v1/restaurants/trending?limit=30`);
   });
 
   test('searchRestaurants — builds query string correctly', async () => {
