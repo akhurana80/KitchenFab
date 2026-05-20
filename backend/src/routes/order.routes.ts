@@ -193,11 +193,13 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
 orderRoutes.get("/", async (req, res, next) => {
   try {
     const result = await query(
-      `select * from orders
-       where customer_id = $1 or driver_id = $1 or restaurant_id in (
+      `select o.*, r.name as restaurant_name
+       from orders o
+       left join restaurants r on r.id = o.restaurant_id
+       where o.customer_id = $1 or o.driver_id = $1 or o.restaurant_id in (
          select id from restaurants where owner_id = $1
        )
-       order by created_at desc`,
+       order by o.created_at desc`,
       [req.user!.id]
     );
     res.json(result.rows);
@@ -253,9 +255,10 @@ orderRoutes.get("/:id", async (req, res, next) => {
   try {
     const [order, items, history] = await Promise.all([
       query(
-        `select o.*, d.phone as driver_phone, d.name as driver_name
+        `select o.*, d.phone as driver_phone, d.name as driver_name, r.name as restaurant_name
          from orders o
          left join users d on d.id = o.driver_id
+         left join restaurants r on r.id = o.restaurant_id
          where o.id = $1
            and (customer_id = $2 or driver_id = $2 or $3::text in ('admin', 'super_admin', 'delivery_admin')
              or restaurant_id in (select id from restaurants where owner_id = $2))`,

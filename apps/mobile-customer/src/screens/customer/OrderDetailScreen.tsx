@@ -149,6 +149,9 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
     >
       {/* Order ID + status */}
       <View style={styles.headerCard}>
+        {order.restaurant_name ? (
+          <Text style={styles.orderRestaurant}>{order.restaurant_name}</Text>
+        ) : null}
         <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
         <Text style={styles.orderStatus}>{titleCase(order.status)}</Text>
         <Text style={styles.orderDate}>{order.estimated_delivery_at
@@ -455,6 +458,7 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: 4,
   },
+  orderRestaurant: { fontSize: 18, fontWeight: '800', color: colors.primary, marginBottom: 4 },
   orderId: { fontSize: 13, color: colors.textSub, fontWeight: '600' },
   orderStatus: { fontSize: 24, fontWeight: '900', color: colors.text },
   orderDate: { ...typography.sm, color: colors.textSub, marginTop: 2 },
