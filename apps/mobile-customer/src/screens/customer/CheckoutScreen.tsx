@@ -18,7 +18,8 @@ function formatCurrency(paise: number) {
 
 type PaymentMethod = 'cod' | 'phonepe' | 'paytm' | 'razorpay';
 
-const DELIVERY_FEE = 3900;
+const DELIVERY_FEE = 3900;         // ₹39 — waived on orders ≥ ₹499 (matches backend)
+const FREE_DELIVERY_THRESHOLD = 49900;
 
 const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: string }[] = [
   { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives' },
@@ -37,7 +38,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [loading, setLoading] = useState(false);
 
-  const deliveryFee = totalPaise > 0 ? DELIVERY_FEE : 0;
+  const deliveryFee = totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0;
   const taxPaise = Math.round(totalPaise * 0.05);
   const grandTotal = totalPaise + deliveryFee + taxPaise;
 
@@ -140,7 +141,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Bill Details</Text>
           <PricingRow label="Subtotal" value={totalPaise} />
-          <PricingRow label="Delivery fee" value={deliveryFee} />
+          <PricingRow label="Delivery fee" value={deliveryFee} free={deliveryFee === 0 && totalPaise > 0} />
           <PricingRow label="GST (5%)" value={taxPaise} />
           {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
           <View style={styles.divider} />
@@ -248,15 +249,15 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   );
 }
 
-function PricingRow({ label, value, bold, note }: { label: string; value: number; bold?: boolean; note?: string }) {
+function PricingRow({ label, value, bold, note, free }: { label: string; value: number; bold?: boolean; note?: string; free?: boolean }) {
   return (
     <View style={styles.pricingRow}>
       <View style={{ flex: 1 }}>
         <Text style={[styles.pricingLabel, bold && styles.bold]}>{label}</Text>
         {note && <Text style={styles.pricingNote}>{note}</Text>}
       </View>
-      <Text style={[styles.pricingValue, bold && styles.pricingValueBold]}>
-        {value === 0 && note ? '—' : formatCurrency(value)}
+      <Text style={[styles.pricingValue, bold && styles.pricingValueBold, free && { color: colors.success, fontWeight: '700' }]}>
+        {free ? 'FREE' : value === 0 && note ? '—' : formatCurrency(value)}
       </Text>
     </View>
   );
