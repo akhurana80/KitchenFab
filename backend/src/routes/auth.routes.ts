@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { query } from "../db";
-import { signToken, signRefreshToken, verifyRefreshToken, UserRole } from "../auth";
+import { signToken, signRefreshToken, verifyRefreshToken, UserRole, requireAuth } from "../auth";
 import { createOtp, verifyOtp } from "../services/otp.service";
 import { verifyGoogleIdToken } from "../services/google-auth.service";
 
@@ -66,6 +66,38 @@ authRoutes.post("/refresh", async (req, res, next) => {
   } catch {
     res.status(401).json({ error: "Invalid or expired refresh token" });
   }
+});
+
+authRoutes.get("/profile", requireAuth, async (req: any, res, next) => {
+  try {
+    const result = await query(
+      `select id, phone, email, first_name, last_name, default_address from users where id = $1`,
+      [req.user.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "User not found" });
+    res.json(result.rows[0]);
+  } catch (error) { next(error); }
+});
+
+authRoutes.patch("/profile", requireAuth, async (req: any, res, next) => {
+  try {
+    const body = z.object({
+      first_name: z.string().max(50).optional(),
+      last_name: z.string().max(50).optional(),
+      default_address: z.string().max(300).optional(),
+    }).parse(req.body);
+    const result = await query(
+      `update users set
+         first_name = coalesce($2, first_name),
+         last_name = coalesce($3, last_name),
+         default_address = coalesce($4, default_address),
+         updated_at = now()
+       where id = $1
+       returning id, phone, email, first_name, last_name, default_address`,
+      [req.user.id, body.first_name ?? null, body.last_name ?? null, body.default_address ?? null]
+    );
+    res.json(result.rows[0]);
+  } catch (error) { next(error); }
 });
 
 async function upsertUser(input: {

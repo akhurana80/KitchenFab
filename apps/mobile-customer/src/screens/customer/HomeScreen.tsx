@@ -63,7 +63,7 @@ function titleCase(s: string) {
 }
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
-  const { token } = useAuth();
+  const { token, profile } = useAuth();
   const { appliedCoupon, applyCouponCode } = useCart();
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
   const [trending, setTrending] = useState<TrendingRestaurant[]>([]);
@@ -226,8 +226,17 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         {/* Header */}
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>{greeting()}! 👋</Text>
-            <Text style={styles.subheading}>What are you craving today?</Text>
+            <Text style={styles.greeting}>
+              {greeting()}{profile?.first_name ? `, ${profile.first_name}` : ''}! 👋
+            </Text>
+            {profile?.default_address ? (
+              <View style={styles.addressRow}>
+                <Text style={styles.addressIcon}>📍</Text>
+                <Text style={styles.addressText} numberOfLines={1}>{profile.default_address}</Text>
+              </View>
+            ) : (
+              <Text style={styles.subheading}>What are you craving today?</Text>
+            )}
           </View>
         </View>
 
@@ -584,6 +593,9 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   greeting: { fontSize: 24, fontWeight: '900', color: colors.text },
   subheading: { ...typography.sm, color: colors.textSub, marginTop: 2 },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
+  addressIcon: { fontSize: 12 },
+  addressText: { ...typography.sm, color: colors.textSub, flex: 1 },
 
   searchRow: {
     flexDirection: 'row',
