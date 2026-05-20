@@ -172,6 +172,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               <View style={[styles.activeDot, { backgroundColor: statusColor(activeOrder.status) }]} />
               <View>
                 <Text style={styles.activeBannerTitle}>Active Order</Text>
+                {activeOrder.restaurant_name ? (
+                  <Text style={styles.activeBannerRestaurant}>{activeOrder.restaurant_name}</Text>
+                ) : null}
                 <Text style={styles.activeBannerStatus}>{titleCase(activeOrder.status)}</Text>
               </View>
             </View>
@@ -379,6 +382,7 @@ const styles = StyleSheet.create({
   activeBannerLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   activeDot: { width: 10, height: 10, borderRadius: 5 },
   activeBannerTitle: { ...typography.xs, color: colors.textSub, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+  activeBannerRestaurant: { ...typography.sm, color: colors.primary, fontWeight: '700', marginTop: 1 },
   activeBannerStatus: { ...typography.base, color: colors.text, fontWeight: '700', marginTop: 2 },
   activeBannerTotal: { ...typography.base, color: colors.primary, fontWeight: '800' },
   activeBannerCta: { ...typography.sm, color: colors.primary, fontWeight: '700', marginTop: 2 },

@@ -190,6 +190,7 @@ export type OrderSummary = {
   status: string;
   total_paise: number;
   restaurant_id?: string;
+  restaurant_name?: string;
   estimated_delivery_at?: string;
   created_at?: string;
 };
