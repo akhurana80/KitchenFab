@@ -234,6 +234,7 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
           />
         )}
         {order.tax_paise != null && order.tax_paise > 0 && <PricingRow label="GST (5%)" value={order.tax_paise} />}
+        {(order.platform_fee_paise ?? 0) > 0 && <PricingRow label="Platform fee" value={order.platform_fee_paise!} />}
         {(order.discount_paise ?? 0) > 0 && <PricingRow label="Discount" value={-(order.discount_paise ?? 0)} positive />}
         <View style={styles.divider} />
         <PricingRow label="Total" value={order.total_paise} bold />

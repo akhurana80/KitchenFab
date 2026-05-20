@@ -212,6 +212,7 @@ export type OrderDetail = OrderSummary & {
   subtotal_paise?: number;
   tax_paise?: number;
   delivery_fee_paise?: number;
+  platform_fee_paise?: number;
   discount_paise?: number;
   coupon_code?: string;
   items: Array<{ name: string; quantity: number; price_paise: number }>;
