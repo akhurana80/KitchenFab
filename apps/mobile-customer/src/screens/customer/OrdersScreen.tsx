@@ -163,6 +163,9 @@ function OrderCard({ order, onPress, onReorder, active }: {
     <Pressable style={({ pressed }) => [styles.card, active && styles.cardActive, pressed && { opacity: 0.85 }]} onPress={onPress}>
       <View style={styles.cardTop}>
         <View style={styles.cardLeft}>
+          {order.restaurant_name ? (
+            <Text style={styles.restaurantName}>{order.restaurant_name}</Text>
+          ) : null}
           <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
           <Text style={styles.orderDate}>{formatDate(order.created_at)}</Text>
         </View>
@@ -213,8 +216,9 @@ const styles = StyleSheet.create({
 
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardLeft: { gap: 4 },
-  orderId: { fontSize: 15, fontWeight: '800', color: colors.text },
-  orderDate: { ...typography.sm, color: colors.textSub },
+  restaurantName: { fontSize: 15, fontWeight: '800', color: colors.primary },
+  orderId: { fontSize: 13, fontWeight: '600', color: colors.textSub },
+  orderDate: { ...typography.xs, color: colors.textMuted },
 
   badge: { borderRadius: radius.full, paddingVertical: 4, paddingHorizontal: spacing.md },
   badgeText: { fontSize: 12, fontWeight: '700' },
