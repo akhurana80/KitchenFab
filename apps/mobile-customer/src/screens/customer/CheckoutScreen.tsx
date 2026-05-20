@@ -20,6 +20,8 @@ type PaymentMethod = 'cod' | 'phonepe' | 'paytm' | 'razorpay';
 
 const DELIVERY_FEE = 3900;         // ₹39 — waived on orders ≥ ₹499 (matches backend)
 const FREE_DELIVERY_THRESHOLD = 49900;
+const PLATFORM_FEE = 900;          // ₹9 — applied on orders ≥ ₹199 (matches backend)
+const PLATFORM_FEE_THRESHOLD = 19900;
 
 const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: string }[] = [
   { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives' },
@@ -40,7 +42,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
   const deliveryFee = totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0;
   const taxPaise = Math.round(totalPaise * 0.05);
-  const grandTotal = totalPaise + deliveryFee + taxPaise;
+  const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
+  const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
 
   function applyCoupon() {
     if (!coupon.trim()) return;
@@ -143,6 +146,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           <PricingRow label="Subtotal" value={totalPaise} />
           <PricingRow label="Delivery fee" value={deliveryFee} free={deliveryFee === 0 && totalPaise > 0} />
           <PricingRow label="GST (5%)" value={taxPaise} />
+          {platformFee > 0 && <PricingRow label="Platform fee" value={platformFee} />}
           {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
           <View style={styles.divider} />
           <PricingRow label="Total" value={grandTotal} bold />
