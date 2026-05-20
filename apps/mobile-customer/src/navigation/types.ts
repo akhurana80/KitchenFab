@@ -1,5 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import type { NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
   Auth: undefined;
@@ -22,8 +23,8 @@ export type OrdersStackParamList = {
 };
 
 export type MainTabParamList = {
-  HomeTab: undefined;
-  OrdersTab: undefined;
+  HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
+  OrdersTab: NavigatorScreenParams<OrdersStackParamList> | undefined;
   ProfileTab: undefined;
 };
 
