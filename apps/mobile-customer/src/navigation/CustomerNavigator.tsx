@@ -1,7 +1,7 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { View, Text } from 'react-native';
+import { Pressable, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
 import type { HomeStackParamList, MainTabParamList, OrdersStackParamList } from './types';
@@ -41,7 +41,22 @@ function OrdersStackNavigator() {
   return (
     <OrdersStack.Navigator screenOptions={stackScreenOptions}>
       <OrdersStack.Screen name="Orders" component={OrdersScreen} options={{ headerShown: false }} />
-      <OrdersStack.Screen name="OrderDetail" component={OrderDetailScreen} options={{ title: 'Order Details' }} />
+      <OrdersStack.Screen
+        name="OrderDetail"
+        component={OrderDetailScreen}
+        options={({ navigation }) => ({
+          title: 'Order Details',
+          headerLeft: () => (
+            <Pressable
+              onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Orders')}
+              hitSlop={12}
+              style={{ paddingRight: 8 }}
+            >
+              <Ionicons name="chevron-back" size={26} color={colors.text} />
+            </Pressable>
+          ),
+        })}
+      />
     </OrdersStack.Navigator>
   );
 }
