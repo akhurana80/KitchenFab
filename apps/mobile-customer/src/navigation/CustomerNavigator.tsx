@@ -97,6 +97,13 @@ export function CustomerNavigator() {
       <Tab.Screen
         name="HomeTab"
         component={HomeStackNavigator}
+        listeners={({ navigation }) => ({
+          tabPress: (e) => {
+            e.preventDefault();
+            // Always land on the root Home screen, not the last stack position
+            (navigation as any).navigate('HomeTab', { screen: 'Home' });
+          },
+        })}
         options={{
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size, focused }) => (
