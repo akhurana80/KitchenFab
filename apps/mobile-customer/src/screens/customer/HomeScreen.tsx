@@ -108,7 +108,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     searchTimer.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const items = await api.searchRestaurants({ q: query, lat, lng });
+        const items = await api.searchRestaurants({ q: query, lat, lng, sort: 'distance' });
         const seen = new Set<string>();
         const restaurants: TrendingRestaurant[] = [];
         for (const item of items) {
