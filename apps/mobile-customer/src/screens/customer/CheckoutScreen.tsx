@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  KeyboardAvoidingView, Linking, Platform,
+  KeyboardAvoidingView, Linking, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +11,7 @@ import { showToast } from '../../components/Toast';
 import { successFeedback } from '../../utils/haptics';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { CheckoutScreenProps } from '../../navigation/types';
+import PickupInfoModal from '../../components/PickupInfoModal';
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
@@ -32,14 +33,16 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: s
 const PICKUP_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
-  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode } = useCart();
+  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
   const { profile } = useAuth();
   const isPickup = orderMode === 'pickup';
+  const [modePicker, setModePicker] = useState(false);
+  const [pickupInfoVisible, setPickupInfoVisible] = useState(false);
   const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
   const [couponApplied, setCouponApplied] = useState(!!appliedCoupon);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(isPickup ? 'phonepe' : 'cod');
   const [loading, setLoading] = useState(false);
 
   const deliveryFee = isPickup ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
@@ -142,7 +145,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Text style={[styles.modePillText, isPickup ? styles.modePillTextPickup : styles.modePillTextDelivery]}>
               {isPickup ? 'Pickup' : 'Delivery'}
             </Text>
-            <Text style={styles.modePillChange} onPress={() => navigation.goBack()}>Change</Text>
+            <Text style={styles.modePillChange} onPress={() => setModePicker(true)}>Change</Text>
           </View>
         </View>
 
@@ -275,6 +278,64 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         </Text>
 
       </ScrollView>
+
+      {/* Mode picker sheet */}
+      <Modal visible={modePicker} transparent animationType="slide" onRequestClose={() => setModePicker(false)}>
+        <Pressable style={styles.pickerOverlay} onPress={() => setModePicker(false)}>
+          <Pressable style={styles.pickerSheet} onPress={e => e.stopPropagation()}>
+            <View style={styles.pickerHandle} />
+            <Text style={styles.pickerTitle}>Change Order Mode</Text>
+
+            <Pressable
+              style={[styles.pickerOption, !isPickup && styles.pickerOptionActive]}
+              onPress={() => {
+                setOrderMode('delivery');
+                setPaymentMethod('cod');
+                setModePicker(false);
+              }}
+            >
+              <View style={[styles.pickerIconWrap, !isPickup && styles.pickerIconWrapDelivery]}>
+                <Ionicons name="bicycle" size={22} color={!isPickup ? '#000' : colors.textMuted} />
+              </View>
+              <View style={styles.pickerOptionBody}>
+                <Text style={[styles.pickerOptionLabel, !isPickup && styles.pickerOptionLabelDelivery]}>Home Delivery</Text>
+                <Text style={styles.pickerOptionSub}>30–45 min · ₹39 delivery fee</Text>
+              </View>
+              {!isPickup && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
+            </Pressable>
+
+            <Pressable
+              style={[styles.pickerOption, isPickup && styles.pickerOptionActivePickup]}
+              onPress={() => {
+                setModePicker(false);
+                if (!isPickup) setPickupInfoVisible(true);
+              }}
+            >
+              <View style={[styles.pickerIconWrap, isPickup && styles.pickerIconWrapPickup]}>
+                <Ionicons name="storefront" size={22} color={isPickup ? '#000' : colors.textMuted} />
+              </View>
+              <View style={styles.pickerOptionBody}>
+                <Text style={[styles.pickerOptionLabel, isPickup && styles.pickerOptionLabelPickup]}>Pickup at Counter</Text>
+                <Text style={styles.pickerOptionSub}>No delivery fee · Always fresh</Text>
+              </View>
+              {isPickup && <Ionicons name="checkmark-circle" size={22} color={colors.success} />}
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Pickup info modal — shown when switching to pickup from checkout */}
+      <PickupInfoModal
+        visible={pickupInfoVisible}
+        onConfirm={() => {
+          setOrderMode('pickup');
+          setPaymentMethod('phonepe');
+          setPickupInfoVisible(false);
+        }}
+        onDismiss={() => {
+          setPickupInfoVisible(false);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -398,6 +459,38 @@ const styles = StyleSheet.create({
   modePillTextDelivery: { color: colors.primary },
   modePillTextPickup: { color: colors.success },
   modePillChange: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
+
+  pickerOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end',
+  },
+  pickerSheet: {
+    backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    padding: spacing.xl, paddingBottom: 36, gap: spacing.md,
+    borderTopWidth: 1, borderColor: colors.border,
+  },
+  pickerHandle: {
+    width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border,
+    alignSelf: 'center', marginBottom: spacing.sm,
+  },
+  pickerTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: spacing.xs },
+  pickerOption: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    padding: spacing.md, borderRadius: radius.lg,
+    borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  pickerOptionActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
+  pickerOptionActivePickup: { borderColor: colors.success, backgroundColor: colors.successFaded },
+  pickerIconWrap: {
+    width: 46, height: 46, borderRadius: 23, backgroundColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  pickerIconWrapDelivery: { backgroundColor: colors.primary },
+  pickerIconWrapPickup: { backgroundColor: colors.success },
+  pickerOptionBody: { flex: 1 },
+  pickerOptionLabel: { fontSize: 15, fontWeight: '700', color: colors.textSub },
+  pickerOptionLabelDelivery: { color: colors.primary },
+  pickerOptionLabelPickup: { color: colors.success },
+  pickerOptionSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
   empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxxl },
   emptyIcon: { fontSize: 52 },
