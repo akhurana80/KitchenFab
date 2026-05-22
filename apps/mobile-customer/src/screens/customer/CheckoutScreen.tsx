@@ -55,7 +55,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
   const deliveryFee = (isPickup || isDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
-  const platformFee = (isPickup || isDineIn) ? 0 : (totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0);
+  const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
