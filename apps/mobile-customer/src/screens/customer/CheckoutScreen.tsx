@@ -11,6 +11,7 @@ import { showToast } from '../../components/Toast';
 import { successFeedback } from '../../utils/haptics';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { CheckoutScreenProps } from '../../navigation/types';
+import PickupInfoModal from '../../components/PickupInfoModal';
 
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
@@ -37,6 +38,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode } = useCart();
   const { profile } = useAuth();
   const [orderType, setOrderType] = useState<OrderType>('delivery');
+  const [showPickupModal, setShowPickupModal] = useState(false);
   const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
@@ -147,22 +149,30 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           </Pressable>
           <Pressable
             style={[styles.orderTypeBtn, isPickup && styles.orderTypeBtnActive]}
-            onPress={() => { setOrderType('pickup'); setPaymentMethod('phonepe'); }}
+            onPress={() => setShowPickupModal(true)}
           >
             <Text style={styles.orderTypeIcon}>🏪</Text>
             <Text style={[styles.orderTypeLabel, isPickup && styles.orderTypeLabelActive]}>Pickup</Text>
+            {!isPickup && (
+              <View style={styles.newBadge}><Text style={styles.newBadgeText}>NEW</Text></View>
+            )}
           </Pressable>
         </View>
 
-        {isPickup && (
-          <View style={styles.pickupInfoCard}>
-            <Text style={styles.pickupInfoTitle}>How Pickup Works</Text>
-            <Text style={styles.pickupInfoStep}>1. Place your order — no payment now</Text>
-            <Text style={styles.pickupInfoStep}>2. When you leave, tap "I'm on my way" — 50% charged</Text>
-            <Text style={styles.pickupInfoStep}>3. When you arrive, tap "I have arrived" — remaining 50% charged</Text>
-            <Text style={styles.pickupInfoNote}>No delivery fee · Food ready when you arrive</Text>
-          </View>
-        )}
+        <PickupInfoModal
+          visible={showPickupModal}
+          deliverySaving={3900}
+          onConfirm={() => {
+            setShowPickupModal(false);
+            setOrderType('pickup');
+            setPaymentMethod('phonepe');
+          }}
+          onDismiss={() => {
+            setShowPickupModal(false);
+            setOrderType('delivery');
+            if (paymentMethod !== 'cod') setPaymentMethod('cod');
+          }}
+        />
 
         {/* Cart items */}
         <View style={styles.card}>
@@ -413,15 +423,11 @@ const styles = StyleSheet.create({
   orderTypeIcon: { fontSize: 18 },
   orderTypeLabel: { fontSize: 15, fontWeight: '700', color: colors.textSub },
   orderTypeLabelActive: { color: colors.primary },
-
-  pickupInfoCard: {
-    backgroundColor: colors.primaryFaded, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.primary,
-    padding: spacing.md, gap: 6,
+  newBadge: {
+    backgroundColor: colors.success, borderRadius: radius.full,
+    paddingHorizontal: 6, paddingVertical: 2,
   },
-  pickupInfoTitle: { fontSize: 13, fontWeight: '800', color: colors.primary, marginBottom: 4 },
-  pickupInfoStep: { fontSize: 13, color: colors.text, lineHeight: 20 },
-  pickupInfoNote: { fontSize: 12, fontWeight: '700', color: colors.success, marginTop: 4 },
+  newBadgeText: { fontSize: 9, fontWeight: '900', color: '#000', letterSpacing: 0.5 },
 
   empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxxl },
   emptyIcon: { fontSize: 52 },
