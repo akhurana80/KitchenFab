@@ -298,10 +298,10 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.md },
 
   restaurantRow: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap',
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
   },
   restaurantBadge: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     backgroundColor: colors.primaryFaded, borderRadius: radius.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
     borderWidth: 1, borderColor: colors.primary,
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   modePillPickup: {
     backgroundColor: colors.successFaded, borderColor: colors.success,
   },
-  modePillText: { flex: 1, fontSize: 14, fontWeight: '700' },
+  modePillText: { fontSize: 13, fontWeight: '700' },
   modePillTextDelivery: { color: colors.primary },
   modePillTextPickup: { color: colors.success },
   modePillChange: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
