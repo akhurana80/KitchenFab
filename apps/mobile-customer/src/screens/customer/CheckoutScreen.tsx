@@ -11,14 +11,11 @@ import { showToast } from '../../components/Toast';
 import { successFeedback } from '../../utils/haptics';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { CheckoutScreenProps } from '../../navigation/types';
-import PickupInfoModal from '../../components/PickupInfoModal';
-
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
 
 type PaymentMethod = 'cod' | 'phonepe' | 'paytm' | 'razorpay';
-type OrderType = 'delivery' | 'pickup';
 
 const DELIVERY_FEE = 3900;         // ₹39 — waived on orders ≥ ₹499 (matches backend)
 const FREE_DELIVERY_THRESHOLD = 49900;
@@ -35,10 +32,9 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: s
 const PICKUP_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
-  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode } = useCart();
+  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode } = useCart();
   const { profile } = useAuth();
-  const [orderType, setOrderType] = useState<OrderType>('delivery');
-  const [showPickupModal, setShowPickupModal] = useState(false);
+  const isPickup = orderMode === 'pickup';
   const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
@@ -46,7 +42,6 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [loading, setLoading] = useState(false);
 
-  const isPickup = orderType === 'pickup';
   const deliveryFee = isPickup ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
@@ -76,7 +71,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     try {
       const order = await api.createOrder({
         restaurantId,
-        orderType,
+        orderType: orderMode,
         ...(isPickup ? {} : {
           deliveryAddress: address.trim(),
           deliveryLat: 28.6139,
@@ -138,41 +133,18 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
         </View>
 
-        {/* Order type toggle */}
-        <View style={styles.orderTypeRow}>
-          <Pressable
-            style={[styles.orderTypeBtn, !isPickup && styles.orderTypeBtnActive]}
-            onPress={() => { setOrderType('delivery'); if (paymentMethod !== 'cod') setPaymentMethod('cod'); }}
-          >
-            <Text style={styles.orderTypeIcon}>🛵</Text>
-            <Text style={[styles.orderTypeLabel, !isPickup && styles.orderTypeLabelActive]}>Delivery</Text>
-          </Pressable>
-          <Pressable
-            style={[styles.orderTypeBtn, isPickup && styles.orderTypeBtnActive]}
-            onPress={() => setShowPickupModal(true)}
-          >
-            <Text style={styles.orderTypeIcon}>🏪</Text>
-            <Text style={[styles.orderTypeLabel, isPickup && styles.orderTypeLabelActive]}>Pickup</Text>
-            {!isPickup && (
-              <View style={styles.newBadge}><Text style={styles.newBadgeText}>NEW</Text></View>
-            )}
-          </Pressable>
+        {/* Read-only mode indicator */}
+        <View style={[styles.modePill, isPickup ? styles.modePillPickup : styles.modePillDelivery]}>
+          <Ionicons
+            name={isPickup ? 'storefront' : 'bicycle'}
+            size={15}
+            color={isPickup ? colors.success : colors.primary}
+          />
+          <Text style={[styles.modePillText, isPickup ? styles.modePillTextPickup : styles.modePillTextDelivery]}>
+            {isPickup ? 'Pickup at Counter' : 'Home Delivery'}
+          </Text>
+          <Text style={styles.modePillChange} onPress={() => navigation.goBack()}>Change</Text>
         </View>
-
-        <PickupInfoModal
-          visible={showPickupModal}
-          deliverySaving={3900}
-          onConfirm={() => {
-            setShowPickupModal(false);
-            setOrderType('pickup');
-            setPaymentMethod('phonepe');
-          }}
-          onDismiss={() => {
-            setShowPickupModal(false);
-            setOrderType('delivery');
-            if (paymentMethod !== 'cod') setPaymentMethod('cod');
-          }}
-        />
 
         {/* Cart items */}
         <View style={styles.card}>
@@ -262,7 +234,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
         {/* Payment method */}
         <View style={styles.card}>
-          <Text style={styles.sectionLabel}>{isPickup ? 'Payment Method (for pickup steps)' : 'Payment Method'}</Text>
+          <Text style={styles.sectionLabel}>Payment Method</Text>
           {availablePaymentMethods.map(m => (
             <Pressable
               key={m.key}
@@ -408,26 +380,21 @@ const styles = StyleSheet.create({
   terms: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18 },
   termsLink: { color: colors.primary, fontWeight: '600' },
 
-  orderTypeRow: {
-    flexDirection: 'row', gap: spacing.sm,
+  modePill: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    borderRadius: radius.md, borderWidth: 1,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
   },
-  orderTypeBtn: {
-    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.sm, paddingVertical: spacing.md,
-    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
-    backgroundColor: colors.surface,
+  modePillDelivery: {
+    backgroundColor: colors.primaryFaded, borderColor: colors.primary,
   },
-  orderTypeBtnActive: {
-    borderColor: colors.primary, backgroundColor: colors.primaryFaded,
+  modePillPickup: {
+    backgroundColor: colors.successFaded, borderColor: colors.success,
   },
-  orderTypeIcon: { fontSize: 18 },
-  orderTypeLabel: { fontSize: 15, fontWeight: '700', color: colors.textSub },
-  orderTypeLabelActive: { color: colors.primary },
-  newBadge: {
-    backgroundColor: colors.success, borderRadius: radius.full,
-    paddingHorizontal: 6, paddingVertical: 2,
-  },
-  newBadgeText: { fontSize: 9, fontWeight: '900', color: '#000', letterSpacing: 0.5 },
+  modePillText: { flex: 1, fontSize: 14, fontWeight: '700' },
+  modePillTextDelivery: { color: colors.primary },
+  modePillTextPickup: { color: colors.success },
+  modePillChange: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
 
   empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxxl },
   emptyIcon: { fontSize: 52 },
