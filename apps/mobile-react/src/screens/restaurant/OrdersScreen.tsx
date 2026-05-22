@@ -14,7 +14,11 @@ import { formatCurrency, orderStatusColor, titleCase, useOperation } from "../..
 import { RestaurantOrderSkeleton } from "../../components/Skeleton";
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
-type Order = { id: string; status: string; total_paise: number };
+type Order = {
+  id: string; status: string; total_paise: number;
+  order_type?: 'delivery' | 'pickup' | 'dine_in';
+  party_size?: number;
+};
 
 export function RestaurantOrdersScreen() {
   const { token } = useAuth();
@@ -53,19 +57,66 @@ export function RestaurantOrdersScreen() {
     });
   }
 
+  async function confirmTable(orderId: string) {
+    await run("Confirming table", async () => {
+      await api.tableConfirm(token, orderId);
+      await load();
+    });
+  }
+
+  async function declineTable(orderId: string) {
+    await run("Declining table", async () => {
+      await api.tableDecline(token, orderId);
+      await load();
+    });
+  }
+
+  function promptSendBill(orderId: string, shortId: string) {
+    let extra = "";
+    Alert.alert(
+      "Send Bill",
+      `Order #${shortId}\nEnter any extra charges (drinks, service, etc.) or leave blank.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Send Bill",
+          onPress: async () => {
+            const extraPaise = Math.round(parseFloat(extra || "0") * 100);
+            await run("Sending bill", async () => {
+              await api.sendBill(token, orderId, isNaN(extraPaise) ? 0 : extraPaise);
+              await load();
+            });
+          },
+        },
+      ]
+    );
+  }
+
   function renderOrder({ item }: { item: Order }) {
     const shortId = item.id.slice(-8).toUpperCase();
     const isPending = item.status === "pending" || item.status === "created";
+    const isDineIn = item.order_type === "dine_in";
+    const isTableRequested = item.status === "table_requested";
+    const isArrivedDineIn = item.status === "dine_in_arrived";
     return (
-      <View style={styles.card}>
+      <View style={[styles.card, isDineIn && styles.dineInCard]}>
         <View style={styles.cardRow}>
-          <Text style={styles.orderId}>#{shortId}</Text>
+          <View style={styles.orderIdRow}>
+            <Text style={styles.orderId}>#{shortId}</Text>
+            {isDineIn && (
+              <View style={styles.dineInBadge}>
+                <Text style={styles.dineInBadgeText}>🍽️ Dine-In{item.party_size ? ` · ${item.party_size}p` : ""}</Text>
+              </View>
+            )}
+          </View>
           <View style={[styles.badge, { backgroundColor: orderStatusColor(item.status) }]}>
             <Text style={styles.badgeText}>{titleCase(item.status)}</Text>
           </View>
         </View>
         <Text style={styles.amount}>{formatCurrency(item.total_paise)}</Text>
-        {isPending && (
+
+        {/* Regular delivery/pickup: accept/decline */}
+        {isPending && !isDineIn && (
           <View style={styles.actionRow}>
             <Pressable
               style={[styles.actionBtn, styles.acceptBtn]}
@@ -86,6 +137,40 @@ export function RestaurantOrdersScreen() {
               <Text style={styles.actionBtnText}>Decline</Text>
             </Pressable>
           </View>
+        )}
+
+        {/* Dine-in: confirm/decline table */}
+        {isTableRequested && (
+          <View style={styles.actionRow}>
+            <Pressable
+              style={[styles.actionBtn, styles.acceptBtn]}
+              onPress={() => Alert.alert("Confirm Table?", `Confirm table for order #${shortId}?`, [
+                { text: "Cancel", style: "cancel" },
+                { text: "Confirm Table", onPress: () => confirmTable(item.id) },
+              ])}
+            >
+              <Text style={styles.actionBtnText}>Confirm Table</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.actionBtn, styles.declineBtn]}
+              onPress={() => Alert.alert("Decline Table?", `Decline table request #${shortId}?`, [
+                { text: "Cancel", style: "cancel" },
+                { text: "Decline", style: "destructive", onPress: () => declineTable(item.id) },
+              ])}
+            >
+              <Text style={styles.actionBtnText}>Decline</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Dine-in: send bill when customer has arrived */}
+        {isArrivedDineIn && (
+          <Pressable
+            style={[styles.actionBtn, styles.sendBillBtn, { marginTop: 12 }]}
+            onPress={() => promptSendBill(item.id, shortId)}
+          >
+            <Text style={styles.actionBtnText}>🧾 Send Bill</Text>
+          </Pressable>
         )}
       </View>
     );
@@ -155,7 +240,16 @@ const styles = StyleSheet.create({
   actionBtn: { flex: 1, borderRadius: 8, paddingVertical: 10, alignItems: "center" },
   acceptBtn: { backgroundColor: "#22c55e" },
   declineBtn: { backgroundColor: "#ef4444" },
+  sendBillBtn: { backgroundColor: "#F59E0B", flex: 1 },
   actionBtnText: { color: "#fff", fontWeight: "700", fontSize: 13 },
+  dineInCard: { borderColor: "#3b82f6" },
+  orderIdRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  dineInBadge: {
+    backgroundColor: "rgba(59,130,246,0.15)", borderRadius: 99,
+    paddingHorizontal: 6, paddingVertical: 2,
+    borderWidth: 1, borderColor: "#3b82f6",
+  },
+  dineInBadgeText: { fontSize: 10, fontWeight: "700", color: "#3b82f6" },
   empty: { color: "#555", fontSize: 14, textAlign: "center", marginVertical: 24 },
   emptyTitle: { color: "#fff", fontSize: 18, fontWeight: "700", marginBottom: 8 },
   emptySub: { color: "#888", fontSize: 14, textAlign: "center" },

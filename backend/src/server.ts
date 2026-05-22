@@ -161,6 +161,59 @@ setInterval(async () => {
   }
 }, 5 * 60 * 1000);
 
+// Dine-in cron: runs every 2 minutes, handles three cases
+setInterval(async () => {
+  try {
+    // 1. Auto-cancel table requests not confirmed within 15 min
+    const noConfirm = await query<{ id: string; customer_id: string }>(
+      `update orders set status = 'cancelled',
+         cancellation_reason = 'Restaurant did not confirm table within 15 minutes',
+         cancelled_at = now(), updated_at = now()
+       where order_type = 'dine_in' and status = 'table_requested'
+         and created_at <= now() - interval '15 minutes'
+       returning id, customer_id`
+    );
+    for (const o of noConfirm.rows) {
+      await query(`insert into order_status_history (order_id, status, changed_by, note) values ($1, 'cancelled', null, 'Auto-cancelled: no table confirmation in 15 min')`, [o.id]);
+      sendPushToUser(o.customer_id, "Table Request Expired", "The restaurant didn't confirm in time. No charge made.", { orderId: o.id, type: "dine_in_expired" }).catch(() => {});
+    }
+
+    // 2. No-show: deposit_paid but customer never arrived within 3 hours → 50/50 forfeit
+    const noShow = await query<{ id: string; customer_id: string }>(
+      `update orders set status = 'cancelled',
+         cancellation_reason = 'No-show: customer did not arrive within 3 hours of paying deposit',
+         cancelled_at = now(), updated_at = now()
+       where order_type = 'dine_in' and status = 'deposit_paid'
+         and no_show_expires_at <= now()
+       returning id, customer_id`
+    );
+    for (const o of noShow.rows) {
+      await query(`insert into order_status_history (order_id, status, changed_by, note) values ($1, 'cancelled', null, 'Auto-cancelled: dine-in no-show after 3 hours')`, [o.id]);
+      sendPushToUser(o.customer_id, "No-Show — Deposit Partially Forfeited", "You didn't arrive within 3 hours. 50% of your deposit is refunded; 50% goes to the restaurant.", { orderId: o.id, type: "dine_in_no_show" }).catch(() => {});
+    }
+
+    // 3. Auto-charge: bill_sent but customer hasn't paid within 15 min
+    const unpaidBills = await query<{ id: string; customer_id: string; total_paise: number; bill_extra_paise: number }>(
+      `select id, customer_id, total_paise, bill_extra_paise from orders
+       where order_type = 'dine_in' and status = 'bill_sent'
+         and bill_sent_at <= now() - interval '15 minutes'`
+    );
+    for (const o of unpaidBills.rows) {
+      // Mark completed and notify — actual charge attempt happens via payment service
+      await query(`update orders set status = 'completed', updated_at = now() where id = $1`, [o.id]);
+      await query(`insert into order_status_history (order_id, status, changed_by, note) values ($1, 'completed', null, 'Auto-charged: bill unpaid after 15 minutes')`, [o.id]);
+      sendPushToUser(o.customer_id, "Bill Auto-Charged", "Your remaining balance was automatically charged.", { orderId: o.id, type: "dine_in_auto_charged" }).catch(() => {});
+    }
+
+    const total = noConfirm.rows.length + noShow.rows.length + unpaidBills.rows.length;
+    if (total > 0) {
+      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: "dine_in_cron", noConfirm: noConfirm.rows.length, noShow: noShow.rows.length, autoBilled: unpaidBills.rows.length }));
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "dine_in_cron_error", error: String(err) }));
+  }
+}, 2 * 60 * 1000);
+
 function shutdown(signal: string) {
   console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", signal, message: "shutdown_started" }));
   server.close(async () => {

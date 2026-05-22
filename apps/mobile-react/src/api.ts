@@ -285,11 +285,29 @@ export class ApiClient {
   }
 
   async restaurantOrders(token: string, restaurantId: string) {
-    return this.get<Array<{ id: string; status: string; total_paise: number }>>(`/api/v1/restaurants/${restaurantId}/orders`, { token });
+    return this.get<Array<{
+      id: string; status: string; total_paise: number;
+      order_type?: 'delivery' | 'pickup' | 'dine_in';
+      party_size?: number;
+    }>>(`/api/v1/restaurants/${restaurantId}/orders`, { token });
   }
 
   async decideRestaurantOrder(token: string, orderId: string, decision: "accepted" | "cancelled") {
     return this.patch(`/api/v1/restaurants/orders/${orderId}/decision`, { decision }, { token });
+  }
+
+  async tableConfirm(token: string, orderId: string) {
+    return this.post(`/api/v1/orders/${orderId}/table-confirm`, {}, { token });
+  }
+
+  async tableDecline(token: string, orderId: string) {
+    return this.post(`/api/v1/orders/${orderId}/table-decline`, {}, { token });
+  }
+
+  async sendBill(token: string, orderId: string, extraAmountPaise = 0) {
+    return this.post<{ status: string; finalBillPaise: number; depositPaise: number; remainingPaise: number; orderId: string }>(
+      `/api/v1/orders/${orderId}/send-bill`, { extraAmountPaise }, { token }
+    );
   }
 
   async restaurantEarnings(token: string, restaurantId: string) {

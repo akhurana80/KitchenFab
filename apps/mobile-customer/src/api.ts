@@ -81,7 +81,8 @@ class ApiClient {
   // Orders
   createOrder(body: {
     restaurantId: string;
-    orderType?: 'delivery' | 'pickup';
+    orderType?: 'delivery' | 'pickup' | 'dine_in';
+    partySize?: number;
     deliveryAddress?: string;
     deliveryLat?: number;
     deliveryLng?: number;
@@ -110,6 +111,21 @@ class ApiClient {
   pickupArrived(id: string) {
     return this.post<{ status: string; remainingPaise: number; orderId: string }>(
       `/api/v1/orders/${id}/arrived`, {}
+    );
+  }
+  dineInPayDeposit(id: string) {
+    return this.post<{ status: string; depositPaise: number; remainingPaise: number; orderId: string }>(
+      `/api/v1/orders/${id}/pay-deposit`, {}
+    );
+  }
+  dineInArrived(id: string) {
+    return this.post<{ status: string; orderId: string }>(
+      `/api/v1/orders/${id}/dine-in-arrived`, {}
+    );
+  }
+  dineInPayBill(id: string) {
+    return this.post<{ status: string; remainingPaise: number; orderId: string }>(
+      `/api/v1/orders/${id}/pay-bill`, {}
     );
   }
 
@@ -209,7 +225,7 @@ export type OrderCreated = {
 export type OrderSummary = {
   id: string;
   status: string;
-  order_type?: 'delivery' | 'pickup';
+  order_type?: 'delivery' | 'pickup' | 'dine_in';
   total_paise: number;
   restaurant_id?: string;
   restaurant_name?: string;
@@ -218,12 +234,19 @@ export type OrderSummary = {
 };
 
 export type OrderDetail = OrderSummary & {
-  order_type?: 'delivery' | 'pickup';
+  order_type?: 'delivery' | 'pickup' | 'dine_in';
   delivery_address?: string;
   delivery_lat?: number;
   delivery_lng?: number;
+  party_size?: number;
   on_the_way_at?: string;
   on_the_way_expires_at?: string;
+  table_confirmed_at?: string;
+  deposit_paid_at?: string;
+  dine_in_arrived_at?: string;
+  no_show_expires_at?: string;
+  bill_sent_at?: string;
+  bill_extra_paise?: number;
   driver_phone?: string;
   driver_name?: string;
   subtotal_paise?: number;

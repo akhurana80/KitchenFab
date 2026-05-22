@@ -284,33 +284,37 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onPress={() => setOrderMode('delivery')}
           >
             <View style={[styles.modeIconWrap, orderMode === 'delivery' && styles.modeIconWrapDelivery]}>
-              <Ionicons name="bicycle" size={22} color={orderMode === 'delivery' ? '#000' : colors.textMuted} />
+              <Ionicons name="bicycle" size={20} color={orderMode === 'delivery' ? '#000' : colors.textMuted} />
             </View>
             <Text style={[styles.modeLabel, orderMode === 'delivery' && styles.modeLabelActive]}>Delivery</Text>
             <Text style={[styles.modeSub, orderMode === 'delivery' && styles.modeSubActive]}>30–45 min</Text>
+            {orderMode === 'delivery' && <View style={styles.modeActiveBadge}><Ionicons name="checkmark" size={10} color="#000" /></View>}
           </Pressable>
 
           <Pressable
             style={[styles.modeCard, orderMode === 'pickup' && styles.modeCardActivePickup]}
-            onPress={() => {
-              if (orderMode !== 'pickup') setPickupModalVisible(true);
-            }}
+            onPress={() => { if (orderMode !== 'pickup') setPickupModalVisible(true); }}
           >
             <View style={[styles.modeIconWrap, orderMode === 'pickup' && styles.modeIconWrapPickup]}>
-              <Ionicons name="storefront" size={22} color={orderMode === 'pickup' ? '#000' : colors.textMuted} />
+              <Ionicons name="storefront" size={20} color={orderMode === 'pickup' ? '#000' : colors.textMuted} />
             </View>
             <Text style={[styles.modeLabel, orderMode === 'pickup' && styles.modeLabelPickup]}>Pickup</Text>
-            <Text style={[styles.modeSub, orderMode === 'pickup' && styles.modeSubPickup]}>No delivery fee</Text>
-            {orderMode !== 'pickup' && (
-              <View style={styles.modeNewBadge}>
-                <Text style={styles.modeNewBadgeText}>NEW</Text>
-              </View>
-            )}
-            {orderMode === 'pickup' && (
-              <View style={styles.modeActiveBadge}>
-                <Ionicons name="checkmark" size={10} color="#000" />
-              </View>
-            )}
+            <Text style={[styles.modeSub, orderMode === 'pickup' && styles.modeSubPickup]}>No fee</Text>
+            {orderMode !== 'pickup' && <View style={styles.modeNewBadge}><Text style={styles.modeNewBadgeText}>NEW</Text></View>}
+            {orderMode === 'pickup' && <View style={[styles.modeActiveBadge, { backgroundColor: colors.success }]}><Ionicons name="checkmark" size={10} color="#000" /></View>}
+          </Pressable>
+
+          <Pressable
+            style={[styles.modeCard, orderMode === 'dine_in' && styles.modeCardActiveDineIn]}
+            onPress={() => setOrderMode('dine_in')}
+          >
+            <View style={[styles.modeIconWrap, orderMode === 'dine_in' && styles.modeIconWrapDineIn]}>
+              <Ionicons name="restaurant" size={20} color={orderMode === 'dine_in' ? '#000' : colors.textMuted} />
+            </View>
+            <Text style={[styles.modeLabel, orderMode === 'dine_in' && styles.modeLabelDineIn]}>Dine-In</Text>
+            <Text style={[styles.modeSub, orderMode === 'dine_in' && styles.modeSubDineIn]}>Sit & eat</Text>
+            {orderMode !== 'dine_in' && <View style={styles.modeNewBadge}><Text style={styles.modeNewBadgeText}>NEW</Text></View>}
+            {orderMode === 'dine_in' && <View style={[styles.modeActiveBadge, { backgroundColor: colors.info }]}><Ionicons name="checkmark" size={10} color="#fff" /></View>}
           </Pressable>
         </View>
 
@@ -767,11 +771,18 @@ const styles = StyleSheet.create({
   modeActiveBadge: {
     position: 'absolute',
     top: spacing.sm, right: spacing.sm,
-    backgroundColor: colors.success,
+    backgroundColor: colors.primary,
     borderRadius: radius.full,
     width: 18, height: 18,
     alignItems: 'center', justifyContent: 'center',
   },
+  modeCardActiveDineIn: {
+    borderColor: colors.info,
+    backgroundColor: colors.infoFaded,
+  },
+  modeIconWrapDineIn: { backgroundColor: colors.info },
+  modeLabelDineIn: { color: colors.info },
+  modeSubDineIn: { color: colors.info },
 
   searchRow: {
     flexDirection: 'row',
