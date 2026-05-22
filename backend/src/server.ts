@@ -20,6 +20,7 @@ import { marketplaceRoutes } from "./routes/marketplace.routes";
 import { integrationRoutes } from "./routes/integration.routes";
 import { auditLog, rateLimit, requestId } from "./middleware/security";
 import { attachRealtime } from "./realtime";
+import { sendPushToUser } from "./services/push.service";
 
 const app = express();
 
@@ -124,6 +125,41 @@ server.on("connection", socket => {
 server.listen(config.port, () => {
   console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", port: config.port, message: "listening" }));
 });
+
+// Forfeit no-show pickup deposits every 5 minutes
+setInterval(async () => {
+  try {
+    const expired = await query<{ id: string; customer_id: string }>(
+      `update orders
+       set status = 'cancelled',
+           cancellation_reason = 'No-show: customer did not arrive within 45 minutes',
+           cancelled_at = now(),
+           updated_at = now()
+       where order_type = 'pickup'
+         and status = 'on_the_way'
+         and on_the_way_expires_at <= now()
+       returning id, customer_id`
+    );
+    for (const order of expired.rows) {
+      await query(
+        `insert into order_status_history (order_id, status, changed_by, note)
+         values ($1, 'cancelled', null, 'Auto-cancelled: no-show after 45 minutes')`,
+        [order.id]
+      );
+      sendPushToUser(
+        order.customer_id,
+        "Order Cancelled — Deposit Forfeited",
+        "You did not arrive within 45 minutes. Your 50% deposit has been forfeited.",
+        { orderId: order.id, type: "pickup_no_show" }
+      ).catch(() => {});
+    }
+    if (expired.rows.length > 0) {
+      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: "pickup_no_show_forfeit", count: expired.rows.length }));
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "pickup_forfeit_job_error", error: String(err) }));
+  }
+}, 5 * 60 * 1000);
 
 function shutdown(signal: string) {
   console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", signal, message: "shutdown_started" }));

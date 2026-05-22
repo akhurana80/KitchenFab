@@ -5,6 +5,7 @@ import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import { query, transaction } from "../db";
 import { emitOrderUpdate } from "../realtime";
+import { sendPushToUser } from "../services/push.service";
 
 export const orderRoutes = Router();
 
@@ -51,11 +52,11 @@ function itemUnitPricePaise(item: OrderItemInput) {
   return item.pricePaise + item.modifiers.reduce((sum, modifier) => sum + modifier.pricePaise, 0);
 }
 
-async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string): Promise<PricingBreakdown | { error: string }> {
+async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, isPickup = false): Promise<PricingBreakdown | { error: string }> {
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
   const taxPaise = Math.round(subtotalPaise * 0.05);
   const platformFeePaise = subtotalPaise >= 19900 ? 900 : 0;
-  const deliveryFeePaise = subtotalPaise >= 49900 ? 0 : 3900;
+  const deliveryFeePaise = isPickup ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
   const normalizedCoupon = couponCode?.trim().toUpperCase() || null;
   let discountPaise = 0;
 
@@ -110,12 +111,17 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
   try {
     const body = z.object({
       restaurantId: z.string().uuid(),
-      deliveryAddress: z.string().min(5),
-      deliveryLat: z.number(),
-      deliveryLng: z.number(),
+      orderType: z.enum(["delivery", "pickup"]).default("delivery"),
+      deliveryAddress: z.string().min(5).optional(),
+      deliveryLat: z.number().optional(),
+      deliveryLng: z.number().optional(),
       couponCode: z.string().trim().min(2).max(32).optional(),
       items: z.array(orderItemInput).min(1)
     }).parse(req.body);
+
+    if (body.orderType === "delivery" && !body.deliveryAddress) {
+      return res.status(400).json({ error: "Delivery address is required for delivery orders" });
+    }
 
     const idempotencyKey = req.header("idempotency-key");
     const requestHash = hashRequestBody(body);
@@ -134,23 +140,26 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       }
     }
 
+    const isPickup = body.orderType === "pickup";
+
     const result = await transaction(async client => {
-      const pricing = await priceOrder(client, body.items, body.couponCode);
+      const pricing = await priceOrder(client, body.items, body.couponCode, isPickup);
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
       const order = await client.query<{ id: string; estimated_delivery_at: string }>(
         `insert into orders (
-           customer_id, restaurant_id, status, total_paise, subtotal_paise,
+           customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
            tax_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
            auto_cancel_at, estimated_delivery_at
          )
-         values ($1, $2, 'created', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now() + interval '10 minutes', now() + interval '45 minutes')
+         values ($1, $2, 'created', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
           req.user!.id,
           body.restaurantId,
+          body.orderType,
           pricing.totalPaise,
           pricing.subtotalPaise,
           pricing.taxPaise,
@@ -158,9 +167,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           pricing.deliveryFeePaise,
           pricing.discountPaise,
           pricing.couponCode,
-          body.deliveryAddress,
-          body.deliveryLat,
-          body.deliveryLng
+          body.deliveryAddress ?? null,
+          body.deliveryLat ?? null,
+          body.deliveryLng ?? null
         ]
       );
 
@@ -583,6 +592,115 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
   }
 });
 
+orderRoutes.post("/:id/on-my-way", requireRole("customer"), async (req, res, next) => {
+  try {
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string;
+        order_type: string; status: string; total_paise: number;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status, total_paise from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.customer_id !== req.user!.id) return { statusCode: 403, body: { error: "Forbidden" } };
+      if (order.order_type !== "pickup") return { statusCode: 400, body: { error: "Not a pickup order" } };
+      if (!["created", "accepted"].includes(order.status)) {
+        return { statusCode: 409, body: { error: "Cannot notify — order is already in progress or completed" } };
+      }
+
+      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      const remainingPaise = Number(order.total_paise) - depositPaise;
+
+      await client.query(
+        `update orders set status = 'on_the_way', on_the_way_at = now(),
+           on_the_way_expires_at = now() + interval '45 minutes', updated_at = now()
+         where id = $1`,
+        [order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note)
+         values ($1, 'on_the_way', $2, 'Customer is on their way')`,
+        [order.id, req.user!.id]
+      );
+
+      const restaurant = await client.query<{ owner_id: string; name: string }>(
+        "select owner_id, name from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (restaurant.rows[0]?.owner_id) {
+        sendPushToUser(
+          restaurant.rows[0].owner_id,
+          "Customer On Their Way!",
+          `Customer is ~10 min away. Please start preparation now.`,
+          { orderId: order.id, type: "pickup_on_the_way" }
+        ).catch(() => {});
+      }
+
+      return { statusCode: 200, body: { status: "on_the_way", depositPaise, remainingPaise, orderId: order.id } };
+    });
+
+    res.status(result.statusCode).json(result.body);
+  } catch (error) {
+    next(error);
+  }
+});
+
+orderRoutes.post("/:id/arrived", requireRole("customer"), async (req, res, next) => {
+  try {
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string;
+        order_type: string; status: string; total_paise: number;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status, total_paise from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.customer_id !== req.user!.id) return { statusCode: 403, body: { error: "Forbidden" } };
+      if (order.order_type !== "pickup") return { statusCode: 400, body: { error: "Not a pickup order" } };
+      if (!["on_the_way", "preparing", "ready"].includes(order.status)) {
+        return { statusCode: 409, body: { error: "Please tap 'I\\'m on my way' first" } };
+      }
+
+      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      const remainingPaise = Number(order.total_paise) - depositPaise;
+
+      await client.query(
+        `update orders set status = 'picked_up', updated_at = now() where id = $1`,
+        [order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note)
+         values ($1, 'picked_up', $2, 'Customer arrived and collected order')`,
+        [order.id, req.user!.id]
+      );
+
+      const restaurant = await client.query<{ owner_id: string }>(
+        "select owner_id from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (restaurant.rows[0]?.owner_id) {
+        sendPushToUser(
+          restaurant.rows[0].owner_id,
+          "Customer Has Arrived",
+          "Customer is at the counter. Please hand over the order.",
+          { orderId: order.id, type: "pickup_arrived" }
+        ).catch(() => {});
+      }
+
+      emitOrderUpdate(order.id, { id: order.id, status: "picked_up" });
+      return { statusCode: 200, body: { status: "picked_up", remainingPaise, orderId: order.id } };
+    });
+
+    res.status(result.statusCode).json(result.body);
+  } catch (error) {
+    next(error);
+  }
+});
+
 async function recordDriverEarning(driverId: string, orderId: string, totalPaise: number) {
   const amountPaise = Math.max(3000, Math.round(totalPaise * 0.12));
   await query(
@@ -622,7 +740,7 @@ async function canCancelOrder(order: { customer_id: string; restaurant_id: strin
   if (role === "customer") {
     const ageMs = Date.now() - new Date(order.created_at).getTime();
     const withinGracePeriod = ageMs <= 10 * 60 * 1000;
-    const editableStatus = order.status === "created" || (order.status === "accepted" && withinGracePeriod);
+    const editableStatus = order.status === "created" || (order.status === "accepted" && withinGracePeriod) || order.status === "on_the_way";
     if (order.customer_id !== userId || !editableStatus) {
       return { ok: false, reason: "Customer cancellation is allowed only before confirmation or within the accepted-order grace period" };
     }
