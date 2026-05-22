@@ -12,6 +12,7 @@ import { successFeedback } from '../../utils/haptics';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
+import DineInInfoModal from '../../components/DineInInfoModal';
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
@@ -39,6 +40,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const isDineIn = orderMode === 'dine_in';
   const [modePicker, setModePicker] = useState(false);
   const [pickupInfoVisible, setPickupInfoVisible] = useState(false);
+  const [dineInInfoVisible, setDineInInfoVisible] = useState(false);
   const [partySize, setPartySize] = useState(2);
   const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
@@ -367,9 +369,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Pressable
               style={[styles.pickerOption, isDineIn && styles.pickerOptionActiveDineIn]}
               onPress={() => {
-                setOrderMode('dine_in');
-                setPaymentMethod('phonepe');
                 setModePicker(false);
+                if (!isDineIn) setDineInInfoVisible(true);
               }}
             >
               <View style={[styles.pickerIconWrap, isDineIn && styles.pickerIconWrapDineIn]}>
@@ -395,6 +396,19 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         }}
         onDismiss={() => {
           setPickupInfoVisible(false);
+        }}
+      />
+
+      {/* Dine-in info modal — shown when switching to dine-in from checkout */}
+      <DineInInfoModal
+        visible={dineInInfoVisible}
+        onConfirm={() => {
+          setOrderMode('dine_in');
+          setPaymentMethod('phonepe');
+          setDineInInfoVisible(false);
+        }}
+        onDismiss={() => {
+          setDineInInfoVisible(false);
         }}
       />
     </KeyboardAvoidingView>

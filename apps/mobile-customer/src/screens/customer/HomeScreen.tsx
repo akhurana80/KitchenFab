@@ -16,6 +16,7 @@ import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
+import DineInInfoModal from '../../components/DineInInfoModal';
 
 const CUISINE_CATEGORIES = [
   { label: 'All',          emoji: '🍽️' },
@@ -68,6 +69,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const { appliedCoupon, applyCouponCode, totalItems, totalPaise, orderMode, setOrderMode } = useCart();
   const [cartSheetVisible, setCartSheetVisible] = useState(false);
   const [pickupModalVisible, setPickupModalVisible] = useState(false);
+  const [dineInModalVisible, setDineInModalVisible] = useState(false);
   const cartScaleAnim = useRef(new Animated.Value(0)).current;
   const prevItemCount = useRef(0);
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
@@ -306,7 +308,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
           <Pressable
             style={[styles.modeCard, orderMode === 'dine_in' && styles.modeCardActiveDineIn]}
-            onPress={() => setOrderMode('dine_in')}
+            onPress={() => { if (orderMode !== 'dine_in') setDineInModalVisible(true); }}
           >
             <View style={[styles.modeIconWrap, orderMode === 'dine_in' && styles.modeIconWrapDineIn]}>
               <Ionicons name="restaurant" size={20} color={orderMode === 'dine_in' ? '#000' : colors.textMuted} />
@@ -459,6 +461,13 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         visible={pickupModalVisible}
         onConfirm={() => { setOrderMode('pickup'); setPickupModalVisible(false); }}
         onDismiss={() => { setOrderMode('delivery'); setPickupModalVisible(false); }}
+      />
+
+      {/* Dine-in info modal — shown on first dine-in tap from home */}
+      <DineInInfoModal
+        visible={dineInModalVisible}
+        onConfirm={() => { setOrderMode('dine_in'); setDineInModalVisible(false); }}
+        onDismiss={() => { setDineInModalVisible(false); }}
       />
 
       {/* Offer detail modal */}
