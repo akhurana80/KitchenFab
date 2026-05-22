@@ -12,6 +12,7 @@ import { successFeedback } from '../../utils/haptics';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
+import DineInInfoModal from '../../components/DineInInfoModal';
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
@@ -36,20 +37,26 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
   const { profile } = useAuth();
   const isPickup = orderMode === 'pickup';
+  const isDineIn = orderMode === 'dine_in';
   const [modePicker, setModePicker] = useState(false);
   const [pickupInfoVisible, setPickupInfoVisible] = useState(false);
+  const [dineInInfoVisible, setDineInInfoVisible] = useState(false);
+  const [partySize, setPartySize] = useState(2);
   const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
   const [couponApplied, setCouponApplied] = useState(!!appliedCoupon);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(isPickup ? 'phonepe' : 'cod');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
+    isPickup || isDineIn ? 'phonepe' : 'cod'
+  );
   const [loading, setLoading] = useState(false);
 
-  const deliveryFee = isPickup ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
+  const deliveryFee = (isPickup || isDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
-  const availablePaymentMethods = isPickup ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
+  const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
+  const availablePaymentMethods = (isPickup || isDineIn) ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
 
   function applyCoupon() {
     if (!coupon.trim()) return;
@@ -65,7 +72,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   }
 
   async function placeOrder() {
-    if (!isPickup && !address.trim()) {
+    if (!isPickup && !isDineIn && !address.trim()) {
       showToast({ message: 'Enter your delivery address', type: 'error' });
       return;
     }
@@ -75,17 +82,18 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       const order = await api.createOrder({
         restaurantId,
         orderType: orderMode,
-        ...(isPickup ? {} : {
+        ...(isDineIn ? { partySize } : {}),
+        ...(!isPickup && !isDineIn ? {
           deliveryAddress: address.trim(),
           deliveryLat: 28.6139,
           deliveryLng: 77.209,
-        }),
+        } : {}),
         items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise })),
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      if (!isPickup && paymentMethod !== 'cod') {
+      if (!isPickup && !isDineIn && paymentMethod !== 'cod') {
         try {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
@@ -98,9 +106,11 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
       clear();
       successFeedback();
-      const msg = isPickup
-        ? 'Pickup order placed! Tap "I\'m on my way" when you leave.'
-        : (paymentMethod === 'cod' ? 'Order placed! Pay on delivery.' : 'Order placed!');
+      const msg = isDineIn
+        ? 'Table requested! Restaurant will confirm within 15 min.'
+        : isPickup
+          ? 'Pickup order placed! Tap "I\'m on my way" when you leave.'
+          : (paymentMethod === 'cod' ? 'Order placed! Pay on delivery.' : 'Order placed!');
       showToast({ message: msg, type: 'success', duration: 4000 });
       navigation.getParent()?.navigate('OrdersTab', {
         screen: 'OrderDetail',
@@ -136,14 +146,18 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Text style={styles.restaurantIcon}>🏪</Text>
             <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
           </View>
-          <View style={[styles.modePill, isPickup ? styles.modePillPickup : styles.modePillDelivery]}>
+          <View style={[styles.modePill,
+            isPickup ? styles.modePillPickup : isDineIn ? styles.modePillDineIn : styles.modePillDelivery
+          ]}>
             <Ionicons
-              name={isPickup ? 'storefront' : 'bicycle'}
+              name={isPickup ? 'storefront' : isDineIn ? 'restaurant' : 'bicycle'}
               size={13}
-              color={isPickup ? colors.success : colors.primary}
+              color={isPickup ? colors.success : isDineIn ? colors.info : colors.primary}
             />
-            <Text style={[styles.modePillText, isPickup ? styles.modePillTextPickup : styles.modePillTextDelivery]}>
-              {isPickup ? 'Pickup' : 'Delivery'}
+            <Text style={[styles.modePillText,
+              isPickup ? styles.modePillTextPickup : isDineIn ? styles.modePillTextDineIn : styles.modePillTextDelivery
+            ]}>
+              {isPickup ? 'Pickup' : isDineIn ? 'Dine-In' : 'Delivery'}
             </Text>
             <Text style={styles.modePillChange} onPress={() => setModePicker(true)}>Change</Text>
           </View>
@@ -164,6 +178,29 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           ))}
         </View>
 
+        {/* Party size (dine-in only) */}
+        {isDineIn && (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>Party Size</Text>
+            <View style={styles.partySizeRow}>
+              {[1,2,3,4,5,6,7,8].map(n => (
+                <Pressable
+                  key={n}
+                  style={[styles.partySizeBtn, partySize === n && styles.partySizeBtnActive]}
+                  onPress={() => setPartySize(n)}
+                >
+                  <Text style={[styles.partySizeBtnText, partySize === n && styles.partySizeBtnTextActive]}>
+                    {n}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.partySizeHint}>
+              <Ionicons name="information-circle-outline" size={12} color={colors.textMuted} /> {partySize} guest{partySize !== 1 ? 's' : ''}
+            </Text>
+          </View>
+        )}
+
         {/* Pricing */}
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Bill Details</Text>
@@ -174,10 +211,17 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
           <View style={styles.divider} />
           <PricingRow label="Total" value={grandTotal} bold />
+          {isDineIn && (
+            <>
+              <View style={styles.divider} />
+              <PricingRow label="Deposit now (50%)" value={depositPaise} note="Paid after restaurant confirms" />
+              <PricingRow label="Remaining (50%)" value={grandTotal - depositPaise} note="Paid when bill is sent" />
+            </>
+          )}
         </View>
 
         {/* Delivery address (delivery only) */}
-        {!isPickup && (
+        {!isPickup && !isDineIn && (
           <View style={styles.card}>
             <Text style={styles.sectionLabel}>Delivery Address</Text>
             <TextInput
@@ -264,6 +308,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         >
           <Text style={styles.ctaBtnText}>
             {loading ? 'Placing order…'
+              : isDineIn ? `Request Table · ${formatCurrency(depositPaise)} deposit`
               : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
               : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
               : `Pay ${formatCurrency(grandTotal)}`}
@@ -287,21 +332,21 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Text style={styles.pickerTitle}>Change Order Mode</Text>
 
             <Pressable
-              style={[styles.pickerOption, !isPickup && styles.pickerOptionActive]}
+              style={[styles.pickerOption, orderMode === 'delivery' && styles.pickerOptionActive]}
               onPress={() => {
                 setOrderMode('delivery');
                 setPaymentMethod('cod');
                 setModePicker(false);
               }}
             >
-              <View style={[styles.pickerIconWrap, !isPickup && styles.pickerIconWrapDelivery]}>
-                <Ionicons name="bicycle" size={22} color={!isPickup ? '#000' : colors.textMuted} />
+              <View style={[styles.pickerIconWrap, orderMode === 'delivery' && styles.pickerIconWrapDelivery]}>
+                <Ionicons name="bicycle" size={22} color={orderMode === 'delivery' ? '#000' : colors.textMuted} />
               </View>
               <View style={styles.pickerOptionBody}>
-                <Text style={[styles.pickerOptionLabel, !isPickup && styles.pickerOptionLabelDelivery]}>Home Delivery</Text>
+                <Text style={[styles.pickerOptionLabel, orderMode === 'delivery' && styles.pickerOptionLabelDelivery]}>Home Delivery</Text>
                 <Text style={styles.pickerOptionSub}>30–45 min · ₹39 delivery fee</Text>
               </View>
-              {!isPickup && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
+              {orderMode === 'delivery' && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
             </Pressable>
 
             <Pressable
@@ -320,6 +365,23 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               </View>
               {isPickup && <Ionicons name="checkmark-circle" size={22} color={colors.success} />}
             </Pressable>
+
+            <Pressable
+              style={[styles.pickerOption, isDineIn && styles.pickerOptionActiveDineIn]}
+              onPress={() => {
+                setModePicker(false);
+                if (!isDineIn) setDineInInfoVisible(true);
+              }}
+            >
+              <View style={[styles.pickerIconWrap, isDineIn && styles.pickerIconWrapDineIn]}>
+                <Ionicons name="restaurant" size={22} color={isDineIn ? '#fff' : colors.textMuted} />
+              </View>
+              <View style={styles.pickerOptionBody}>
+                <Text style={[styles.pickerOptionLabel, isDineIn && styles.pickerOptionLabelDineIn]}>Dine-In</Text>
+                <Text style={styles.pickerOptionSub}>Sit & eat · Pay deposit to hold table</Text>
+              </View>
+              {isDineIn && <Ionicons name="checkmark-circle" size={22} color={colors.info} />}
+            </Pressable>
           </Pressable>
         </Pressable>
       </Modal>
@@ -334,6 +396,19 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         }}
         onDismiss={() => {
           setPickupInfoVisible(false);
+        }}
+      />
+
+      {/* Dine-in info modal — shown when switching to dine-in from checkout */}
+      <DineInInfoModal
+        visible={dineInInfoVisible}
+        onConfirm={() => {
+          setOrderMode('dine_in');
+          setPaymentMethod('phonepe');
+          setDineInInfoVisible(false);
+        }}
+        onDismiss={() => {
+          setDineInInfoVisible(false);
         }}
       />
     </KeyboardAvoidingView>
@@ -455,9 +530,13 @@ const styles = StyleSheet.create({
   modePillPickup: {
     backgroundColor: colors.successFaded, borderColor: colors.success,
   },
+  modePillDineIn: {
+    backgroundColor: colors.infoFaded, borderColor: colors.info,
+  },
   modePillText: { fontSize: 13, fontWeight: '700' },
   modePillTextDelivery: { color: colors.primary },
   modePillTextPickup: { color: colors.success },
+  modePillTextDineIn: { color: colors.info },
   modePillChange: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
 
   pickerOverlay: {
@@ -480,17 +559,35 @@ const styles = StyleSheet.create({
   },
   pickerOptionActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
   pickerOptionActivePickup: { borderColor: colors.success, backgroundColor: colors.successFaded },
+  pickerOptionActiveDineIn: { borderColor: colors.info, backgroundColor: colors.infoFaded },
   pickerIconWrap: {
     width: 46, height: 46, borderRadius: 23, backgroundColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   pickerIconWrapDelivery: { backgroundColor: colors.primary },
   pickerIconWrapPickup: { backgroundColor: colors.success },
+  pickerIconWrapDineIn: { backgroundColor: colors.info },
   pickerOptionBody: { flex: 1 },
   pickerOptionLabel: { fontSize: 15, fontWeight: '700', color: colors.textSub },
   pickerOptionLabelDelivery: { color: colors.primary },
   pickerOptionLabelPickup: { color: colors.success },
+  pickerOptionLabelDineIn: { color: colors.info },
   pickerOptionSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+
+  partySizeRow: {
+    flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs,
+  },
+  partySizeBtn: {
+    width: 44, height: 44, borderRadius: radius.md,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  partySizeBtnActive: {
+    borderColor: colors.info, backgroundColor: colors.infoFaded,
+  },
+  partySizeBtnText: { fontSize: 15, fontWeight: '700', color: colors.textSub },
+  partySizeBtnTextActive: { color: colors.info },
+  partySizeHint: { ...typography.xs, color: colors.textMuted, marginTop: spacing.xs },
 
   empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxxl },
   emptyIcon: { fontSize: 52 },

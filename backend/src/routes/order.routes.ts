@@ -52,11 +52,11 @@ function itemUnitPricePaise(item: OrderItemInput) {
   return item.pricePaise + item.modifiers.reduce((sum, modifier) => sum + modifier.pricePaise, 0);
 }
 
-async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, isPickup = false): Promise<PricingBreakdown | { error: string }> {
+async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" = "delivery"): Promise<PricingBreakdown | { error: string }> {
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
   const taxPaise = Math.round(subtotalPaise * 0.05);
   const platformFeePaise = subtotalPaise >= 19900 ? 900 : 0;
-  const deliveryFeePaise = isPickup ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
+  const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in") ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
   const normalizedCoupon = couponCode?.trim().toUpperCase() || null;
   let discountPaise = 0;
 
@@ -111,7 +111,8 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
   try {
     const body = z.object({
       restaurantId: z.string().uuid(),
-      orderType: z.enum(["delivery", "pickup"]).default("delivery"),
+      orderType: z.enum(["delivery", "pickup", "dine_in"]).default("delivery"),
+      partySize: z.number().int().min(1).max(20).optional(),
       deliveryAddress: z.string().min(5).optional(),
       deliveryLat: z.number().optional(),
       deliveryLng: z.number().optional(),
@@ -121,6 +122,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
 
     if (body.orderType === "delivery" && !body.deliveryAddress) {
       return res.status(400).json({ error: "Delivery address is required for delivery orders" });
+    }
+    if (body.orderType === "dine_in" && !body.partySize) {
+      return res.status(400).json({ error: "Party size is required for dine-in orders" });
     }
 
     const idempotencyKey = req.header("idempotency-key");
@@ -140,10 +144,11 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       }
     }
 
-    const isPickup = body.orderType === "pickup";
+    const isDineIn = body.orderType === "dine_in";
+    const initialStatus = isDineIn ? "table_requested" : "created";
 
     const result = await transaction(async client => {
-      const pricing = await priceOrder(client, body.items, body.couponCode, isPickup);
+      const pricing = await priceOrder(client, body.items, body.couponCode, body.orderType);
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -152,13 +157,15 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
            customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
            tax_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
-           auto_cancel_at, estimated_delivery_at
+           party_size, auto_cancel_at, estimated_delivery_at
          )
-         values ($1, $2, 'created', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, now() + interval '10 minutes', now() + interval '45 minutes')
+         values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+           now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
           req.user!.id,
           body.restaurantId,
+          initialStatus,
           body.orderType,
           pricing.totalPaise,
           pricing.subtotalPaise,
@@ -169,7 +176,8 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           pricing.couponCode,
           body.deliveryAddress ?? null,
           body.deliveryLat ?? null,
-          body.deliveryLng ?? null
+          body.deliveryLng ?? null,
+          body.partySize ?? null,
         ]
       );
 
@@ -177,11 +185,27 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
 
       await client.query(
         `insert into order_status_history (order_id, status, changed_by, note)
-         values ($1, 'created', $2, 'Order placed')`,
-        [order.rows[0].id, req.user!.id]
+         values ($1, $2::order_status, $3, $4)`,
+        [order.rows[0].id, initialStatus, req.user!.id, isDineIn ? "Dine-in table requested" : "Order placed"]
       );
 
-      return { statusCode: 201, body: { id: order.rows[0].id, ...pricing, status: "created", estimatedDeliveryAt: order.rows[0].estimated_delivery_at } };
+      // Notify restaurant of dine-in table request
+      if (isDineIn) {
+        const restaurant = await client.query<{ owner_id: string; name: string }>(
+          "select owner_id, name from restaurants where id = $1",
+          [body.restaurantId]
+        );
+        if (restaurant.rows[0]?.owner_id) {
+          sendPushToUser(
+            restaurant.rows[0].owner_id,
+            "New Dine-In Request!",
+            `Party of ${body.partySize} has requested a table. Confirm or decline within 15 min.`,
+            { orderId: order.rows[0].id, type: "dine_in_table_request" }
+          ).catch(() => {});
+        }
+      }
+
+      return { statusCode: 201, body: { id: order.rows[0].id, ...pricing, status: initialStatus, estimatedDeliveryAt: order.rows[0].estimated_delivery_at } };
     });
 
     if (idempotencyKey) {
@@ -394,7 +418,7 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
         return { statusCode: 409, body: { error: "Order can only be edited before restaurant confirmation" } };
       }
 
-      const pricing = body.items ? await priceOrder(client, body.items, body.couponCode) : null;
+      const pricing = body.items ? await priceOrder(client, body.items, body.couponCode, "delivery") : null;
       if (pricing && "error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -700,6 +724,292 @@ orderRoutes.post("/:id/arrived", requireRole("customer"), async (req, res, next)
     next(error);
   }
 });
+
+// ─── Dine-In endpoints ───────────────────────────────────────────────────────
+
+orderRoutes.post("/:id/table-confirm", requireRole("restaurant", "admin"), async (req, res, next) => {
+  try {
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string; total_paise: number; party_size: number;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status, total_paise, party_size from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.order_type !== "dine_in") return { statusCode: 400, body: { error: "Not a dine-in order" } };
+      if (order.status !== "table_requested") return { statusCode: 409, body: { error: "Order is not awaiting table confirmation" } };
+
+      const restaurant = await client.query<{ owner_id: string }>(
+        "select owner_id from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (req.user!.role === "restaurant" && restaurant.rows[0]?.owner_id !== req.user!.id) {
+        return { statusCode: 403, body: { error: "Forbidden" } };
+      }
+
+      await client.query(
+        `update orders set status = 'table_confirmed', table_confirmed_at = now(), updated_at = now() where id = $1`,
+        [order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'table_confirmed', $2, 'Restaurant confirmed table')`,
+        [order.id, req.user!.id]
+      );
+
+      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      sendPushToUser(
+        order.customer_id,
+        "Table Confirmed!",
+        `Your table is ready. Pay ₹${Math.round(depositPaise / 100)} deposit to hold it.`,
+        { orderId: order.id, type: "dine_in_table_confirmed" }
+      ).catch(() => {});
+
+      return { statusCode: 200, body: { status: "table_confirmed", depositPaise, orderId: order.id } };
+    });
+    res.status(result.statusCode).json(result.body);
+  } catch (error) { next(error); }
+});
+
+orderRoutes.post("/:id/table-decline", requireRole("restaurant", "admin"), async (req, res, next) => {
+  try {
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.order_type !== "dine_in") return { statusCode: 400, body: { error: "Not a dine-in order" } };
+      if (order.status !== "table_requested") return { statusCode: 409, body: { error: "Order is not awaiting table confirmation" } };
+
+      const restaurant = await client.query<{ owner_id: string }>(
+        "select owner_id from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (req.user!.role === "restaurant" && restaurant.rows[0]?.owner_id !== req.user!.id) {
+        return { statusCode: 403, body: { error: "Forbidden" } };
+      }
+
+      await client.query(
+        `update orders set status = 'cancelled', cancellation_reason = 'Restaurant declined table request',
+           cancelled_at = now(), updated_at = now() where id = $1`,
+        [order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'cancelled', $2, 'Restaurant declined dine-in request')`,
+        [order.id, req.user!.id]
+      );
+
+      sendPushToUser(
+        order.customer_id,
+        "Table Unavailable",
+        "Sorry, the restaurant couldn't accommodate your table request. No charge has been made.",
+        { orderId: order.id, type: "dine_in_table_declined" }
+      ).catch(() => {});
+
+      emitOrderUpdate(order.id, { id: order.id, status: "cancelled" });
+      return { statusCode: 200, body: { status: "cancelled", orderId: order.id } };
+    });
+    res.status(result.statusCode).json(result.body);
+  } catch (error) { next(error); }
+});
+
+orderRoutes.post("/:id/pay-deposit", requireRole("customer"), async (req, res, next) => {
+  try {
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string; total_paise: number;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status, total_paise from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.customer_id !== req.user!.id) return { statusCode: 403, body: { error: "Forbidden" } };
+      if (order.order_type !== "dine_in") return { statusCode: 400, body: { error: "Not a dine-in order" } };
+      if (order.status !== "table_confirmed") return { statusCode: 409, body: { error: "Table must be confirmed before paying deposit" } };
+
+      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      const remainingPaise = Number(order.total_paise) - depositPaise;
+
+      await client.query(
+        `update orders set status = 'deposit_paid', deposit_paid_at = now(),
+           no_show_expires_at = now() + interval '3 hours', updated_at = now() where id = $1`,
+        [order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'deposit_paid', $2, 'Customer paid 50% deposit')`,
+        [order.id, req.user!.id]
+      );
+
+      const restaurant = await client.query<{ owner_id: string }>(
+        "select owner_id from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (restaurant.rows[0]?.owner_id) {
+        sendPushToUser(
+          restaurant.rows[0].owner_id,
+          "Deposit Received!",
+          `Customer paid ₹${Math.round(depositPaise / 100)} deposit. Table is held.`,
+          { orderId: order.id, type: "dine_in_deposit_paid" }
+        ).catch(() => {});
+      }
+
+      return { statusCode: 200, body: { status: "deposit_paid", depositPaise, remainingPaise, orderId: order.id } };
+    });
+    res.status(result.statusCode).json(result.body);
+  } catch (error) { next(error); }
+});
+
+orderRoutes.post("/:id/dine-in-arrived", requireRole("customer"), async (req, res, next) => {
+  try {
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.customer_id !== req.user!.id) return { statusCode: 403, body: { error: "Forbidden" } };
+      if (order.order_type !== "dine_in") return { statusCode: 400, body: { error: "Not a dine-in order" } };
+      if (order.status !== "deposit_paid") return { statusCode: 409, body: { error: "Pay your deposit before arriving" } };
+
+      await client.query(
+        `update orders set status = 'dine_in_arrived', dine_in_arrived_at = now(), updated_at = now() where id = $1`,
+        [order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'dine_in_arrived', $2, 'Customer arrived at restaurant')`,
+        [order.id, req.user!.id]
+      );
+
+      const restaurant = await client.query<{ owner_id: string }>(
+        "select owner_id from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (restaurant.rows[0]?.owner_id) {
+        sendPushToUser(
+          restaurant.rows[0].owner_id,
+          "Guest Has Arrived!",
+          "Your dine-in guest is at the restaurant. Please seat them and start preparation.",
+          { orderId: order.id, type: "dine_in_arrived" }
+        ).catch(() => {});
+      }
+
+      emitOrderUpdate(order.id, { id: order.id, status: "dine_in_arrived" });
+      return { statusCode: 200, body: { status: "dine_in_arrived", orderId: order.id } };
+    });
+    res.status(result.statusCode).json(result.body);
+  } catch (error) { next(error); }
+});
+
+orderRoutes.post("/:id/send-bill", requireRole("restaurant", "admin"), async (req, res, next) => {
+  try {
+    const body = z.object({ extraAmountPaise: z.number().int().nonnegative().default(0) }).parse(req.body);
+
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string; total_paise: number;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status, total_paise from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.order_type !== "dine_in") return { statusCode: 400, body: { error: "Not a dine-in order" } };
+      if (order.status !== "dine_in_arrived") return { statusCode: 409, body: { error: "Customer must arrive before sending bill" } };
+
+      const restaurant = await client.query<{ owner_id: string }>(
+        "select owner_id from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (req.user!.role === "restaurant" && restaurant.rows[0]?.owner_id !== req.user!.id) {
+        return { statusCode: 403, body: { error: "Forbidden" } };
+      }
+
+      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      const finalBillPaise = Number(order.total_paise) + body.extraAmountPaise;
+      const remainingPaise = finalBillPaise - depositPaise;
+
+      await client.query(
+        `update orders set status = 'bill_sent', bill_sent_at = now(),
+           bill_extra_paise = $1, updated_at = now() where id = $2`,
+        [body.extraAmountPaise, order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'bill_sent', $2, 'Restaurant sent final bill')`,
+        [order.id, req.user!.id]
+      );
+
+      sendPushToUser(
+        order.customer_id,
+        "Your Bill Is Ready!",
+        `Total: ₹${Math.round(finalBillPaise / 100)}. Deposit paid: ₹${Math.round(depositPaise / 100)}. Remaining: ₹${Math.round(remainingPaise / 100)}.`,
+        { orderId: order.id, type: "dine_in_bill_sent" }
+      ).catch(() => {});
+
+      return { statusCode: 200, body: { status: "bill_sent", finalBillPaise, depositPaise, remainingPaise, orderId: order.id } };
+    });
+    res.status(result.statusCode).json(result.body);
+  } catch (error) { next(error); }
+});
+
+orderRoutes.post("/:id/pay-bill", requireRole("customer"), async (req, res, next) => {
+  try {
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string; order_type: string;
+        status: string; total_paise: number; bill_extra_paise: number;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status, total_paise, bill_extra_paise from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.customer_id !== req.user!.id) return { statusCode: 403, body: { error: "Forbidden" } };
+      if (order.order_type !== "dine_in") return { statusCode: 400, body: { error: "Not a dine-in order" } };
+      if (order.status !== "bill_sent") return { statusCode: 409, body: { error: "Bill has not been sent yet" } };
+
+      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      const finalBillPaise = Number(order.total_paise) + Number(order.bill_extra_paise);
+      const remainingPaise = finalBillPaise - depositPaise;
+
+      await client.query(
+        `update orders set status = 'completed', updated_at = now() where id = $1`,
+        [order.id]
+      );
+      await client.query(
+        `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'completed', $2, 'Customer paid final bill')`,
+        [order.id, req.user!.id]
+      );
+
+      const restaurant = await client.query<{ owner_id: string }>(
+        "select owner_id from restaurants where id = $1",
+        [order.restaurant_id]
+      );
+      if (restaurant.rows[0]?.owner_id) {
+        sendPushToUser(
+          restaurant.rows[0].owner_id,
+          "Bill Settled!",
+          `Customer paid ₹${Math.round(remainingPaise / 100)}. Order complete.`,
+          { orderId: order.id, type: "dine_in_completed" }
+        ).catch(() => {});
+      }
+
+      emitOrderUpdate(order.id, { id: order.id, status: "completed" });
+      return { statusCode: 200, body: { status: "completed", remainingPaise, orderId: order.id } };
+    });
+    res.status(result.statusCode).json(result.body);
+  } catch (error) { next(error); }
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
 
 async function recordDriverEarning(driverId: string, orderId: string, totalPaise: number) {
   const amountPaise = Math.max(3000, Math.round(totalPaise * 0.12));

@@ -28,11 +28,15 @@ function titleCase(s: string) {
 }
 
 function isActive(status: string) {
-  return !['delivered', 'cancelled', 'picked_up'].includes(status.toLowerCase());
+  return !['delivered', 'cancelled', 'picked_up', 'completed'].includes(status.toLowerCase());
 }
 
 function isPickupOrder(order: OrderDetail) {
   return order.order_type === 'pickup';
+}
+
+function isDineInOrder(order: OrderDetail) {
+  return order.order_type === 'dine_in';
 }
 
 const STATUS_STEPS = [
@@ -60,6 +64,7 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [savedRating, setSavedRating] = useState(0);
   const [pickupLoading, setPickupLoading] = useState(false);
+  const [dineInLoading, setDineInLoading] = useState(false);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Load persisted rating for this order
@@ -173,6 +178,94 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
     }
   }
 
+  async function handleDineInPayDeposit() {
+    if (!order) return;
+    Alert.alert(
+      'Pay Table Deposit',
+      `Pay ${formatCurrency(Math.round(order.total_paise / 2))} (50%) to confirm your table.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Pay Deposit',
+          onPress: async () => {
+            setDineInLoading(true);
+            try {
+              const result = await api.dineInPayDeposit(orderId);
+              Alert.alert('Choose Payment', `₹${Math.round(result.depositPaise / 100)} deposit`, [
+                { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.depositPaise, orderId) },
+                { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.depositPaise, orderId) },
+                { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.depositPaise, orderId) },
+                { text: 'Later', style: 'cancel' },
+              ]);
+              load();
+            } catch (e) {
+              showToast({ message: e instanceof Error ? e.message : 'Could not initiate payment', type: 'error' });
+            } finally {
+              setDineInLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  async function handleDineInArrived() {
+    Alert.alert(
+      'I Have Arrived',
+      "Let the restaurant know you're here. Kitchen will start preparing your order.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: "I'm Here!",
+          onPress: async () => {
+            setDineInLoading(true);
+            try {
+              await api.dineInArrived(orderId);
+              showToast({ message: "Great! Kitchen is preparing your meal.", type: 'success' });
+              load();
+            } catch (e) {
+              showToast({ message: e instanceof Error ? e.message : 'Could not confirm arrival', type: 'error' });
+            } finally {
+              setDineInLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  async function handleDineInPayBill() {
+    if (!order) return;
+    const remaining = order.total_paise - Math.round(order.total_paise / 2) + (order.bill_extra_paise ?? 0);
+    Alert.alert(
+      'Pay Your Bill',
+      `Remaining balance: ${formatCurrency(remaining)}${order.bill_extra_paise ? ` (includes ₹${Math.round((order.bill_extra_paise) / 100)} extra from restaurant)` : ''}`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Pay Now',
+          onPress: async () => {
+            setDineInLoading(true);
+            try {
+              const result = await api.dineInPayBill(orderId);
+              Alert.alert('Choose Payment', `₹${Math.round(result.remainingPaise / 100)} remaining`, [
+                { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.remainingPaise, orderId) },
+                { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.remainingPaise, orderId) },
+                { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.remainingPaise, orderId) },
+                { text: 'Later', style: 'cancel' },
+              ]);
+              load();
+            } catch (e) {
+              showToast({ message: e instanceof Error ? e.message : 'Could not initiate payment', type: 'error' });
+            } finally {
+              setDineInLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
   async function cancelOrder() {
     Alert.alert('Cancel Order', 'Are you sure you want to cancel?', [
       { text: 'No', style: 'cancel' },
@@ -242,6 +335,11 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
               <Text style={styles.pickupBadgeText}>🏪 Pickup</Text>
             </View>
           )}
+          {isDineInOrder(order) && (
+            <View style={styles.dineInBadge}>
+              <Text style={styles.dineInBadgeText}>🍽️ Dine-In</Text>
+            </View>
+          )}
         </View>
         <Text style={styles.orderStatus}>{titleCase(order.status === 'on_the_way' ? 'On My Way' : order.status)}</Text>
         <Text style={styles.orderDate}>{order.estimated_delivery_at
@@ -292,6 +390,94 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
         </>
       )}
 
+      {/* Dine-in action buttons */}
+      {isDineInOrder(order) && (
+        <>
+          {order.status === 'table_requested' && (
+            <View style={styles.dineInInfoCard}>
+              <Ionicons name="time-outline" size={22} color={colors.info} />
+              <View style={styles.dineInInfoBody}>
+                <Text style={styles.dineInInfoTitle}>Waiting for Table Confirmation</Text>
+                <Text style={styles.dineInInfoSub}>The restaurant will confirm within 15 minutes</Text>
+              </View>
+            </View>
+          )}
+          {order.status === 'table_confirmed' && (
+            <Pressable
+              style={[styles.dineInActionBtn, styles.depositBtn, dineInLoading && { opacity: 0.6 }]}
+              onPress={handleDineInPayDeposit}
+              disabled={dineInLoading}
+            >
+              <Text style={styles.pickupActionIcon}>💳</Text>
+              <View style={styles.pickupActionBody}>
+                <Text style={styles.pickupActionTitle}>Pay 50% Deposit</Text>
+                <Text style={styles.pickupActionSub}>Table confirmed · secure your booking</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#fff" />
+            </Pressable>
+          )}
+          {order.status === 'deposit_paid' && (
+            <>
+              <Pressable
+                style={[styles.dineInActionBtn, styles.arrivedDineInBtn, dineInLoading && { opacity: 0.6 }]}
+                onPress={handleDineInArrived}
+                disabled={dineInLoading}
+              >
+                <Text style={styles.pickupActionIcon}>📍</Text>
+                <View style={styles.pickupActionBody}>
+                  <Text style={styles.pickupActionTitle}>I Have Arrived</Text>
+                  <Text style={styles.pickupActionSub}>Tell the restaurant you're here</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color="#fff" />
+              </Pressable>
+              {order.no_show_expires_at && (
+                <View style={styles.forfeitWarning}>
+                  <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+                  <Text style={styles.forfeitWarningText}>
+                    Arrive before {formatTime(order.no_show_expires_at)} to avoid losing your deposit
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
+          {order.status === 'dine_in_arrived' && (
+            <View style={styles.dineInInfoCard}>
+              <Ionicons name="restaurant-outline" size={22} color={colors.success} />
+              <View style={styles.dineInInfoBody}>
+                <Text style={[styles.dineInInfoTitle, { color: colors.success }]}>Welcome! Enjoy your meal</Text>
+                <Text style={styles.dineInInfoSub}>Restaurant will send your bill when you're done</Text>
+              </View>
+            </View>
+          )}
+          {order.status === 'bill_sent' && (
+            <>
+              <Pressable
+                style={[styles.dineInActionBtn, styles.payBillBtn, dineInLoading && { opacity: 0.6 }]}
+                onPress={handleDineInPayBill}
+                disabled={dineInLoading}
+              >
+                <Text style={styles.pickupActionIcon}>🧾</Text>
+                <View style={styles.pickupActionBody}>
+                  <Text style={styles.pickupActionTitle}>Pay Your Bill</Text>
+                  <Text style={styles.pickupActionSub}>
+                    {formatCurrency(order.total_paise - Math.round(order.total_paise / 2) + (order.bill_extra_paise ?? 0))} remaining{order.bill_extra_paise ? ' · includes extras' : ''}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={20} color="#fff" />
+              </Pressable>
+              {order.bill_sent_at && (
+                <View style={styles.forfeitWarning}>
+                  <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+                  <Text style={styles.forfeitWarningText}>
+                    Auto-charged after 15 minutes if unpaid
+                  </Text>
+                </View>
+              )}
+            </>
+          )}
+        </>
+      )}
+
       {/* ETA card for active orders */}
       {active && eta && (
         <View style={styles.etaCard}>
@@ -308,10 +494,13 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
         </View>
       )}
 
-      {/* Premium progress tracker */}
+      {/* Progress tracker */}
       {order.status !== 'cancelled' && (
         <View style={styles.progressCard}>
-          <OrderProgressBar currentStep={currentStep} />
+          {isDineInOrder(order)
+            ? <DineInProgressCard status={order.status} />
+            : <OrderProgressBar currentStep={currentStep} />
+          }
         </View>
       )}
 
@@ -374,8 +563,20 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
 
       {/* Address */}
       <View style={styles.card}>
-        <Text style={styles.sectionLabel}>{isPickupOrder(order) ? 'Pickup Location' : 'Delivery Address'}</Text>
-        {isPickupOrder(order) ? (
+        <Text style={styles.sectionLabel}>
+          {isDineInOrder(order) ? 'Dining Location' : isPickupOrder(order) ? 'Pickup Location' : 'Delivery Address'}
+        </Text>
+        {isDineInOrder(order) ? (
+          <View style={styles.pickupLocationRow}>
+            <Text style={{ fontSize: 20 }}>🍽️</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.address}>{order.restaurant_name}</Text>
+              <Text style={[styles.address, { color: colors.textSub, fontSize: 13 }]}>
+                Dine-In · {order.party_size ? `Party of ${order.party_size}` : 'Table booking'}
+              </Text>
+            </View>
+          </View>
+        ) : isPickupOrder(order) ? (
           <View style={styles.pickupLocationRow}>
             <Text style={{ fontSize: 20 }}>🏪</Text>
             <View style={{ flex: 1 }}>
@@ -404,8 +605,8 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
         </View>
       )}
 
-      {/* Rating card for delivered orders */}
-      {order.status === 'delivered' && (
+      {/* Rating card for delivered/completed orders */}
+      {(order.status === 'delivered' || order.status === 'completed') && (
         <RatingCard
           orderId={orderId}
           restaurantId={order.restaurant_id ?? ''}
@@ -421,6 +622,73 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
         </Pressable>
       )}
     </ScrollView>
+  );
+}
+
+// ─── Dine-in progress card ────────────────────────────────────────────────────
+
+const DINE_IN_STEPS = [
+  { key: 'table_requested',  label: 'Requested',  icon: 'document-text-outline'    },
+  { key: 'table_confirmed',  label: 'Confirmed',  icon: 'checkmark-circle-outline' },
+  { key: 'deposit_paid',     label: 'Deposit',    icon: 'card-outline'             },
+  { key: 'dine_in_arrived',  label: 'Arrived',    icon: 'location-outline'         },
+  { key: 'bill_sent',        label: 'Bill Sent',  icon: 'receipt-outline'          },
+  { key: 'completed',        label: 'Done',       icon: 'checkmark-done-outline'   },
+] as const;
+
+function DineInProgressCard({ status }: { status: string }) {
+  const currentStep = DINE_IN_STEPS.findIndex(s => s.key === status);
+  const idx = currentStep >= 0 ? currentStep : 0;
+  const isDone = status === 'completed';
+
+  return (
+    <View>
+      <View style={pb.header}>
+        <Text style={pb.title}>Dine-In Progress</Text>
+        <View style={[pb.pctBadge, { borderColor: colors.info }]}>
+          <Text style={[pb.pctText, { color: colors.info }]}>{Math.round((idx / (DINE_IN_STEPS.length - 1)) * 100)}%</Text>
+        </View>
+      </View>
+      <View style={pb.stepsRow}>
+        {DINE_IN_STEPS.map((step, i) => {
+          const isStepDone = i < idx;
+          const isCurrent = i === idx;
+          const leftFilled = i <= idx;
+          const rightFilled = i < idx;
+          return (
+            <View key={step.key} style={pb.stepItem}>
+              <View style={pb.trackRow}>
+                <View style={[pb.connector, i === 0 && pb.invisible, leftFilled && styles.diConnectorFilled]} />
+                <View style={pb.dotWrapper}>
+                  {isCurrent && !isDone && (
+                    <Animated.View style={[pb.pulseRing, { backgroundColor: 'rgba(59,130,246,0.25)' }]} />
+                  )}
+                  <View style={[pb.dot,
+                    isStepDone && styles.diDotDone,
+                    isCurrent && styles.diDotCurrent,
+                  ]}>
+                    {isStepDone
+                      ? <Ionicons name="checkmark" size={12} color="#fff" />
+                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? colors.info : colors.textMuted} />
+                    }
+                  </View>
+                </View>
+                <View style={[pb.connector, i === DINE_IN_STEPS.length - 1 && pb.invisible, rightFilled && styles.diConnectorFilled]} />
+              </View>
+              <Text style={[pb.stepLabel, (isStepDone || isCurrent) && pb.stepLabelActive]} numberOfLines={2}>
+                {step.label}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={pb.callout}>
+        <View style={[pb.calloutDot, { backgroundColor: isDone ? colors.success : colors.info }]} />
+        <Text style={pb.calloutText}>
+          {isDone ? 'Meal completed — thanks for dining!' : DINE_IN_STEPS[idx].label}
+        </Text>
+      </View>
+    </View>
   );
 }
 
@@ -726,6 +994,39 @@ const styles = StyleSheet.create({
   forfeitWarningText: { flex: 1, fontSize: 13, color: '#92400E', fontWeight: '600' },
 
   pickupLocationRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
+
+  dineInBadge: {
+    backgroundColor: colors.infoFaded, borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 3,
+    borderWidth: 1, borderColor: colors.info,
+  },
+  dineInBadgeText: { fontSize: 11, fontWeight: '800', color: colors.info },
+
+  dineInInfoCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    backgroundColor: colors.infoFaded, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: colors.info, padding: spacing.lg,
+  },
+  dineInInfoBody: { flex: 1 },
+  dineInInfoTitle: { fontSize: 15, fontWeight: '700', color: colors.info },
+  dineInInfoSub: { fontSize: 12, color: colors.textSub, marginTop: 2 },
+
+  dineInActionBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    borderRadius: radius.lg, padding: spacing.lg,
+  },
+  depositBtn: { backgroundColor: colors.info },
+  arrivedDineInBtn: { backgroundColor: colors.success },
+  payBillBtn: { backgroundColor: colors.primary },
+
+  diConnectorFilled: { backgroundColor: colors.info },
+  diDotDone: { backgroundColor: colors.info, borderColor: colors.info },
+  diDotCurrent: {
+    borderColor: colors.info, borderWidth: 2.5,
+    backgroundColor: colors.bg,
+    shadowColor: colors.info, shadowOpacity: 0.6,
+    shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6,
+  },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxxl, gap: spacing.md },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
