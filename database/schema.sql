@@ -130,6 +130,13 @@ alter table orders add column if not exists platform_fee_paise integer not null 
 alter table orders add column if not exists delivery_fee_paise integer not null default 0;
 alter table orders add column if not exists discount_paise integer not null default 0;
 alter table orders add column if not exists coupon_code text;
+alter table orders add column if not exists order_type text not null default 'delivery'
+  check (order_type in ('delivery', 'pickup'));
+alter table orders add column if not exists on_the_way_at timestamptz;
+alter table orders add column if not exists on_the_way_expires_at timestamptz;
+alter table orders alter column delivery_address drop not null;
+alter table orders alter column delivery_lat drop not null;
+alter table orders alter column delivery_lng drop not null;
 
 create table if not exists order_items (
   id uuid primary key default uuid_generate_v4(),

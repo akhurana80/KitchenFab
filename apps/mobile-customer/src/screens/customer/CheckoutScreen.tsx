@@ -17,6 +17,7 @@ function formatCurrency(paise: number) {
 }
 
 type PaymentMethod = 'cod' | 'phonepe' | 'paytm' | 'razorpay';
+type OrderType = 'delivery' | 'pickup';
 
 const DELIVERY_FEE = 3900;         // ₹39 — waived on orders ≥ ₹499 (matches backend)
 const FREE_DELIVERY_THRESHOLD = 49900;
@@ -30,9 +31,12 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: s
   { key: 'razorpay', label: 'Razorpay',         icon: '💳', sub: 'Card / Net banking'     },
 ];
 
+const PICKUP_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod');
+
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode } = useCart();
   const { profile } = useAuth();
+  const [orderType, setOrderType] = useState<OrderType>('delivery');
   const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
@@ -40,10 +44,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
   const [loading, setLoading] = useState(false);
 
-  const deliveryFee = totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0;
+  const isPickup = orderType === 'pickup';
+  const deliveryFee = isPickup ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
+  const availablePaymentMethods = isPickup ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
 
   function applyCoupon() {
     if (!coupon.trim()) return;
@@ -59,7 +65,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   }
 
   async function placeOrder() {
-    if (!address.trim()) {
+    if (!isPickup && !address.trim()) {
       showToast({ message: 'Enter your delivery address', type: 'error' });
       return;
     }
@@ -68,17 +74,19 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     try {
       const order = await api.createOrder({
         restaurantId,
-        deliveryAddress: address.trim(),
-        deliveryLat: 28.6139,
-        deliveryLng: 77.209,
+        orderType,
+        ...(isPickup ? {} : {
+          deliveryAddress: address.trim(),
+          deliveryLat: 28.6139,
+          deliveryLng: 77.209,
+        }),
         items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise })),
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      if (paymentMethod !== 'cod') {
+      if (!isPickup && paymentMethod !== 'cod') {
         try {
-          const { Linking } = await import('react-native');
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
           if (url) await Linking.openURL(url).catch(() => {});
@@ -90,7 +98,10 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
       clear();
       successFeedback();
-      showToast({ message: paymentMethod === 'cod' ? 'Order placed! Pay on delivery.' : 'Order placed!', type: 'success', duration: 4000 });
+      const msg = isPickup
+        ? 'Pickup order placed! Tap "I\'m on my way" when you leave.'
+        : (paymentMethod === 'cod' ? 'Order placed! Pay on delivery.' : 'Order placed!');
+      showToast({ message: msg, type: 'success', duration: 4000 });
       navigation.getParent()?.navigate('OrdersTab', {
         screen: 'OrderDetail',
         params: { orderId: order.id },
@@ -125,6 +136,34 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
         </View>
 
+        {/* Order type toggle */}
+        <View style={styles.orderTypeRow}>
+          <Pressable
+            style={[styles.orderTypeBtn, !isPickup && styles.orderTypeBtnActive]}
+            onPress={() => { setOrderType('delivery'); if (paymentMethod !== 'cod') setPaymentMethod('cod'); }}
+          >
+            <Text style={styles.orderTypeIcon}>🛵</Text>
+            <Text style={[styles.orderTypeLabel, !isPickup && styles.orderTypeLabelActive]}>Delivery</Text>
+          </Pressable>
+          <Pressable
+            style={[styles.orderTypeBtn, isPickup && styles.orderTypeBtnActive]}
+            onPress={() => { setOrderType('pickup'); setPaymentMethod('phonepe'); }}
+          >
+            <Text style={styles.orderTypeIcon}>🏪</Text>
+            <Text style={[styles.orderTypeLabel, isPickup && styles.orderTypeLabelActive]}>Pickup</Text>
+          </Pressable>
+        </View>
+
+        {isPickup && (
+          <View style={styles.pickupInfoCard}>
+            <Text style={styles.pickupInfoTitle}>How Pickup Works</Text>
+            <Text style={styles.pickupInfoStep}>1. Place your order — no payment now</Text>
+            <Text style={styles.pickupInfoStep}>2. When you leave, tap "I'm on my way" — 50% charged</Text>
+            <Text style={styles.pickupInfoStep}>3. When you arrive, tap "I have arrived" — remaining 50% charged</Text>
+            <Text style={styles.pickupInfoNote}>No delivery fee · Food ready when you arrive</Text>
+          </View>
+        )}
+
         {/* Cart items */}
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Your Order</Text>
@@ -152,20 +191,22 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           <PricingRow label="Total" value={grandTotal} bold />
         </View>
 
-        {/* Delivery address */}
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Delivery Address</Text>
-          <TextInput
-            style={styles.input}
-            value={address}
-            onChangeText={setAddress}
-            placeholder="Enter your full delivery address"
-            placeholderTextColor={colors.textMuted}
-            multiline
-            numberOfLines={3}
-            textAlignVertical="top"
-          />
-        </View>
+        {/* Delivery address (delivery only) */}
+        {!isPickup && (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>Delivery Address</Text>
+            <TextInput
+              style={styles.input}
+              value={address}
+              onChangeText={setAddress}
+              placeholder="Enter your full delivery address"
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+          </View>
+        )}
 
         {/* Special instructions */}
         <View style={styles.card}>
@@ -211,8 +252,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
         {/* Payment method */}
         <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Payment Method</Text>
-          {PAYMENT_METHODS.map(m => (
+          <Text style={styles.sectionLabel}>{isPickup ? 'Payment Method (for pickup steps)' : 'Payment Method'}</Text>
+          {availablePaymentMethods.map(m => (
             <Pressable
               key={m.key}
               style={[styles.methodRow, paymentMethod === m.key && styles.methodRowActive]}
@@ -237,7 +278,10 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           disabled={loading}
         >
           <Text style={styles.ctaBtnText}>
-            {loading ? 'Placing order…' : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}` : `Pay ${formatCurrency(grandTotal)}`}
+            {loading ? 'Placing order…'
+              : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
+              : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
+              : `Pay ${formatCurrency(grandTotal)}`}
           </Text>
         </Pressable>
 
@@ -353,6 +397,31 @@ const styles = StyleSheet.create({
 
   terms: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18 },
   termsLink: { color: colors.primary, fontWeight: '600' },
+
+  orderTypeRow: {
+    flexDirection: 'row', gap: spacing.sm,
+  },
+  orderTypeBtn: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: spacing.sm, paddingVertical: spacing.md,
+    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  orderTypeBtnActive: {
+    borderColor: colors.primary, backgroundColor: colors.primaryFaded,
+  },
+  orderTypeIcon: { fontSize: 18 },
+  orderTypeLabel: { fontSize: 15, fontWeight: '700', color: colors.textSub },
+  orderTypeLabelActive: { color: colors.primary },
+
+  pickupInfoCard: {
+    backgroundColor: colors.primaryFaded, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.primary,
+    padding: spacing.md, gap: 6,
+  },
+  pickupInfoTitle: { fontSize: 13, fontWeight: '800', color: colors.primary, marginBottom: 4 },
+  pickupInfoStep: { fontSize: 13, color: colors.text, lineHeight: 20 },
+  pickupInfoNote: { fontSize: 12, fontWeight: '700', color: colors.success, marginTop: 4 },
 
   empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxxl },
   emptyIcon: { fontSize: 52 },

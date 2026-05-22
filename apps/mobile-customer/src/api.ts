@@ -80,8 +80,11 @@ class ApiClient {
 
   // Orders
   createOrder(body: {
-    restaurantId: string; deliveryAddress: string;
-    deliveryLat: number; deliveryLng: number;
+    restaurantId: string;
+    orderType?: 'delivery' | 'pickup';
+    deliveryAddress?: string;
+    deliveryLat?: number;
+    deliveryLng?: number;
     items: Array<{ name: string; quantity: number; pricePaise: number }>;
     couponCode?: string; idempotencyKey: string;
   }) {
@@ -98,6 +101,16 @@ class ApiClient {
   }
   reorder(id: string) {
     return this.post<OrderCreated>(`/api/v1/orders/${id}/reorder`, {});
+  }
+  pickupOnMyWay(id: string) {
+    return this.post<{ status: string; depositPaise: number; remainingPaise: number; orderId: string }>(
+      `/api/v1/orders/${id}/on-my-way`, {}
+    );
+  }
+  pickupArrived(id: string) {
+    return this.post<{ status: string; remainingPaise: number; orderId: string }>(
+      `/api/v1/orders/${id}/arrived`, {}
+    );
   }
 
   // Payments
@@ -196,6 +209,7 @@ export type OrderCreated = {
 export type OrderSummary = {
   id: string;
   status: string;
+  order_type?: 'delivery' | 'pickup';
   total_paise: number;
   restaurant_id?: string;
   restaurant_name?: string;
@@ -204,9 +218,12 @@ export type OrderSummary = {
 };
 
 export type OrderDetail = OrderSummary & {
-  delivery_address: string;
+  order_type?: 'delivery' | 'pickup';
+  delivery_address?: string;
   delivery_lat?: number;
   delivery_lng?: number;
+  on_the_way_at?: string;
+  on_the_way_expires_at?: string;
   driver_phone?: string;
   driver_name?: string;
   subtotal_paise?: number;

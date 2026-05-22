@@ -11,6 +11,8 @@ import { SkeletonBox } from '../../components/Skeleton';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { OrderDetailScreenProps } from '../../navigation/types';
 
+type PaymentMethod = 'phonepe' | 'paytm' | 'razorpay';
+
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
@@ -26,7 +28,11 @@ function titleCase(s: string) {
 }
 
 function isActive(status: string) {
-  return !['delivered', 'cancelled'].includes(status.toLowerCase());
+  return !['delivered', 'cancelled', 'picked_up'].includes(status.toLowerCase());
+}
+
+function isPickupOrder(order: OrderDetail) {
+  return order.order_type === 'pickup';
 }
 
 const STATUS_STEPS = [
@@ -53,6 +59,7 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedRating, setSavedRating] = useState(0);
+  const [pickupLoading, setPickupLoading] = useState(false);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Load persisted rating for this order
@@ -89,6 +96,82 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
     setRefreshing(true);
     load().finally(() => setRefreshing(false));
   }, [load]);
+
+  async function handleOnMyWay() {
+    Alert.alert(
+      "I'm On My Way",
+      "This will notify the restaurant to start preparation. 50% of your total will be charged now.",
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Notify & Pay 50%',
+          onPress: async () => {
+            setPickupLoading(true);
+            try {
+              const result = await api.pickupOnMyWay(orderId);
+              showToast({ message: 'Restaurant notified! Proceed to payment.', type: 'success' });
+              // Initiate 50% payment — user selects method via alert
+              Alert.alert('Pay 50% Deposit', `₹${Math.round(result.depositPaise / 100)} due now`, [
+                { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.depositPaise, orderId) },
+                { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.depositPaise, orderId) },
+                { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.depositPaise, orderId) },
+                { text: 'Later', style: 'cancel' },
+              ]);
+              load();
+            } catch (e) {
+              showToast({ message: e instanceof Error ? e.message : 'Could not notify restaurant', type: 'error' });
+            } finally {
+              setPickupLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  async function handleArrived() {
+    if (!order) return;
+    const remainingPaise = Math.ceil(order.total_paise / 2);
+    Alert.alert(
+      'I Have Arrived',
+      `Remaining ₹${Math.round(remainingPaise / 100)} will be charged now. The restaurant will hand over your order.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Pay & Collect',
+          onPress: async () => {
+            setPickupLoading(true);
+            try {
+              const result = await api.pickupArrived(orderId);
+              Alert.alert('Pay Remaining', `₹${Math.round(result.remainingPaise / 100)} due`, [
+                { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.remainingPaise, orderId) },
+                { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.remainingPaise, orderId) },
+                { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.remainingPaise, orderId) },
+                { text: 'Later', style: 'cancel' },
+              ]);
+              showToast({ message: 'Order collected! Enjoy your meal.', type: 'success' });
+              load();
+            } catch (e) {
+              showToast({ message: e instanceof Error ? e.message : 'Could not complete arrival', type: 'error' });
+            } finally {
+              setPickupLoading(false);
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  async function initiatePickupPayment(provider: PaymentMethod, amountPaise: number, oId: string) {
+    try {
+      const payment = await api.createPayment(provider, oId, amountPaise);
+      const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
+      if (url) await Linking.openURL(url).catch(() => {});
+      else showToast({ message: payment.note ?? 'Open your payment app to complete', type: 'info' });
+    } catch {
+      showToast({ message: 'Could not open payment. Try again.', type: 'error' });
+    }
+  }
 
   async function cancelOrder() {
     Alert.alert('Cancel Order', 'Are you sure you want to cancel?', [
@@ -152,13 +235,62 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
         {order.restaurant_name ? (
           <Text style={styles.orderRestaurant}>{order.restaurant_name}</Text>
         ) : null}
-        <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
-        <Text style={styles.orderStatus}>{titleCase(order.status)}</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
+          {isPickupOrder(order) && (
+            <View style={styles.pickupBadge}>
+              <Text style={styles.pickupBadgeText}>🏪 Pickup</Text>
+            </View>
+          )}
+        </View>
+        <Text style={styles.orderStatus}>{titleCase(order.status === 'on_the_way' ? 'On My Way' : order.status)}</Text>
         <Text style={styles.orderDate}>{order.estimated_delivery_at
-          ? `Est. delivery: ${formatTime(order.estimated_delivery_at)}`
+          ? `Est. ${isPickupOrder(order) ? 'ready' : 'delivery'}: ${formatTime(order.estimated_delivery_at)}`
           : 'Estimated time not available'}
         </Text>
       </View>
+
+      {/* Pickup action buttons */}
+      {isPickupOrder(order) && (
+        <>
+          {['created', 'accepted'].includes(order.status) && (
+            <Pressable
+              style={[styles.pickupActionBtn, styles.onMyWayBtn, pickupLoading && { opacity: 0.6 }]}
+              onPress={handleOnMyWay}
+              disabled={pickupLoading}
+            >
+              <Text style={styles.pickupActionIcon}>🚶</Text>
+              <View style={styles.pickupActionBody}>
+                <Text style={styles.pickupActionTitle}>I'm On My Way</Text>
+                <Text style={styles.pickupActionSub}>Notifies restaurant · 50% charged now</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#fff" />
+            </Pressable>
+          )}
+          {['on_the_way', 'preparing', 'ready'].includes(order.status) && (
+            <Pressable
+              style={[styles.pickupActionBtn, styles.arrivedBtn, pickupLoading && { opacity: 0.6 }]}
+              onPress={handleArrived}
+              disabled={pickupLoading}
+            >
+              <Text style={styles.pickupActionIcon}>📍</Text>
+              <View style={styles.pickupActionBody}>
+                <Text style={styles.pickupActionTitle}>I Have Arrived</Text>
+                <Text style={styles.pickupActionSub}>Collect your order · remaining 50% charged</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#fff" />
+            </Pressable>
+          )}
+          {order.status === 'on_the_way' && order.on_the_way_expires_at && (
+            <View style={styles.forfeitWarning}>
+              <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+              <Text style={styles.forfeitWarningText}>
+                Arrive before {formatTime(order.on_the_way_expires_at)} or your deposit will be forfeited
+              </Text>
+            </View>
+          )}
+        </>
+      )}
 
       {/* ETA card for active orders */}
       {active && eta && (
@@ -240,10 +372,20 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
         <PricingRow label="Total" value={order.total_paise} bold />
       </View>
 
-      {/* Delivery address */}
+      {/* Address */}
       <View style={styles.card}>
-        <Text style={styles.sectionLabel}>Delivery Address</Text>
-        <Text style={styles.address}>{order.delivery_address}</Text>
+        <Text style={styles.sectionLabel}>{isPickupOrder(order) ? 'Pickup Location' : 'Delivery Address'}</Text>
+        {isPickupOrder(order) ? (
+          <View style={styles.pickupLocationRow}>
+            <Text style={{ fontSize: 20 }}>🏪</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.address}>{order.restaurant_name}</Text>
+              <Text style={[styles.address, { color: colors.textSub, fontSize: 13 }]}>Pickup at counter · show order ID on arrival</Text>
+            </View>
+          </View>
+        ) : (
+          <Text style={styles.address}>{order.delivery_address}</Text>
+        )}
       </View>
 
       {/* History timeline */}
@@ -556,6 +698,34 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelBtnText: { color: colors.error, fontWeight: '700', fontSize: 15 },
+
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  pickupBadge: {
+    backgroundColor: colors.primaryFaded, borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 3,
+    borderWidth: 1, borderColor: colors.primary,
+  },
+  pickupBadgeText: { fontSize: 11, fontWeight: '800', color: colors.primary },
+
+  pickupActionBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    borderRadius: radius.lg, padding: spacing.lg,
+  },
+  onMyWayBtn: { backgroundColor: colors.primary },
+  arrivedBtn: { backgroundColor: colors.success ?? '#10B981' },
+  pickupActionIcon: { fontSize: 26 },
+  pickupActionBody: { flex: 1 },
+  pickupActionTitle: { fontSize: 17, fontWeight: '900', color: '#fff' },
+  pickupActionSub: { fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
+
+  forfeitWarning: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: '#FEF3C7', borderRadius: radius.md,
+    padding: spacing.md, borderWidth: 1, borderColor: '#F59E0B',
+  },
+  forfeitWarningText: { flex: 1, fontSize: 13, color: '#92400E', fontWeight: '600' },
+
+  pickupLocationRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxxl, gap: spacing.md },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
