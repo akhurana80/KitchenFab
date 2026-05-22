@@ -36,7 +36,7 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
       maxPricePaise: z.coerce.number().int().positive().optional(),
       lat: z.coerce.number().optional(),
       lng: z.coerce.number().optional(),
-      sort: z.enum(["rating_desc", "distance", "price_asc", "price_desc"]).default("rating_desc")
+      sort: z.enum(["rating_desc", "distance", "price_asc", "price_desc"]).default("distance")
     }).parse(req.query);
 
     const orderBy = {
@@ -149,7 +149,7 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
        join restaurant_stats rs on rs.id = r.id
        left join menu_stats ms on ms.restaurant_id = r.id
        where r.approval_status = 'approved'
-       order by trending_score desc, recent_orders desc, rating desc
+       order by distance_km asc nulls last, trending_score desc, recent_orders desc, rating desc
        limit $3`,
       [filters.lat ?? null, filters.lng ?? null, filters.limit]
     );
