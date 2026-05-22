@@ -15,6 +15,7 @@ import { CartPreviewSheet } from '../../components/CartPreviewSheet';
 import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
+import PickupInfoModal from '../../components/PickupInfoModal';
 
 const CUISINE_CATEGORIES = [
   { label: 'All',          emoji: '🍽️' },
@@ -64,8 +65,9 @@ function titleCase(s: string) {
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
   const { token, profile } = useAuth();
-  const { appliedCoupon, applyCouponCode, totalItems, totalPaise } = useCart();
+  const { appliedCoupon, applyCouponCode, totalItems, totalPaise, orderMode, setOrderMode } = useCart();
   const [cartSheetVisible, setCartSheetVisible] = useState(false);
+  const [pickupModalVisible, setPickupModalVisible] = useState(false);
   const cartScaleAnim = useRef(new Animated.Value(0)).current;
   const prevItemCount = useRef(0);
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
@@ -275,6 +277,51 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           )}
         </View>
 
+        {/* Order mode selector */}
+        <View style={styles.modeRow}>
+          <Pressable
+            style={[styles.modeCard, orderMode === 'delivery' && styles.modeCardActiveDelivery]}
+            onPress={() => setOrderMode('delivery')}
+          >
+            <View style={[styles.modeIconWrap, orderMode === 'delivery' && styles.modeIconWrapDelivery]}>
+              <Ionicons name="bicycle" size={22} color={orderMode === 'delivery' ? '#000' : colors.textMuted} />
+            </View>
+            <Text style={[styles.modeLabel, orderMode === 'delivery' && styles.modeLabelActive]}>Delivery</Text>
+            <Text style={[styles.modeSub, orderMode === 'delivery' && styles.modeSubActive]}>30–45 min</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.modeCard, orderMode === 'pickup' && styles.modeCardActivePickup]}
+            onPress={() => {
+              if (orderMode !== 'pickup') setPickupModalVisible(true);
+            }}
+          >
+            <View style={[styles.modeIconWrap, orderMode === 'pickup' && styles.modeIconWrapPickup]}>
+              <Ionicons name="storefront" size={22} color={orderMode === 'pickup' ? '#000' : colors.textMuted} />
+            </View>
+            <Text style={[styles.modeLabel, orderMode === 'pickup' && styles.modeLabelPickup]}>Pickup</Text>
+            <Text style={[styles.modeSub, orderMode === 'pickup' && styles.modeSubPickup]}>No delivery fee</Text>
+            {orderMode !== 'pickup' && (
+              <View style={styles.modeNewBadge}>
+                <Text style={styles.modeNewBadgeText}>NEW</Text>
+              </View>
+            )}
+            {orderMode === 'pickup' && (
+              <View style={styles.modeActiveBadge}>
+                <Ionicons name="checkmark" size={10} color="#000" />
+              </View>
+            )}
+          </Pressable>
+        </View>
+
+        {/* Offers hero banners — shown right below mode selector */}
+        <OfferBanners
+          offers={offers}
+          loading={loading}
+          appliedCoupon={appliedCoupon}
+          onPress={setSelectedOffer}
+        />
+
         {/* Search */}
         <View style={styles.searchRow}>
           <Ionicons name="search-outline" size={16} color={colors.textMuted} />
@@ -369,14 +416,6 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           </View>
         )}
 
-        {/* Offers */}
-        <OfferBanners
-          offers={offers}
-          loading={loading}
-          appliedCoupon={appliedCoupon}
-          onPress={setSelectedOffer}
-        />
-
         {/* Restaurant list */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
@@ -409,6 +448,13 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         visible={cartSheetVisible}
         onClose={() => setCartSheetVisible(false)}
         onCheckout={() => navigation.navigate('Checkout')}
+      />
+
+      {/* Pickup info modal — shown on first pickup tap from home */}
+      <PickupInfoModal
+        visible={pickupModalVisible}
+        onConfirm={() => { setOrderMode('pickup'); setPickupModalVisible(false); }}
+        onDismiss={() => { setOrderMode('delivery'); setPickupModalVisible(false); }}
       />
 
       {/* Offer detail modal */}
@@ -514,7 +560,6 @@ function OfferBanners({ offers, loading, appliedCoupon, onPress }: {
   if (loading) {
     return (
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Today's Offers</Text>
         <OfferBannerSkeleton width={cardWidth} />
       </View>
     );
@@ -523,7 +568,6 @@ function OfferBanners({ offers, loading, appliedCoupon, onPress }: {
 
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Today's Offers</Text>
       <FlatList
         ref={flatRef}
         data={offers}
@@ -655,6 +699,80 @@ const styles = StyleSheet.create({
   addressIcon: { fontSize: 12 },
   addressText: { ...typography.sm, color: colors.textSub, flex: 1 },
 
+  // Mode selector
+  modeRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  modeCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.xs,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  modeCardActiveDelivery: {
+    borderColor: colors.primary,
+    backgroundColor: 'rgba(245,158,11,0.08)',
+  },
+  modeCardActivePickup: {
+    borderColor: colors.success,
+    backgroundColor: 'rgba(34,197,94,0.08)',
+  },
+  modeIconWrap: {
+    width: 48, height: 48, borderRadius: 24,
+    backgroundColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
+    marginBottom: 2,
+  },
+  modeIconWrapDelivery: {
+    backgroundColor: colors.primary,
+  },
+  modeIconWrapPickup: {
+    backgroundColor: colors.success,
+  },
+  modeLabel: {
+    fontSize: 15, fontWeight: '800', color: colors.textSub,
+  },
+  modeLabelActive: {
+    color: colors.primary,
+  },
+  modeLabelPickup: {
+    color: colors.success,
+  },
+  modeSub: {
+    fontSize: 11, fontWeight: '500', color: colors.textMuted, textAlign: 'center',
+  },
+  modeSubActive: {
+    color: colors.primary,
+  },
+  modeSubPickup: {
+    color: colors.success,
+  },
+  modeNewBadge: {
+    position: 'absolute',
+    top: spacing.sm, right: spacing.sm,
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+    paddingHorizontal: 6, paddingVertical: 2,
+  },
+  modeNewBadgeText: {
+    fontSize: 9, fontWeight: '900', color: '#000', letterSpacing: 0.8,
+  },
+  modeActiveBadge: {
+    position: 'absolute',
+    top: spacing.sm, right: spacing.sm,
+    backgroundColor: colors.success,
+    borderRadius: radius.full,
+    width: 18, height: 18,
+    alignItems: 'center', justifyContent: 'center',
+  },
+
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -713,7 +831,7 @@ const styles = StyleSheet.create({
 
   bannerCard: {
     borderRadius: radius.xl,
-    height: 155,
+    height: 172,
     overflow: 'hidden',
     flexDirection: 'row',
     alignItems: 'center',
