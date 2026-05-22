@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet,
+  Animated, FlatList, Modal, Pressable, RefreshControl, ScrollView, StyleSheet,
   Text, TextInput, useWindowDimensions, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,7 +11,7 @@ import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { OfferBannerSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
-import { CartBar } from '../../components/CartBar';
+import { CartPreviewSheet } from '../../components/CartPreviewSheet';
 import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
@@ -64,7 +64,10 @@ function titleCase(s: string) {
 
 export default function HomeScreen({ navigation }: HomeScreenProps) {
   const { token, profile } = useAuth();
-  const { appliedCoupon, applyCouponCode } = useCart();
+  const { appliedCoupon, applyCouponCode, totalItems, totalPaise } = useCart();
+  const [cartSheetVisible, setCartSheetVisible] = useState(false);
+  const cartScaleAnim = useRef(new Animated.Value(0)).current;
+  const prevItemCount = useRef(0);
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
   const [trending, setTrending] = useState<TrendingRestaurant[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -81,6 +84,19 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [lat, setLat] = useState(28.6139);
   const [lng, setLng] = useState(77.209);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Bounce cart button when item count changes
+  useEffect(() => {
+    if (totalItems === 0) { cartScaleAnim.setValue(0); prevItemCount.current = 0; return; }
+    if (totalItems !== prevItemCount.current) {
+      prevItemCount.current = totalItems;
+      cartScaleAnim.setValue(1);
+      Animated.sequence([
+        Animated.spring(cartScaleAnim, { toValue: 1.22, tension: 200, friction: 5, useNativeDriver: true }),
+        Animated.spring(cartScaleAnim, { toValue: 1, tension: 200, friction: 8, useNativeDriver: true }),
+      ]).start();
+    }
+  }, [totalItems, cartScaleAnim]);
 
   // When query is non-empty hit the search API (searches dish names + restaurant names)
   // When query is cleared fall back to the trending list
@@ -225,7 +241,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       >
         {/* Header */}
         <View style={styles.header}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.greeting}>
               {greeting()}{profile?.first_name ? `, ${profile.first_name}` : ''}! 👋
             </Text>
@@ -238,6 +254,25 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               <Text style={styles.subheading}>What are you craving today?</Text>
             )}
           </View>
+
+          {/* Premium cart button top-right */}
+          {totalItems > 0 ? (
+            <Animated.View style={{ transform: [{ scale: cartScaleAnim }] }}>
+              <Pressable
+                style={({ pressed }) => [styles.cartPill, pressed && { opacity: 0.88 }]}
+                onPress={() => setCartSheetVisible(true)}
+              >
+                <Ionicons name="bag" size={16} color="#000" />
+                <Text style={styles.cartPillCount}>{totalItems}</Text>
+                <View style={styles.cartPillDivider} />
+                <Text style={styles.cartPillTotal}>₹{Math.round(totalPaise / 100)}</Text>
+              </Pressable>
+            </Animated.View>
+          ) : (
+            <Pressable style={styles.cartIconEmpty} onPress={() => setCartSheetVisible(true)}>
+              <Ionicons name="bag-outline" size={22} color={colors.textMuted} />
+            </Pressable>
+          )}
         </View>
 
         {/* Search */}
@@ -367,8 +402,14 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           }
         </View>
       </ScrollView>
-      <CartBar onPress={() => navigation.navigate('Checkout')} />
       </View>
+
+      {/* Premium cart preview sheet */}
+      <CartPreviewSheet
+        visible={cartSheetVisible}
+        onClose={() => setCartSheetVisible(false)}
+        onCheckout={() => navigation.navigate('Checkout')}
+      />
 
       {/* Offer detail modal */}
       <OfferModal
@@ -590,7 +631,24 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.lg },
 
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
+
+  cartPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    shadowColor: colors.primary, shadowOpacity: 0.5,
+    shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 6,
+  },
+  cartPillCount: { fontSize: 13, fontWeight: '900', color: '#000' },
+  cartPillDivider: { width: 1, height: 12, backgroundColor: 'rgba(0,0,0,0.2)' },
+  cartPillTotal: { fontSize: 13, fontWeight: '900', color: '#000' },
+  cartIconEmpty: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
+    alignItems: 'center', justifyContent: 'center',
+  },
   greeting: { fontSize: 24, fontWeight: '900', color: colors.text },
   subheading: { ...typography.sm, color: colors.textSub, marginTop: 2 },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
