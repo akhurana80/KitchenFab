@@ -127,23 +127,23 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
-        {/* Restaurant header */}
-        <View style={styles.restaurantBadge}>
-          <Text style={styles.restaurantIcon}>🏪</Text>
-          <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
-        </View>
-
-        {/* Read-only mode indicator */}
-        <View style={[styles.modePill, isPickup ? styles.modePillPickup : styles.modePillDelivery]}>
-          <Ionicons
-            name={isPickup ? 'storefront' : 'bicycle'}
-            size={15}
-            color={isPickup ? colors.success : colors.primary}
-          />
-          <Text style={[styles.modePillText, isPickup ? styles.modePillTextPickup : styles.modePillTextDelivery]}>
-            {isPickup ? 'Pickup at Counter' : 'Home Delivery'}
-          </Text>
-          <Text style={styles.modePillChange} onPress={() => navigation.goBack()}>Change</Text>
+        {/* Restaurant header + mode indicator inline */}
+        <View style={styles.restaurantRow}>
+          <View style={styles.restaurantBadge}>
+            <Text style={styles.restaurantIcon}>🏪</Text>
+            <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
+          </View>
+          <View style={[styles.modePill, isPickup ? styles.modePillPickup : styles.modePillDelivery]}>
+            <Ionicons
+              name={isPickup ? 'storefront' : 'bicycle'}
+              size={13}
+              color={isPickup ? colors.success : colors.primary}
+            />
+            <Text style={[styles.modePillText, isPickup ? styles.modePillTextPickup : styles.modePillTextDelivery]}>
+              {isPickup ? 'Pickup' : 'Delivery'}
+            </Text>
+            <Text style={styles.modePillChange} onPress={() => navigation.goBack()}>Change</Text>
+          </View>
         </View>
 
         {/* Cart items */}
@@ -297,11 +297,14 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.md },
 
+  restaurantRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap',
+  },
   restaurantBadge: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
     backgroundColor: colors.primaryFaded, borderRadius: radius.md,
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
-    alignSelf: 'flex-start', borderWidth: 1, borderColor: colors.primary,
+    borderWidth: 1, borderColor: colors.primary,
   },
   restaurantIcon: { fontSize: 16 },
   restaurantName: { color: colors.primary, fontWeight: '700', fontSize: 14 },
@@ -381,9 +384,9 @@ const styles = StyleSheet.create({
   termsLink: { color: colors.primary, fontWeight: '600' },
 
   modePill: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    flexDirection: 'row', alignItems: 'center', gap: 5,
     borderRadius: radius.md, borderWidth: 1,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
   },
   modePillDelivery: {
     backgroundColor: colors.primaryFaded, borderColor: colors.primary,
