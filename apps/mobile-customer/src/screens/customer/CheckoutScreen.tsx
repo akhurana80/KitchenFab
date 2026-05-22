@@ -17,7 +17,7 @@ function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
 
-type PaymentMethod = 'cod' | 'phonepe' | 'paytm' | 'razorpay';
+type PaymentMethod = 'cod' | 'cop' | 'phonepe' | 'paytm' | 'razorpay';
 
 const DELIVERY_FEE = 3900;         // ₹39 — waived on orders ≥ ₹499 (matches backend)
 const FREE_DELIVERY_THRESHOLD = 49900;
@@ -25,13 +25,15 @@ const PLATFORM_FEE = 900;          // ₹9 — applied on orders ≥ ₹199 (mat
 const PLATFORM_FEE_THRESHOLD = 19900;
 
 const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: string }[] = [
-  { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives' },
-  { key: 'phonepe',  label: 'PhonePe',          icon: '💜', sub: 'UPI / Wallet'           },
-  { key: 'paytm',    label: 'Paytm',            icon: '💙', sub: 'UPI / Wallet'           },
-  { key: 'razorpay', label: 'Razorpay',         icon: '💳', sub: 'Card / Net banking'     },
+  { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives'      },
+  { key: 'cop',      label: 'Cash on Pickup',   icon: '🏪', sub: 'Collect & pay at restaurant' },
+  { key: 'phonepe',  label: 'PhonePe',          icon: '💜', sub: 'UPI / Wallet'                },
+  { key: 'paytm',    label: 'Paytm',            icon: '💙', sub: 'UPI / Wallet'                },
+  { key: 'razorpay', label: 'Razorpay',         icon: '💳', sub: 'Card / Net banking'          },
 ];
 
 const PICKUP_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod');
+const DINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
@@ -47,16 +49,16 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [coupon, setCoupon] = useState(appliedCoupon);
   const [couponApplied, setCouponApplied] = useState(!!appliedCoupon);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    isPickup || isDineIn ? 'phonepe' : 'cod'
+    isPickup ? 'cop' : isDineIn ? 'phonepe' : 'cod'
   );
   const [loading, setLoading] = useState(false);
 
   const deliveryFee = (isPickup || isDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
-  const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
+  const platformFee = (isPickup || isDineIn) ? 0 : (totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0);
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
-  const availablePaymentMethods = (isPickup || isDineIn) ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
+  const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
 
   function applyCoupon() {
     if (!coupon.trim()) return;
@@ -93,7 +95,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      if (!isPickup && !isDineIn && paymentMethod !== 'cod') {
+      if (!isPickup && !isDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop') {
         try {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
@@ -391,7 +393,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         visible={pickupInfoVisible}
         onConfirm={() => {
           setOrderMode('pickup');
-          setPaymentMethod('phonepe');
+          setPaymentMethod('cop');
           setPickupInfoVisible(false);
         }}
         onDismiss={() => {
