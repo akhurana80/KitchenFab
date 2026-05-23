@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View, Alert,
+  Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import * as SecureStore from 'expo-secure-store';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
@@ -10,6 +13,28 @@ import { PaymentMethodsModal } from '../../components/PaymentMethodsModal';
 import { SavedAddressesModal } from '../../components/SavedAddressesModal';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { ProfileScreenProps } from '../../navigation/types';
+
+const PHOTO_KEY = 'amber_profile_photo_uri';
+
+function isoToDMY(iso: string): string {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  if (y && m && d) return `${d}/${m}/${y}`;
+  return iso;
+}
+
+function dmyToIso(dmy: string): string {
+  const parts = dmy.split('/');
+  if (parts.length === 3 && parts[2].length === 4) return `${parts[2]}-${parts[1]}-${parts[0]}`;
+  return '';
+}
+
+function formatDobInput(text: string): string {
+  const digits = text.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
 
 type SupportCategory = 'general' | 'order' | 'payment' | 'delivery' | 'other';
 const CATEGORIES: SupportCategory[] = ['general', 'order', 'payment', 'delivery', 'other'];
@@ -24,8 +49,9 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
   const [address, setAddress] = useState(profile?.default_address ?? '');
-  const [dob, setDob] = useState(profile?.date_of_birth ?? '');
+  const [dob, setDob] = useState(isoToDMY(profile?.date_of_birth ?? ''));
   const [savingProfile, setSavingProfile] = useState(false);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   const [category, setCategory] = useState<SupportCategory>('general');
   const [subject, setSubject] = useState('');
@@ -35,13 +61,49 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const [showAddresses, setShowAddresses] = useState(false);
 
   useEffect(() => {
+    SecureStore.getItemAsync(PHOTO_KEY).then(uri => { if (uri) setPhotoUri(uri); }).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (profile) {
       setFirstName(profile.first_name ?? '');
       setLastName(profile.last_name ?? '');
       setAddress(profile.default_address ?? '');
-      setDob(profile.date_of_birth ?? '');
+      setDob(isoToDMY(profile.date_of_birth ?? ''));
     }
   }, [profile]);
+
+  async function pickPhoto() {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      const camStatus = await ImagePicker.requestCameraPermissionsAsync();
+      if (camStatus.status !== 'granted') {
+        showToast({ message: 'Photo access required', type: 'error' });
+        return;
+      }
+    }
+    Alert.alert('Profile Photo', 'Choose a photo source', [
+      {
+        text: 'Camera', onPress: async () => {
+          const result = await ImagePicker.launchCameraAsync({ quality: 0.7, allowsEditing: true, aspect: [1, 1] });
+          if (!result.canceled && result.assets[0]) {
+            setPhotoUri(result.assets[0].uri);
+            SecureStore.setItemAsync(PHOTO_KEY, result.assets[0].uri).catch(() => {});
+          }
+        },
+      },
+      {
+        text: 'Photo Library', onPress: async () => {
+          const result = await ImagePicker.launchImageLibraryAsync({ quality: 0.7, allowsEditing: true, aspect: [1, 1] });
+          if (!result.canceled && result.assets[0]) {
+            setPhotoUri(result.assets[0].uri);
+            SecureStore.setItemAsync(PHOTO_KEY, result.assets[0].uri).catch(() => {});
+          }
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
 
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Your Profile';
 
@@ -52,7 +114,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
         first_name: firstName.trim() || undefined,
         last_name: lastName.trim() || undefined,
         default_address: address.trim() || undefined,
-        date_of_birth: dob.trim() || undefined,
+        date_of_birth: dmyToIso(dob.trim()) || undefined,
       });
       await refreshProfile();
       showToast({ message: 'Profile saved!', type: 'success' });
@@ -87,11 +149,20 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
 
         {/* Profile header */}
         <View style={styles.profileHeader}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {profile?.first_name ? profile.first_name[0].toUpperCase() : '👤'}
-            </Text>
-          </View>
+          <Pressable style={styles.avatarWrap} onPress={pickPhoto}>
+            {photoUri ? (
+              <Image source={{ uri: photoUri }} style={styles.avatarImg} />
+            ) : (
+              <View style={styles.avatar}>
+                <Text style={styles.avatarText}>
+                  {profile?.first_name ? profile.first_name[0].toUpperCase() : '👤'}
+                </Text>
+              </View>
+            )}
+            <View style={styles.camerabadge}>
+              <Ionicons name="camera" size={11} color="#fff" />
+            </View>
+          </Pressable>
           <View style={styles.profileInfo}>
             <Text style={styles.profileName}>{displayName}</Text>
             <Text style={styles.profilePhone}>{phone || 'Not available'}</Text>
@@ -137,8 +208,8 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
           <TextInput
             style={styles.input}
             value={dob}
-            onChangeText={setDob}
-            placeholder="YYYY-MM-DD"
+            onChangeText={text => setDob(formatDobInput(text))}
+            placeholder="DD/MM/YYYY"
             placeholderTextColor={colors.textMuted}
             keyboardType="numbers-and-punctuation"
             maxLength={10}
@@ -264,6 +335,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, borderRadius: radius.xl,
     borderWidth: 1, borderColor: colors.border, padding: spacing.xl,
   },
+  avatarWrap: { width: 64, height: 64, position: 'relative' },
+  avatarImg: {
+    width: 64, height: 64, borderRadius: 32,
+    borderWidth: 2, borderColor: colors.primary,
+  },
   avatar: {
     width: 64, height: 64, borderRadius: 32,
     backgroundColor: colors.primaryFaded,
@@ -271,6 +347,13 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   avatarText: { fontSize: 28, fontWeight: '800', color: colors.primary },
+  camerabadge: {
+    position: 'absolute', bottom: 0, right: 0,
+    width: 20, height: 20, borderRadius: 10,
+    backgroundColor: colors.primary,
+    alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1.5, borderColor: colors.bg,
+  },
   profileInfo: { flex: 1, gap: 4 },
   profileName: { fontSize: 18, fontWeight: '800', color: colors.text },
   profilePhone: { ...typography.sm, color: colors.textSub },
