@@ -13,7 +13,7 @@ export type AuthStackParamList = {
 
 export type HomeStackParamList = {
   Home: undefined;
-  RestaurantDetail: { restaurantId: string; restaurantName: string };
+  RestaurantDetail: { restaurantId: string; restaurantName: string; editOrderId?: string };
   Checkout: undefined;
 };
 

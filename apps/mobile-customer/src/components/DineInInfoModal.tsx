@@ -16,14 +16,14 @@ const STEPS = [
     number: '1',
     icon: '🪑',
     title: 'Request a table',
-    sub: 'Pick your party size and place your order. No payment yet — the restaurant confirms your table within 15 minutes.',
+    sub: 'Choose party size and arrival time. No food order yet — just secure your spot. Restaurant confirms within 15 minutes.',
     color: '#6366F1',
   },
   {
     number: '2',
-    icon: '💳',
-    title: 'Pay 50% deposit',
-    sub: 'Once confirmed, pay half the bill to secure your booking. The kitchen stands by until you arrive.',
+    icon: '🍽️',
+    title: 'Select your food & pay deposit',
+    sub: 'Once your table is confirmed, browse the menu and choose your dishes. Pay 50% upfront to hold the booking.',
     color: colors.info,
   },
   {

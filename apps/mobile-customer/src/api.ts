@@ -87,10 +87,17 @@ class ApiClient {
     deliveryAddress?: string;
     deliveryLat?: number;
     deliveryLng?: number;
-    items: Array<{ name: string; quantity: number; pricePaise: number }>;
-    couponCode?: string; idempotencyKey: string;
+    items?: Array<{ name: string; quantity: number; pricePaise: number }>;
+    couponCode?: string; idempotencyKey?: string;
   }) {
-    return this.post<OrderCreated>('/api/v1/orders', body, { 'idempotency-key': body.idempotencyKey });
+    const headers: Record<string, string> = {};
+    if (body.idempotencyKey) headers['idempotency-key'] = body.idempotencyKey;
+    return this.post<OrderCreated>('/api/v1/orders', { ...body, items: body.items ?? [] }, Object.keys(headers).length ? headers : undefined);
+  }
+  selectDineInFood(orderId: string, items: Array<{ name: string; quantity: number; pricePaise: number }>) {
+    return this.post<{ status: string; totalPaise: number; depositPaise: number; orderId: string }>(
+      `/api/v1/orders/${orderId}/select-food`, { items }
+    );
   }
   getOrders() {
     return this.get<OrderSummary[]>('/api/v1/orders');

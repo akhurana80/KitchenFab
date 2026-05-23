@@ -9,6 +9,7 @@ import * as Location from 'expo-location';
 import { api, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import BookTableModal from '../../components/BookTableModal';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { NavigationProp } from '@react-navigation/native';
 
@@ -30,6 +31,7 @@ export default function DineInScreen({ navigation }: Props) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [bookingRestaurant, setBookingRestaurant] = useState<TrendingRestaurant | null>(null);
 
   const load = useCallback(async () => {
     let coords: { lat: number; lng: number } | null = null;
@@ -71,11 +73,7 @@ export default function DineInScreen({ navigation }: Props) {
     : restaurants.filter(r => r.cuisine_type?.toLowerCase().includes(cuisine.toLowerCase()));
 
   function bookTable(r: TrendingRestaurant) {
-    setOrderMode('dine_in');
-    (navigation as any).navigate('HomeTab', {
-      screen: 'RestaurantDetail',
-      params: { restaurantId: r.id, restaurantName: r.name },
-    });
+    setBookingRestaurant(r);
   }
 
   return (
@@ -189,6 +187,12 @@ export default function DineInScreen({ navigation }: Props) {
           )}
         />
       )}
+      <BookTableModal
+        visible={bookingRestaurant !== null}
+        restaurant={bookingRestaurant}
+        navigation={navigation}
+        onClose={() => setBookingRestaurant(null)}
+      />
     </SafeAreaView>
   );
 }

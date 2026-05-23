@@ -119,7 +119,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       deliveryLat: z.number().optional(),
       deliveryLng: z.number().optional(),
       couponCode: z.string().trim().min(2).max(32).optional(),
-      items: z.array(orderItemInput).min(1)
+      items: z.array(orderItemInput).default([])
     }).parse(req.body);
 
     if (body.orderType === "delivery" && !body.deliveryAddress) {
@@ -127,6 +127,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
     }
     if (body.orderType === "dine_in" && !body.partySize) {
       return res.status(400).json({ error: "Party size is required for dine-in orders" });
+    }
+    if (body.orderType !== "dine_in" && body.items.length === 0) {
+      return res.status(400).json({ error: "At least one item is required" });
     }
 
     const idempotencyKey = req.header("idempotency-key");
@@ -773,10 +776,15 @@ orderRoutes.post("/:id/table-confirm", requireRole("restaurant", "admin"), async
       );
 
       const depositPaise = Math.round(Number(order.total_paise) / 2);
+      const hasFood = (await client.query<{ count: string }>(
+        "select count(*) from order_items where order_id = $1", [order.id]
+      )).rows[0].count !== "0";
       sendPushToUser(
         order.customer_id,
-        "Table Confirmed!",
-        `Your table is ready. Pay ₹${Math.round(depositPaise / 100)} deposit to hold it.`,
+        "Table Confirmed! 🍽️",
+        hasFood
+          ? `Table secured! Pay ₹${Math.round(depositPaise / 100)} deposit to complete booking.`
+          : "Your table is ready! Browse the menu and select your food to complete the booking.",
         { orderId: order.id, type: "dine_in_table_confirmed" }
       ).catch(() => {});
 
@@ -925,6 +933,58 @@ orderRoutes.post("/:id/dine-in-arrived", requireRole("customer"), async (req, re
       emitOrderUpdate(order.id, { id: order.id, status: "dine_in_arrived" });
       return { statusCode: 200, body: { status: "dine_in_arrived", orderId: order.id } };
     });
+    res.status(result.statusCode).json(result.body);
+  } catch (error) { next(error); }
+});
+
+// Customer selects food after table is confirmed (before paying deposit)
+orderRoutes.post("/:id/select-food", requireRole("customer"), async (req, res, next) => {
+  try {
+    const body = z.object({
+      items: z.array(orderItemInput).min(1),
+    }).parse(req.body);
+
+    const result = await transaction(async client => {
+      const current = await client.query<{
+        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string;
+      }>(
+        "select id, customer_id, restaurant_id, order_type, status from orders where id = $1 for update",
+        [req.params.id]
+      );
+      const order = current.rows[0];
+      if (!order) return { statusCode: 404, body: { error: "Order not found" } };
+      if (order.customer_id !== req.user!.id) return { statusCode: 403, body: { error: "Forbidden" } };
+      if (order.order_type !== "dine_in") return { statusCode: 400, body: { error: "Not a dine-in order" } };
+      if (!["table_confirmed"].includes(order.status)) {
+        return { statusCode: 409, body: { error: "Food can only be selected after table is confirmed and before deposit is paid" } };
+      }
+
+      const pricing = await priceOrder(client, body.items, undefined, "dine_in");
+      if ("error" in pricing) return { statusCode: 400, body: { error: pricing.error } };
+
+      await client.query("delete from order_items where order_id = $1", [order.id]);
+      await insertOrderItems(client, order.id, body.items);
+
+      await client.query(
+        `update orders set
+           total_paise = $1, subtotal_paise = $2, tax_paise = $3,
+           platform_fee_paise = $4, delivery_fee_paise = $5, updated_at = now()
+         where id = $6`,
+        [pricing.totalPaise, pricing.subtotalPaise, pricing.taxPaise,
+         pricing.platformFeePaise, pricing.deliveryFeePaise, order.id]
+      );
+
+      const depositPaise = Math.round(pricing.totalPaise / 2);
+      sendPushToUser(
+        order.customer_id,
+        "Food Selection Confirmed!",
+        `Your order total is ₹${Math.round(pricing.totalPaise / 100)}. Pay ₹${Math.round(depositPaise / 100)} deposit to secure the table.`,
+        { orderId: order.id, type: "dine_in_food_selected" }
+      ).catch(() => {});
+
+      return { statusCode: 200, body: { status: "table_confirmed", ...pricing, depositPaise, orderId: order.id } };
+    });
+
     res.status(result.statusCode).json(result.body);
   } catch (error) { next(error); }
 });

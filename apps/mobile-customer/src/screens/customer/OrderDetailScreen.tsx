@@ -54,7 +54,7 @@ function statusIndex(status: string) {
   return idx >= 0 ? idx : 0;
 }
 
-export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
+export default function OrderDetailScreen({ route, navigation }: OrderDetailScreenProps) {
   const { orderId } = route.params;
   const { token } = useAuth();
   const [order, setOrder] = useState<OrderDetail | null>(null);
@@ -402,7 +402,27 @@ export default function OrderDetailScreen({ route }: OrderDetailScreenProps) {
               </View>
             </View>
           )}
-          {order.status === 'table_confirmed' && (
+          {order.status === 'table_confirmed' && order.items.length === 0 && (
+            <Pressable
+              style={[styles.dineInActionBtn, styles.selectFoodBtn]}
+              onPress={() => (navigation as any).navigate('HomeTab', {
+                screen: 'RestaurantDetail',
+                params: {
+                  restaurantId: order.restaurant_id,
+                  restaurantName: order.restaurant_name ?? '',
+                  editOrderId: orderId,
+                },
+              })}
+            >
+              <Text style={styles.pickupActionIcon}>🍽️</Text>
+              <View style={styles.pickupActionBody}>
+                <Text style={styles.pickupActionTitle}>Select Your Food</Text>
+                <Text style={styles.pickupActionSub}>Table confirmed · browse the menu now</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color="#fff" />
+            </Pressable>
+          )}
+          {order.status === 'table_confirmed' && order.items.length > 0 && (
             <Pressable
               style={[styles.dineInActionBtn, styles.depositBtn, dineInLoading && { opacity: 0.6 }]}
               onPress={handleDineInPayDeposit}
@@ -1015,6 +1035,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     borderRadius: radius.lg, padding: spacing.lg,
   },
+  selectFoodBtn: { backgroundColor: '#6366F1' },
   depositBtn: { backgroundColor: colors.info },
   arrivedDineInBtn: { backgroundColor: colors.success },
   payBillBtn: { backgroundColor: colors.primary },

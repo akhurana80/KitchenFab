@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  Pressable, RefreshControl, SectionList, StyleSheet, Text, View,
+  ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
@@ -19,13 +19,15 @@ function formatCurrency(paise: number) {
 type Section = { title: string; data: MenuItem[] };
 
 export default function RestaurantDetailScreen({ route, navigation }: RestaurantDetailScreenProps) {
-  const { restaurantId } = route.params;
+  const { restaurantId, editOrderId } = route.params;
+  const isDineInEdit = !!editOrderId;
   const { token } = useAuth();
-  const { addItem, removeItem, getQty } = useCart();
+  const { addItem, removeItem, getQty, items: cartItems, totalPaise } = useCart();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [submittingFood, setSubmittingFood] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -66,6 +68,28 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       restaurantName: item.restaurant_name,
       isVeg: item.is_veg,
     });
+  }
+
+  async function confirmFoodForTable() {
+    if (!editOrderId || cartItems.length === 0) return;
+    setSubmittingFood(true);
+    try {
+      const orderItems = cartItems.map(c => ({
+        name: c.name,
+        quantity: c.quantity,
+        pricePaise: c.pricePaise,
+      }));
+      await api.selectDineInFood(editOrderId, orderItems);
+      showToast({ message: 'Food selection confirmed!', type: 'success' });
+      (navigation as any).navigate('TrackExploreTab', {
+        screen: 'OrderDetail',
+        params: { orderId: editOrderId },
+      });
+    } catch (e) {
+      showToast({ message: e instanceof Error ? e.message : 'Could not confirm food', type: 'error' });
+    } finally {
+      setSubmittingFood(false);
+    }
   }
 
   if (loading) {
@@ -154,7 +178,34 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         }}
       />
 
-      <CartBar onPress={() => navigation.navigate('Checkout')} />
+      {isDineInEdit ? (
+        cartItems.length > 0 ? (
+          <Pressable
+            style={[styles.dineInBar, submittingFood && { opacity: 0.65 }]}
+            onPress={confirmFoodForTable}
+            disabled={submittingFood}
+          >
+            {submittingFood ? (
+              <ActivityIndicator color="#fff" size="small" />
+            ) : (
+              <>
+                <View>
+                  <Text style={styles.dineInBarLabel}>Confirm Food for Table</Text>
+                  <Text style={styles.dineInBarSub}>{cartItems.length} items · ₹{Math.round(totalPaise / 100)}</Text>
+                </View>
+                <Ionicons name="checkmark-circle-outline" size={22} color="#fff" />
+              </>
+            )}
+          </Pressable>
+        ) : (
+          <View style={styles.dineInBarEmpty}>
+            <Ionicons name="restaurant-outline" size={16} color={colors.textMuted} />
+            <Text style={styles.dineInBarEmptyText}>Add items to confirm your food selection</Text>
+          </View>
+        )
+      ) : (
+        <CartBar onPress={() => navigation.navigate('Checkout')} />
+      )}
     </View>
   );
 }
@@ -233,4 +284,24 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', paddingVertical: spacing.xxxl, gap: spacing.sm },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
   emptySub: { ...typography.sm, color: colors.textSub },
+
+  dineInBar: {
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    backgroundColor: '#6366F1',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.xl, paddingVertical: spacing.lg,
+    paddingBottom: 32,
+    shadowColor: '#6366F1', shadowOpacity: 0.4, shadowRadius: 12,
+    shadowOffset: { width: 0, height: -4 }, elevation: 10,
+  },
+  dineInBarLabel: { fontSize: 15, fontWeight: '900', color: '#fff' },
+  dineInBarSub: { ...typography.xs, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
+  dineInBarEmpty: {
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    backgroundColor: colors.surface,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    paddingVertical: spacing.md, paddingBottom: 28,
+    borderTopWidth: 1, borderTopColor: colors.border,
+  },
+  dineInBarEmptyText: { ...typography.sm, color: colors.textMuted, fontWeight: '600' },
 });
