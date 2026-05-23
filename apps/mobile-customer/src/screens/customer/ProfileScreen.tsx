@@ -178,55 +178,84 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
           <View style={styles.nameRow}>
             <View style={styles.nameField}>
               <Text style={styles.inputLabel}>First Name</Text>
-              <TextInput
-                style={styles.input}
-                value={firstName}
-                onChangeText={setFirstName}
-                placeholder="First name"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="words"
-              />
+              <View style={styles.inputWrap}>
+                <TextInput
+                  style={styles.inputInner}
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  placeholder="First name"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="words"
+                />
+                {firstName.length > 0 && (
+                  <Pressable onPress={() => setFirstName('')} style={styles.clearBtn} hitSlop={8}>
+                    <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+                  </Pressable>
+                )}
+              </View>
             </View>
             <View style={styles.nameField}>
               <Text style={styles.inputLabel}>Last Name</Text>
-              <TextInput
-                style={styles.input}
-                value={lastName}
-                onChangeText={setLastName}
-                placeholder="Last name"
-                placeholderTextColor={colors.textMuted}
-                autoCapitalize="words"
-              />
+              <View style={styles.inputWrap}>
+                <TextInput
+                  style={styles.inputInner}
+                  value={lastName}
+                  onChangeText={setLastName}
+                  placeholder="Last name"
+                  placeholderTextColor={colors.textMuted}
+                  autoCapitalize="words"
+                />
+                {lastName.length > 0 && (
+                  <Pressable onPress={() => setLastName('')} style={styles.clearBtn} hitSlop={8}>
+                    <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+                  </Pressable>
+                )}
+              </View>
             </View>
           </View>
 
           <Text style={styles.inputLabel}>Phone Number</Text>
-          <View style={styles.inputDisabled}>
-            <Text style={styles.inputDisabledText}>{phone || '—'}</Text>
+          <View style={[styles.inputWrap, styles.inputWrapLocked]}>
+            <Text style={styles.inputLockedText}>{phone || '—'}</Text>
+            <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
           </View>
 
           <Text style={styles.inputLabel}>Date of Birth</Text>
-          <TextInput
-            style={styles.input}
-            value={dob}
-            onChangeText={text => setDob(formatDobInput(text))}
-            placeholder="DD/MM/YYYY"
-            placeholderTextColor={colors.textMuted}
-            keyboardType="numbers-and-punctuation"
-            maxLength={10}
-          />
+          <View style={styles.inputWrap}>
+            <TextInput
+              style={styles.inputInner}
+              value={dob}
+              onChangeText={text => setDob(formatDobInput(text))}
+              placeholder="DD/MM/YYYY"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="numbers-and-punctuation"
+              maxLength={10}
+            />
+            {dob.length > 0 && (
+              <Pressable onPress={() => setDob('')} style={styles.clearBtn} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              </Pressable>
+            )}
+          </View>
 
           <Text style={styles.inputLabel}>Default Delivery Address</Text>
-          <TextInput
-            style={[styles.input, styles.inputMultiline]}
-            value={address}
-            onChangeText={setAddress}
-            placeholder="Enter your default delivery address"
-            placeholderTextColor={colors.textMuted}
-            multiline
-            numberOfLines={3}
-            textAlignVertical="top"
-          />
+          <View style={[styles.inputWrap, styles.inputWrapMultiline]}>
+            <TextInput
+              style={[styles.inputInner, styles.inputInnerMultiline]}
+              value={address}
+              onChangeText={setAddress}
+              placeholder="Enter your default delivery address"
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+            {address.length > 0 && (
+              <Pressable onPress={() => setAddress('')} style={styles.clearBtnTop} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              </Pressable>
+            )}
+          </View>
 
           <Pressable
             style={[styles.saveBtn, savingProfile && styles.saveBtnDisabled]}
@@ -264,24 +293,38 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
             ))}
           </ScrollView>
           <Text style={styles.inputLabel}>Subject</Text>
-          <TextInput
-            style={styles.input}
-            value={subject}
-            onChangeText={setSubject}
-            placeholder="Brief description of your issue"
-            placeholderTextColor={colors.textMuted}
-          />
+          <View style={styles.inputWrap}>
+            <TextInput
+              style={styles.inputInner}
+              value={subject}
+              onChangeText={setSubject}
+              placeholder="Brief description of your issue"
+              placeholderTextColor={colors.textMuted}
+            />
+            {subject.length > 0 && (
+              <Pressable onPress={() => setSubject('')} style={styles.clearBtn} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              </Pressable>
+            )}
+          </View>
           <Text style={styles.inputLabel}>Message</Text>
-          <TextInput
-            style={[styles.input, styles.inputMultiline]}
-            value={message}
-            onChangeText={setMessage}
-            placeholder="Describe your issue in detail…"
-            placeholderTextColor={colors.textMuted}
-            multiline
-            numberOfLines={5}
-            textAlignVertical="top"
-          />
+          <View style={[styles.inputWrap, styles.inputWrapMultiline]}>
+            <TextInput
+              style={[styles.inputInner, styles.inputInnerMultiline]}
+              value={message}
+              onChangeText={setMessage}
+              placeholder="Describe your issue in detail…"
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={5}
+              textAlignVertical="top"
+            />
+            {message.length > 0 && (
+              <Pressable onPress={() => setMessage('')} style={styles.clearBtnTop} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              </Pressable>
+            )}
+          </View>
           <Pressable style={[styles.submitBtn, sending && styles.submitBtnDisabled]} onPress={submitTicket} disabled={sending}>
             <Text style={styles.submitBtnText}>{sending ? 'Sending…' : 'Submit Ticket'}</Text>
           </Pressable>
@@ -371,19 +414,21 @@ const styles = StyleSheet.create({
   nameRow: { flexDirection: 'row', gap: spacing.md },
   nameField: { flex: 1, gap: spacing.xs },
   inputLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub },
-  input: {
+  inputWrap: {
+    flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.surface, borderRadius: radius.sm,
     borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
+  },
+  inputWrapMultiline: { alignItems: 'flex-start' },
+  inputWrapLocked: { paddingHorizontal: spacing.md, paddingVertical: spacing.md },
+  inputInner: {
+    flex: 1, paddingHorizontal: spacing.md, paddingVertical: spacing.md,
     color: colors.text, fontSize: 15,
   },
-  inputMultiline: { minHeight: 80 },
-  inputDisabled: {
-    backgroundColor: colors.surface, borderRadius: radius.sm,
-    borderWidth: 1, borderColor: colors.border,
-    paddingHorizontal: spacing.md, paddingVertical: spacing.md,
-  },
-  inputDisabledText: { color: colors.textMuted, fontSize: 15 },
+  inputInnerMultiline: { minHeight: 80 },
+  inputLockedText: { flex: 1, color: colors.textMuted, fontSize: 15 },
+  clearBtn: { paddingRight: spacing.sm },
+  clearBtnTop: { paddingRight: spacing.sm, paddingTop: spacing.md },
   saveBtn: {
     backgroundColor: colors.primary, borderRadius: radius.md,
     paddingVertical: spacing.lg, alignItems: 'center',
