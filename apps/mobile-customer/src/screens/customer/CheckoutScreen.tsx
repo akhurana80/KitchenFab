@@ -224,86 +224,14 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           ))}
         </View>
 
-        {/* Party size (dine-in only) */}
+        {/* Dine-In redirect notice */}
         {isDineIn && (
-          <View style={styles.card}>
-            <Text style={styles.sectionLabel}>Party Size</Text>
-            <View style={styles.partySizeRow}>
-              {[1,2,3,4,5,6,7,8].map(n => (
-                <Pressable
-                  key={n}
-                  style={[styles.partySizeBtn, partySize === n && styles.partySizeBtnActive]}
-                  onPress={() => setPartySize(n)}
-                >
-                  <Text style={[styles.partySizeBtnText, partySize === n && styles.partySizeBtnTextActive]}>
-                    {n}
-                  </Text>
-                </Pressable>
-              ))}
+          <View style={styles.dineInRedirectCard}>
+            <Ionicons name="information-circle-outline" size={20} color={colors.info} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.dineInRedirectTitle}>Dine-In uses a different flow</Text>
+              <Text style={styles.dineInRedirectSub}>Go to Book a Table to request your table and select food after it's confirmed.</Text>
             </View>
-            <Text style={styles.partySizeHint}>
-              <Ionicons name="information-circle-outline" size={12} color={colors.textMuted} /> {partySize} guest{partySize !== 1 ? 's' : ''}
-            </Text>
-          </View>
-        )}
-
-        {/* Time slot picker (dine-in only) */}
-        {isDineIn && (
-          <View style={styles.card}>
-            <Text style={styles.sectionLabel}>When would you like to arrive?</Text>
-
-            {/* Date chips */}
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dateScrollView}>
-              <View style={styles.dateRow}>
-                <Pressable
-                  style={[styles.dateChip, selectedDate === 'asap' && styles.dateChipActive]}
-                  onPress={() => { setSelectedDate('asap'); setSelectedTime(null); }}
-                >
-                  <Text style={[styles.dateChipText, selectedDate === 'asap' && styles.dateChipTextActive]}>ASAP</Text>
-                  <Text style={[styles.dateChipSub, selectedDate === 'asap' && styles.dateChipSubActive]}>Walk in</Text>
-                </Pressable>
-                {dateSlots.slice(1).map(d => (
-                  <Pressable
-                    key={d.key}
-                    style={[styles.dateChip, selectedDate === d.key && styles.dateChipActive]}
-                    onPress={() => { setSelectedDate(d.key); setSelectedTime(null); }}
-                  >
-                    <Text style={[styles.dateChipText, selectedDate === d.key && styles.dateChipTextActive]}>{d.label}</Text>
-                    {d.sub ? <Text style={[styles.dateChipSub, selectedDate === d.key && styles.dateChipSubActive]}>{d.sub}</Text> : null}
-                  </Pressable>
-                ))}
-              </View>
-            </ScrollView>
-
-            {/* Time slots grid */}
-            {selectedDate !== 'asap' && (
-              timeSlots.length === 0 ? (
-                <Text style={styles.noSlotsText}>No available slots for this date</Text>
-              ) : (
-                <View style={styles.timeGrid}>
-                  {timeSlots.map(t => (
-                    <Pressable
-                      key={t}
-                      style={[styles.timeSlot, selectedTime === t && styles.timeSlotActive]}
-                      onPress={() => setSelectedTime(prev => prev === t ? null : t)}
-                    >
-                      <Text style={[styles.timeSlotText, selectedTime === t && styles.timeSlotTextActive]}>{t}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-              )
-            )}
-
-            {selectedDate === 'asap' && (
-              <Text style={styles.asapHint}>
-                <Ionicons name="information-circle-outline" size={12} color={colors.textMuted} /> Walk in anytime · you have 3 hours after paying deposit
-              </Text>
-            )}
-            {selectedDate !== 'asap' && selectedTime && (
-              <Text style={styles.asapHint}>
-                <Ionicons name="checkmark-circle-outline" size={12} color={colors.info} /> Arriving {selectedTime} · no-show window is 30 min after your slot
-              </Text>
-            )}
           </View>
         )}
 
@@ -512,9 +440,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       <DineInInfoModal
         visible={dineInInfoVisible}
         onConfirm={() => {
-          setOrderMode('dine_in');
-          setPaymentMethod('phonepe');
           setDineInInfoVisible(false);
+          navigation.getParent()?.navigate('HomeTab', { screen: 'DineIn' });
         }}
         onDismiss={() => {
           setDineInInfoVisible(false);
@@ -559,6 +486,14 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border,
     padding: spacing.lg, gap: spacing.sm,
   },
+  dineInRedirectCard: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
+    backgroundColor: colors.infoFaded, borderRadius: radius.lg,
+    borderWidth: 1, borderColor: colors.info,
+    padding: spacing.md,
+  },
+  dineInRedirectTitle: { fontSize: 13, fontWeight: '800', color: colors.info },
+  dineInRedirectSub: { fontSize: 12, color: colors.textSub, lineHeight: 17, marginTop: 2 },
   sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   cartLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

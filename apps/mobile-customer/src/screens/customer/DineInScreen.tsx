@@ -8,12 +8,12 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { api, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { useCart } from '../../context/CartContext';
 import BookTableModal from '../../components/BookTableModal';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { NavigationProp } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import type { HomeStackParamList } from '../../navigation/types';
 
-type Props = { navigation: NavigationProp<any> };
+type Props = NativeStackScreenProps<HomeStackParamList, 'DineIn'>;
 
 const TERMINAL = new Set(['delivered', 'cancelled', 'picked_up', 'completed']);
 
@@ -24,7 +24,6 @@ function titleCase(s: string) { return s.replace(/_/g, ' ').replace(/\b\w/g, c =
 
 export default function DineInScreen({ navigation }: Props) {
   const { token } = useAuth();
-  const { setOrderMode } = useCart();
   const [restaurants, setRestaurants] = useState<TrendingRestaurant[]>([]);
   const [activeDineIn, setActiveDineIn] = useState<OrderSummary | null>(null);
   const [cuisine, setCuisine] = useState('All');

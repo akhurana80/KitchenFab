@@ -466,7 +466,10 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       {/* Dine-in info modal — shown on first dine-in tap from home */}
       <DineInInfoModal
         visible={dineInModalVisible}
-        onConfirm={() => { setOrderMode('dine_in'); setDineInModalVisible(false); }}
+        onConfirm={() => {
+          setDineInModalVisible(false);
+          navigation.navigate('DineIn');
+        }}
         onDismiss={() => { setDineInModalVisible(false); }}
       />
 
