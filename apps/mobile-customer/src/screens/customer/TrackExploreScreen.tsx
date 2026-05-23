@@ -302,12 +302,14 @@ function ActiveOrderFooter({ order }: { order: OrderSummary }) {
   if (isDineIn) {
     switch (order.status) {
       case 'table_requested': {
-        const deadline = order.auto_cancel_at ? fmt(order.auto_cancel_at) : null;
+        const confirmBy = order.created_at
+          ? fmt(new Date(new Date(order.created_at).getTime() + 15 * 60 * 1000).toISOString())
+          : null;
         return (
           <View style={[s.etaBanner, s.etaBannerPending]}>
             <Ionicons name="hourglass-outline" size={14} color={colors.info} />
             <Text style={[s.etaBannerText, { color: colors.info }]}>
-              Awaiting confirmation{deadline ? ` · must confirm by ${deadline}` : ' · usually within 15 min'}
+              Awaiting confirmation{confirmBy ? ` by ${confirmBy}` : ''}
             </Text>
           </View>
         );
