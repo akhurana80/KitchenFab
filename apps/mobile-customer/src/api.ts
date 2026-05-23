@@ -170,6 +170,14 @@ class ApiClient {
   registerPushToken(pushToken: string) {
     return this.post<void>('/api/v1/notifications/device-token', { token: pushToken, platform: 'ios' });
   }
+
+  // Wallet
+  getWalletSummary() {
+    return this.get<WalletSummary>('/api/v1/wallet/summary');
+  }
+  getWalletTransactions() {
+    return this.get<WalletTransaction[]>('/api/v1/wallet/transactions');
+  }
 }
 
 export const api = new ApiClient();
@@ -310,4 +318,29 @@ export type CartLine = {
   restaurantId: string;
   restaurantName: string;
   isVeg?: boolean;
+};
+
+export type WalletSummary = {
+  wallet: {
+    id: string;
+    user_id: string;
+    balance_paise: number;
+    total_earned_paise?: number;
+    total_spent_paise?: number;
+    updated_at: string;
+  };
+  earnings: { earned_paise: string; deliveries: string };
+  pendingPayouts: { requested_paise: string; requests: string };
+};
+
+export type WalletTransaction = {
+  id: string;
+  user_id: string;
+  type: string;
+  amount_paise: number;
+  reference_type?: string;
+  reference_id?: string;
+  status: string;
+  note?: string;
+  created_at: string;
 };

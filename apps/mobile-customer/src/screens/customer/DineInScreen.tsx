@@ -10,10 +10,9 @@ import { api, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import type { MainTabParamList } from '../../navigation/types';
+import type { NavigationProp } from '@react-navigation/native';
 
-type Props = BottomTabScreenProps<MainTabParamList, 'DineInTab'>;
+type Props = { navigation: NavigationProp<any> };
 
 const TERMINAL = new Set(['delivered', 'cancelled', 'picked_up', 'completed']);
 

@@ -24,7 +24,7 @@ export type TrackExploreStackParamList = {
 
 export type MainTabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
-  DineInTab: undefined;
+  WalletTab: undefined;
   TrackExploreTab: NavigatorScreenParams<TrackExploreStackParamList> | undefined;
   ProfileTab: undefined;
 };
