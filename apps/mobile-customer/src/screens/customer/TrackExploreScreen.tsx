@@ -69,9 +69,14 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
 
   const load = useCallback(async () => {
     if (!token) return;
-    const [loc] = await Promise.allSettled([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })]);
-    const coords = loc.status === 'fulfilled'
-      ? { lat: loc.value.coords.latitude, lng: loc.value.coords.longitude } : null;
+    let coords: { lat: number; lng: number } | null = null;
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        coords = { lat: loc.coords.latitude, lng: loc.coords.longitude };
+      }
+    } catch {}
 
     const [oRes, tRes, offRes] = await Promise.allSettled([
       api.getOrders(),
