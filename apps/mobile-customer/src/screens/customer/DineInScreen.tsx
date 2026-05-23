@@ -33,9 +33,16 @@ export default function DineInScreen({ navigation }: Props) {
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const load = useCallback(async () => {
-    const [loc] = await Promise.allSettled([Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })]);
-    const coords = loc.status === 'fulfilled' ? { lat: loc.value.coords.latitude, lng: loc.value.coords.longitude } : null;
-    if (coords) setLocation(coords);
+    let coords: { lat: number; lng: number } | null = null;
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+        coords = { lat: loc.coords.latitude, lng: loc.coords.longitude };
+        setLocation(coords);
+      }
+    } catch {}
+
 
     const [rRes, oRes] = await Promise.allSettled([
       api.trendingRestaurants(coords?.lat, coords?.lng),
