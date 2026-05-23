@@ -227,14 +227,14 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
                 <View style={s.trendLeft}>
                   <Text style={s.trendName} numberOfLines={1}>{r.name}</Text>
                   <Text style={s.trendMeta}>
-                    {r.cuisine_type ?? 'Restaurant'}{r.distance_km != null ? ` · ${r.distance_km.toFixed(1)} km` : ''}
+                    {r.cuisine_type ?? 'Restaurant'}{r.distance_km != null ? ` · ${Number(r.distance_km).toFixed(1)} km` : ''}
                   </Text>
                 </View>
                 <View style={s.trendRight}>
                   {r.rating != null && (
                     <View style={s.ratingPill}>
                       <Ionicons name="star" size={10} color="#FBBF24" />
-                      <Text style={s.ratingText}>{r.rating.toFixed(1)}</Text>
+                      <Text style={s.ratingText}>{Number(r.rating).toFixed(1)}</Text>
                     </View>
                   )}
                   <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

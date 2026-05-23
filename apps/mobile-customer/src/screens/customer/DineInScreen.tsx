@@ -162,11 +162,11 @@ export default function DineInScreen({ navigation }: Props) {
                     {r.rating != null && (
                       <View style={s.ratingPill}>
                         <Ionicons name="star" size={10} color="#FBBF24" />
-                        <Text style={s.ratingText}>{r.rating.toFixed(1)}</Text>
+                        <Text style={s.ratingText}>{Number(r.rating).toFixed(1)}</Text>
                       </View>
                     )}
                     {r.distance_km != null && (
-                      <Text style={s.metaText}>{r.distance_km.toFixed(1)} km</Text>
+                      <Text style={s.metaText}>{Number(r.distance_km).toFixed(1)} km</Text>
                     )}
                     {r.starting_price_paise != null && (
                       <Text style={s.metaText}>from {formatCurrency(r.starting_price_paise)}</Text>
