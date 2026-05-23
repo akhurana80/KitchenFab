@@ -18,7 +18,8 @@ const PHOTO_KEY = 'amber_profile_photo_uri';
 
 function isoToDMY(iso: string): string {
   if (!iso) return '';
-  const [y, m, d] = iso.split('-');
+  const dateOnly = iso.split('T')[0];
+  const [y, m, d] = dateOnly.split('-');
   if (y && m && d) return `${d}/${m}/${y}`;
   return iso;
 }
