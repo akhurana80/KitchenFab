@@ -113,7 +113,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const applyCouponCode = useCallback((code: string) => setAppliedCoupon(code), []);
   const clearCouponCode = useCallback(() => setAppliedCoupon(''), []);
-  const clear = useCallback(() => { setItems([]); setAppliedCoupon(''); }, []);
+  const clear = useCallback(() => { setItems([]); setAppliedCoupon(''); setOrderMode('delivery'); }, []);
 
   return (
     <CartContext.Provider value={{
