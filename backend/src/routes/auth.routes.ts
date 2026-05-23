@@ -71,7 +71,9 @@ authRoutes.post("/refresh", async (req, res, next) => {
 authRoutes.get("/profile", requireAuth, async (req: any, res, next) => {
   try {
     const result = await query(
-      `select id, phone, email, first_name, last_name, default_address from users where id = $1`,
+      `select id, phone, email, first_name, last_name, default_address,
+              date_of_birth, referral_code
+       from users where id = $1`,
       [req.user.id]
     );
     if (!result.rows[0]) return res.status(404).json({ error: "User not found" });
@@ -85,16 +87,18 @@ authRoutes.patch("/profile", requireAuth, async (req: any, res, next) => {
       first_name: z.string().max(50).optional(),
       last_name: z.string().max(50).optional(),
       default_address: z.string().max(300).optional(),
+      date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     }).parse(req.body);
     const result = await query(
       `update users set
          first_name = coalesce($2, first_name),
          last_name = coalesce($3, last_name),
          default_address = coalesce($4, default_address),
+         date_of_birth = coalesce($5::date, date_of_birth),
          updated_at = now()
        where id = $1
-       returning id, phone, email, first_name, last_name, default_address`,
-      [req.user.id, body.first_name ?? null, body.last_name ?? null, body.default_address ?? null]
+       returning id, phone, email, first_name, last_name, default_address, date_of_birth, referral_code`,
+      [req.user.id, body.first_name ?? null, body.last_name ?? null, body.default_address ?? null, body.date_of_birth ?? null]
     );
     res.json(result.rows[0]);
   } catch (error) { next(error); }
@@ -134,8 +138,8 @@ async function upsertUser(input: {
   }
 
   const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; role: typeof input.role }>(
-    `insert into users (phone, email, name, google_id, role)
-     values ($1, $2, $3, $4, $5)
+    `insert into users (phone, email, name, google_id, role, referral_code)
+     values ($1, $2, $3, $4, $5, upper(substring(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
      returning id, phone, email, name, role`,
     [input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, input.role]
   );

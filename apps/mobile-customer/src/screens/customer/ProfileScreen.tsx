@@ -24,6 +24,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
   const [address, setAddress] = useState(profile?.default_address ?? '');
+  const [dob, setDob] = useState(profile?.date_of_birth ?? '');
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [category, setCategory] = useState<SupportCategory>('general');
@@ -38,6 +39,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
       setFirstName(profile.first_name ?? '');
       setLastName(profile.last_name ?? '');
       setAddress(profile.default_address ?? '');
+      setDob(profile.date_of_birth ?? '');
     }
   }, [profile]);
 
@@ -50,6 +52,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
         first_name: firstName.trim() || undefined,
         last_name: lastName.trim() || undefined,
         default_address: address.trim() || undefined,
+        date_of_birth: dob.trim() || undefined,
       });
       await refreshProfile();
       showToast({ message: 'Profile saved!', type: 'success' });
@@ -129,6 +132,17 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
           <View style={styles.inputDisabled}>
             <Text style={styles.inputDisabledText}>{phone || '—'}</Text>
           </View>
+
+          <Text style={styles.inputLabel}>Date of Birth</Text>
+          <TextInput
+            style={styles.input}
+            value={dob}
+            onChangeText={setDob}
+            placeholder="YYYY-MM-DD"
+            placeholderTextColor={colors.textMuted}
+            keyboardType="numbers-and-punctuation"
+            maxLength={10}
+          />
 
           <Text style={styles.inputLabel}>Default Delivery Address</Text>
           <TextInput

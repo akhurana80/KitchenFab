@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import type { PoolClient } from "pg";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
+import { awardLoyaltyPoints } from "../services/loyalty.service";
 import { query, transaction } from "../db";
 import { emitOrderUpdate } from "../realtime";
 import { sendPushToUser } from "../services/push.service";
@@ -615,6 +616,11 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
     if (body.status === "delivered" && result.rows[0].driver_id) {
       await recordDriverEarning(result.rows[0].driver_id, routeParam(req.params.id), Number(result.rows[0].total_paise));
     }
+    if (body.status === "delivered" && result.rows[0].customer_id) {
+      const pts = Math.floor(Number(result.rows[0].total_paise) / 1000);
+      if (pts > 0) awardLoyaltyPoints(result.rows[0].customer_id, pts, "order", routeParam(req.params.id), "Delivery completed").catch(() => {});
+      checkAndAwardFirstOrderReferral(result.rows[0].customer_id).catch(() => {});
+    }
     res.json(result.rows[0]);
   } catch (error) {
     next(error);
@@ -721,6 +727,9 @@ orderRoutes.post("/:id/arrived", requireRole("customer"), async (req, res, next)
       }
 
       emitOrderUpdate(order.id, { id: order.id, status: "picked_up" });
+      const pickupPts = Math.floor(Number(order.total_paise) / 1000);
+      if (pickupPts > 0) awardLoyaltyPoints(order.customer_id, pickupPts, "order", order.id, "Pickup collected").catch(() => {});
+      checkAndAwardFirstOrderReferral(order.customer_id).catch(() => {});
       return { statusCode: 200, body: { status: "picked_up", remainingPaise, orderId: order.id } };
     });
 
@@ -1014,6 +1023,9 @@ orderRoutes.post("/:id/pay-bill", requireRole("customer"), async (req, res, next
       }
 
       emitOrderUpdate(order.id, { id: order.id, status: "completed" });
+      const dineInPts = Math.floor(Number(order.total_paise) / 1000);
+      if (dineInPts > 0) awardLoyaltyPoints(order.customer_id, dineInPts, "order", order.id, "Dine-in completed").catch(() => {});
+      checkAndAwardFirstOrderReferral(order.customer_id).catch(() => {});
       return { statusCode: 200, body: { status: "completed", remainingPaise, orderId: order.id } };
     });
     res.status(result.statusCode).json(result.body);
@@ -1083,6 +1095,23 @@ async function recordStatusHistory(orderId: string, status: string, userId: stri
      values ($1, $2::order_status, $3, $4)`,
     [orderId, status, userId, note]
   );
+}
+
+// Award 100 pts to referrer when referred user completes their first order
+async function checkAndAwardFirstOrderReferral(customerId: string) {
+  const { query: q } = await import("../db");
+  const user = await q<{ referred_by: string | null }>(
+    "select referred_by from users where id = $1", [customerId]
+  );
+  const referrerId = user.rows[0]?.referred_by;
+  if (!referrerId) return;
+  const firstOrder = await q<{ count: string }>(
+    `select count(*) from loyalty_points where user_id = $1 and reason = 'order'`, [customerId]
+  );
+  // Only on their very first completed order
+  if (Number(firstOrder.rows[0]?.count ?? 0) !== 1) return;
+  await awardLoyaltyPoints(referrerId, 100, "referral_given", customerId, "Friend completed first order 🎉");
+  await awardLoyaltyPoints(customerId, 50, "referral_received", referrerId, "Welcome bonus from referral 🎉");
 }
 
 async function createRefundForPaidOrder(orderId: string, reason: string) {

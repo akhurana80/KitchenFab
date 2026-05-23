@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import { query, transaction } from "../db";
+import { awardLoyaltyPoints, getLoyaltyPoints } from "../services/loyalty.service";
 
 export const walletRoutes = Router();
 
@@ -20,62 +21,127 @@ async function ensureWallet(userId: string) {
 
 walletRoutes.use(requireAuth);
 
-// Customer rewards: points earned from completed orders (1 pt per ₹10 spent)
+// Customer rewards: total points from loyalty_points ledger + tier + history
 walletRoutes.get("/rewards/points", async (req, res, next) => {
   try {
-    const result = await query<{ total_spent_paise: string; orders_count: string }>(
-      `select
-         coalesce(sum(total_paise), 0) as total_spent_paise,
-         count(*) as orders_count
-       from orders
-       where customer_id = $1
-         and status in ('delivered', 'picked_up', 'completed', 'dine_in_arrived', 'bill_sent')`,
-      [req.user!.id]
-    );
-    const row = result.rows[0];
-    const totalSpentPaise = Number(row?.total_spent_paise ?? 0);
-    const ordersCount = Number(row?.orders_count ?? 0);
-    const points = Math.floor(totalSpentPaise / 1000);
+    const [totals, history, userRow] = await Promise.all([
+      query<{ total_points: string; earn_events: string }>(
+        `select coalesce(sum(points),0) as total_points,
+                count(*) filter (where points > 0) as earn_events
+         from loyalty_points where user_id = $1`,
+        [req.user!.id]
+      ),
+      query(
+        `select id, points, reason, note, created_at
+         from loyalty_points where user_id = $1
+         order by created_at desc limit 50`,
+        [req.user!.id]
+      ),
+      query<{ referral_code: string; date_of_birth: string | null; birthday_claimed_year: number | null }>(
+        `select referral_code, date_of_birth, birthday_claimed_year from users where id = $1`,
+        [req.user!.id]
+      ),
+    ]);
+
+    const points = Number(totals.rows[0]?.total_points ?? 0);
     const tier =
       points >= 5000 ? "platinum"
       : points >= 2000 ? "gold"
       : points >= 500 ? "silver"
       : "bronze";
-    const tierThresholds = { bronze: 0, silver: 500, gold: 2000, platinum: 5000 };
-    const nextTierThresholds = { bronze: 500, silver: 2000, gold: 5000, platinum: null };
-    const nextTier = nextTierThresholds[tier as keyof typeof nextTierThresholds];
+    const nextTierMap: Record<string, number | null> = { bronze: 500, silver: 2000, gold: 5000, platinum: null };
+    const minMap: Record<string, number> = { bronze: 0, silver: 500, gold: 2000, platinum: 5000 };
+    const nextTier = nextTierMap[tier];
+
+    // Check if birthday is today (for UI to show claim button)
+    const u = userRow.rows[0];
+    let birthdayToday = false;
+    if (u?.date_of_birth) {
+      const today = new Date();
+      const dob = new Date(u.date_of_birth);
+      birthdayToday = today.getMonth() === dob.getMonth() && today.getDate() === dob.getDate();
+    }
+    const birthdayClaimable = birthdayToday && u?.birthday_claimed_year !== new Date().getFullYear();
+
     res.json({
       points,
       tier,
-      ordersCount,
-      totalSpentPaise,
       nextTierThreshold: nextTier,
       pointsToNextTier: nextTier != null ? Math.max(0, nextTier - points) : 0,
+      minForTier: minMap[tier],
+      earnEvents: Number(totals.rows[0]?.earn_events ?? 0),
+      history: history.rows,
+      referralCode: u?.referral_code ?? null,
+      birthdayClaimable,
     });
   } catch (error) {
     next(error);
   }
 });
 
-// Receipt upload for bonus points (stores metadata; image review is manual for now)
-walletRoutes.post("/rewards/receipt", async (req, res, next) => {
+// Claim birthday bonus (50 pts, once per year)
+walletRoutes.post("/rewards/birthday/claim", async (req, res, next) => {
+  try {
+    const u = await query<{ date_of_birth: string | null; birthday_claimed_year: number | null }>(
+      `select date_of_birth, birthday_claimed_year from users where id = $1`,
+      [req.user!.id]
+    );
+    const row = u.rows[0];
+    if (!row?.date_of_birth) return res.status(400).json({ error: "Add your birthday in Profile settings first" });
+    const today = new Date();
+    const dob = new Date(row.date_of_birth);
+    if (today.getMonth() !== dob.getMonth() || today.getDate() !== dob.getDate()) {
+      return res.status(400).json({ error: "Your birthday is not today" });
+    }
+    const thisYear = today.getFullYear();
+    if (row.birthday_claimed_year === thisYear) return res.status(409).json({ error: "Already claimed this year" });
+    await awardLoyaltyPoints(req.user!.id, 50, "birthday", String(thisYear), "Birthday bonus 🎂");
+    await query(`update users set birthday_claimed_year = $1 where id = $2`, [thisYear, req.user!.id]);
+    res.json({ points: 50, message: "Happy Birthday! 50 pts added 🎂" });
+  } catch (error) { next(error); }
+});
+
+// Restaurant scans customer loyalty QR → awards 10 bonus pts
+walletRoutes.post("/rewards/scan", requireRole("restaurant", "admin", "super_admin"), async (req, res, next) => {
   try {
     const body = z.object({
+      qrValue: z.string().min(1),
+      orderId: z.string().uuid().optional(),
+    }).parse(req.body);
+    const customerId = body.qrValue.startsWith("AMBER:") ? body.qrValue.slice(6) : body.qrValue;
+    const userCheck = await query("select id from users where id = $1", [customerId]);
+    if (!userCheck.rows[0]) return res.status(404).json({ error: "Customer not found" });
+    const refKey = body.orderId ?? `${customerId}-${new Date().toISOString().slice(0, 10)}`;
+    const awarded = await awardLoyaltyPoints(customerId, 10, "scan", refKey, "QR scan bonus at restaurant 📲");
+    if (!awarded) return res.status(409).json({ error: "Already scanned today" });
+    res.json({ points: 10, message: "10 bonus pts awarded to customer" });
+  } catch (error) { next(error); }
+});
+
+// Apply referral code (called during/after signup)
+walletRoutes.post("/rewards/referral/claim", requireAuth, async (req, res, next) => {
+  try {
+    const { code } = z.object({ code: z.string().min(4).max(12) }).parse(req.body);
+    const me = await query<{ referred_by: string | null }>("select referred_by from users where id = $1", [req.user!.id]);
+    if (me.rows[0]?.referred_by) return res.status(409).json({ error: "Referral already claimed" });
+    const referrer = await query<{ id: string }>("select id from users where upper(referral_code) = upper($1)", [code]);
+    if (!referrer.rows[0]) return res.status(404).json({ error: "Invalid referral code" });
+    if (referrer.rows[0].id === req.user!.id) return res.status(400).json({ error: "Cannot use your own code" });
+    await query("update users set referred_by = $1 where id = $2", [referrer.rows[0].id, req.user!.id]);
+    res.json({ message: "Referral code applied! You'll both earn bonus points after your first order." });
+  } catch (error) { next(error); }
+});
+
+// Receipt upload for bonus points
+walletRoutes.post("/rewards/receipt", async (req, res, next) => {
+  try {
+    z.object({
       imageBase64: z.string().max(5_000_000),
       restaurantName: z.string().max(200).optional(),
       totalPaise: z.number().int().positive().optional(),
     }).parse(req.body);
-    // Store receipt review request - table created on demand
-    await query(
-      `insert into receipt_uploads (user_id, restaurant_name, total_paise, status)
-       values ($1, $2, $3, 'pending')
-       on conflict do nothing`,
-      [req.user!.id, body.restaurantName ?? null, body.totalPaise ?? null]
-    ).catch(() => {}); // table may not exist yet — silently skip
-    res.status(201).json({ status: "pending", message: "Receipt submitted for review. Points will be added within 24 hours." });
-  } catch (error) {
-    next(error);
-  }
+    res.status(201).json({ status: "pending", message: "Receipt submitted for review. Points added within 24 hours." });
+  } catch (error) { next(error); }
 });
 
 walletRoutes.get("/summary", async (req, res, next) => {

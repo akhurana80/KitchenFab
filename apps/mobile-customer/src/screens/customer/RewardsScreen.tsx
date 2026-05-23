@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator, Alert, Image, Pressable, RefreshControl,
-  ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Alert, Clipboard, Image, Pressable, RefreshControl,
+  ScrollView, Share, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -217,7 +217,41 @@ function StatusTab({ rewardsData }: { rewardsData: RewardsPoints | null }) {
           );
         })}
       </View>
+
+      <HistorySection history={rewardsData?.history ?? []} />
     </ScrollView>
+  );
+}
+
+// ── Point history helper ──────────────────────────────────────────────────────
+
+const REASON_LABELS: Record<string, string> = {
+  order: 'Order completed',
+  review: 'Review submitted',
+  scan: 'QR scan at restaurant',
+  birthday: 'Birthday bonus',
+  referral_given: 'Friend joined via referral',
+  referral_received: 'Welcome referral bonus',
+};
+
+function HistorySection({ history }: { history: RewardsPoints['history'] }) {
+  if (!history || history.length === 0) return null;
+  return (
+    <View style={tab.section}>
+      <Text style={tab.sectionTitle}>Points History</Text>
+      {history.map(item => (
+        <View key={item.id} style={tab.historyRow}>
+          <View style={[tab.historyDot, { backgroundColor: item.points > 0 ? colors.success : colors.error }]} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={tab.historyLabel}>{item.note || REASON_LABELS[item.reason] || item.reason}</Text>
+            <Text style={tab.historyDate}>{new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</Text>
+          </View>
+          <Text style={[tab.historyPts, { color: item.points > 0 ? colors.success : colors.error }]}>
+            {item.points > 0 ? '+' : ''}{item.points} pts
+          </Text>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -436,6 +470,7 @@ export default function RewardsScreen() {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [claimingBirthday, setClaimingBirthday] = useState(false);
 
   const load = useCallback(async () => {
     const [rRes, oRes] = await Promise.allSettled([
@@ -461,6 +496,26 @@ export default function RewardsScreen() {
   const tierCfg = TIERS[tier];
   const displayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || 'Member';
   const qrValue = useMemo(() => `AMBER:${userId || 'GUEST'}`, [userId]);
+  const referralCode = rewardsData?.referralCode ?? null;
+  const birthdayClaimable = rewardsData?.birthdayClaimable ?? false;
+
+  async function claimBirthday() {
+    setClaimingBirthday(true);
+    try {
+      const res = await api.claimBirthdayBonus();
+      showToast({ message: res.message, type: 'success' });
+      load();
+    } catch (e) {
+      showToast({ message: e instanceof Error ? e.message : 'Could not claim bonus', type: 'error' });
+    } finally {
+      setClaimingBirthday(false);
+    }
+  }
+
+  function shareReferral() {
+    if (!referralCode) return;
+    Share.share({ message: `Use my referral code ${referralCode} on AmberKitchen and we both get bonus points! 🎉` });
+  }
 
   return (
     <SafeAreaView style={s.root} edges={['top']}>
@@ -469,6 +524,24 @@ export default function RewardsScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
+        {/* ── Birthday banner ── */}
+        {birthdayClaimable && (
+          <Pressable
+            style={s.birthdayBanner}
+            onPress={claimBirthday}
+            disabled={claimingBirthday}
+          >
+            <Text style={s.birthdayEmoji}>🎂</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={s.birthdayTitle}>Happy Birthday! Claim your 50 pts</Text>
+              <Text style={s.birthdaySub}>Tap to collect your annual birthday bonus</Text>
+            </View>
+            {claimingBirthday
+              ? <ActivityIndicator size="small" color={colors.primary} />
+              : <Ionicons name="gift-outline" size={22} color={colors.primary} />}
+          </Pressable>
+        )}
+
         {/* ── QR Card ── */}
         <View style={s.qrCardWrap}>
           <View style={s.qrCard}>
@@ -506,11 +579,19 @@ export default function RewardsScreen() {
                     {rewardsData.pointsToNextTier} to {TIERS[TIER_ORDER[TIER_ORDER.indexOf(tier) + 1]]?.label}
                   </Text>
                 )}
-                {rewardsData?.ordersCount != null && (
+                {(rewardsData?.earnEvents ?? 0) > 0 && (
                   <View style={s.ordersChip}>
                     <Ionicons name="bag-check-outline" size={11} color={colors.textMuted} />
-                    <Text style={s.ordersChipText}>{rewardsData.ordersCount} orders</Text>
+                    <Text style={s.ordersChipText}>{rewardsData!.earnEvents} earn events</Text>
                   </View>
+                )}
+                {referralCode && (
+                  <Pressable style={s.referralRow} onPress={shareReferral}>
+                    <View style={s.referralCodeBox}>
+                      <Text style={s.referralCodeText}>{referralCode}</Text>
+                    </View>
+                    <Ionicons name="share-social-outline" size={14} color={colors.primary} />
+                  </Pressable>
                 )}
               </View>
             </View>
@@ -685,6 +766,17 @@ const tab = StyleSheet.create({
   emptyWrap: { alignItems: 'center', paddingVertical: 60, gap: spacing.md },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
   emptySub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
+
+  // History
+  historyRow: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    backgroundColor: colors.card, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.border, padding: spacing.md,
+  },
+  historyDot: { width: 8, height: 8, borderRadius: 4 },
+  historyLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
+  historyDate: { ...typography.xs, color: colors.textMuted },
+  historyPts: { fontSize: 14, fontWeight: '900' },
 });
 
 // ── Screen styles ────────────────────────────────────────────────────────────
@@ -731,6 +823,25 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.sm, paddingVertical: 3,
   },
   ordersChipText: { ...typography.xs, color: colors.textMuted },
+
+  referralRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
+  referralCodeBox: {
+    backgroundColor: colors.primaryFaded, borderRadius: radius.sm,
+    borderWidth: 1, borderColor: colors.primary,
+    paddingHorizontal: spacing.sm, paddingVertical: 3,
+  },
+  referralCodeText: { fontSize: 13, fontWeight: '900', color: colors.primary, letterSpacing: 1.5 },
+
+  birthdayBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
+    backgroundColor: colors.primaryFaded,
+    borderWidth: 1.5, borderColor: colors.primary,
+    marginHorizontal: spacing.lg, marginTop: spacing.lg,
+    borderRadius: radius.xl, padding: spacing.md,
+  },
+  birthdayEmoji: { fontSize: 28 },
+  birthdayTitle: { fontSize: 14, fontWeight: '800', color: colors.primary },
+  birthdaySub: { ...typography.xs, color: colors.textSub },
 
   tabBarWrap: { backgroundColor: colors.bg, paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   tabBar: {

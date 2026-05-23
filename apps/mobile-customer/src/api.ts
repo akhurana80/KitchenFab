@@ -162,7 +162,7 @@ class ApiClient {
   getProfile() {
     return this.get<UserProfile>('/api/v1/auth/profile');
   }
-  updateProfile(body: Partial<Pick<UserProfile, 'first_name' | 'last_name' | 'default_address'>>) {
+  updateProfile(body: Partial<Pick<UserProfile, 'first_name' | 'last_name' | 'default_address' | 'date_of_birth'>>) {
     return this.patch<UserProfile>('/api/v1/auth/profile', body);
   }
 
@@ -182,6 +182,12 @@ class ApiClient {
   // Rewards
   getRewardsPoints() {
     return this.get<RewardsPoints>('/api/v1/wallet/rewards/points');
+  }
+  claimBirthdayBonus() {
+    return this.post<{ points: number; message: string }>('/api/v1/wallet/rewards/birthday/claim', {});
+  }
+  claimReferralCode(code: string) {
+    return this.post<{ message: string }>('/api/v1/wallet/rewards/referral/claim', { code });
   }
   submitReceipt(body: { imageBase64: string; restaurantName?: string; totalPaise?: number }) {
     return this.post<{ status: string; message: string }>('/api/v1/wallet/rewards/receipt', body);
@@ -316,6 +322,8 @@ export type UserProfile = {
   first_name?: string;
   last_name?: string;
   default_address?: string;
+  date_of_birth?: string;
+  referral_code?: string;
 };
 
 export type CartLine = {
@@ -353,11 +361,22 @@ export type WalletTransaction = {
   created_at: string;
 };
 
+export type PointHistoryItem = {
+  id: string;
+  points: number;
+  reason: string;
+  note?: string;
+  created_at: string;
+};
+
 export type RewardsPoints = {
   points: number;
   tier: 'bronze' | 'silver' | 'gold' | 'platinum';
-  ordersCount: number;
-  totalSpentPaise: number;
   nextTierThreshold: number | null;
   pointsToNextTier: number;
+  minForTier: number;
+  earnEvents: number;
+  history: PointHistoryItem[];
+  referralCode: string | null;
+  birthdayClaimable: boolean;
 };

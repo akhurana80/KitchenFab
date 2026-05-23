@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import { query } from "../db";
+import { awardLoyaltyPoints } from "../services/loyalty.service";
 
 export const marketplaceRoutes = Router();
 
@@ -93,6 +94,7 @@ marketplaceRoutes.post("/restaurants/:restaurantId/reviews", requireRole("custom
        returning *`,
       [routeParam(req.params.restaurantId), req.user!.id, body.orderId ?? null, body.rating, body.comment ?? null]
     );
+    awardLoyaltyPoints(req.user!.id, 10, "review", routeParam(req.params.restaurantId), "Review submitted ⭐").catch(() => {});
     res.status(201).json(result.rows[0]);
   } catch (error) {
     next(error);
