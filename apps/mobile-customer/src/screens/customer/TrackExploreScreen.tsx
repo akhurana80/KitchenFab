@@ -176,15 +176,7 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
                   <Ionicons name="chevron-forward" size={16} color={colors.primary} />
                 </View>
               </View>
-              {activeOrder.estimated_delivery_at && (
-                <View style={s.etaBanner}>
-                  <Ionicons name="time-outline" size={14} color={colors.primary} />
-                  <Text style={s.etaBannerText}>
-                    Est. {activeOrder.order_type === 'pickup' ? 'ready' : 'delivery'}:{' '}
-                    {new Date(activeOrder.estimated_delivery_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
-                  </Text>
-                </View>
-              )}
+              <ActiveOrderFooter order={activeOrder} />
             </Pressable>
           </>
         )}
@@ -300,6 +292,72 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
   );
 }
 
+function fmt(iso: string) {
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+}
+
+function ActiveOrderFooter({ order }: { order: OrderSummary }) {
+  const isDineIn = order.order_type === 'dine_in';
+
+  if (isDineIn) {
+    switch (order.status) {
+      case 'table_requested': {
+        const deadline = order.auto_cancel_at ? fmt(order.auto_cancel_at) : null;
+        return (
+          <View style={[s.etaBanner, s.etaBannerPending]}>
+            <Ionicons name="hourglass-outline" size={14} color={colors.info} />
+            <Text style={[s.etaBannerText, { color: colors.info }]}>
+              Awaiting confirmation{deadline ? ` · must confirm by ${deadline}` : ' · usually within 15 min'}
+            </Text>
+          </View>
+        );
+      }
+      case 'table_confirmed':
+        return (
+          <View style={[s.etaBanner, s.etaBannerSuccess]}>
+            <Ionicons name="checkmark-circle-outline" size={14} color={colors.success} />
+            <Text style={[s.etaBannerText, { color: colors.success }]}>Table confirmed · select your food to pay deposit</Text>
+          </View>
+        );
+      case 'deposit_paid':
+        return (
+          <View style={[s.etaBanner, s.etaBannerSuccess]}>
+            <Ionicons name="shield-checkmark-outline" size={14} color={colors.success} />
+            <Text style={[s.etaBannerText, { color: colors.success }]}>
+              Booking secured{order.scheduled_at ? ` · arrive by ${fmt(order.scheduled_at)}` : ''}
+            </Text>
+          </View>
+        );
+      case 'dine_in_arrived':
+        return (
+          <View style={[s.etaBanner, s.etaBannerSuccess]}>
+            <Ionicons name="restaurant-outline" size={14} color={colors.success} />
+            <Text style={[s.etaBannerText, { color: colors.success }]}>You've arrived · enjoy your meal!</Text>
+          </View>
+        );
+      case 'bill_sent':
+        return (
+          <View style={[s.etaBanner, { backgroundColor: colors.primaryFaded }]}>
+            <Ionicons name="receipt-outline" size={14} color={colors.primary} />
+            <Text style={s.etaBannerText}>Your bill is ready</Text>
+          </View>
+        );
+      default:
+        return null;
+    }
+  }
+
+  if (!order.estimated_delivery_at) return null;
+  return (
+    <View style={s.etaBanner}>
+      <Ionicons name="time-outline" size={14} color={colors.primary} />
+      <Text style={s.etaBannerText}>
+        Est. {order.order_type === 'pickup' ? 'ready' : 'delivery'}: {fmt(order.estimated_delivery_at)}
+      </Text>
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: 40, gap: spacing.lg },
@@ -337,9 +395,12 @@ const s = StyleSheet.create({
   etaBanner: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     backgroundColor: colors.primaryFaded, borderRadius: radius.sm,
+    borderWidth: 1, borderColor: colors.primary + '40',
     padding: spacing.sm,
   },
   etaBannerText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  etaBannerPending: { backgroundColor: colors.infoFaded, borderColor: colors.info },
+  etaBannerSuccess: { backgroundColor: colors.successFaded, borderColor: colors.success },
 
   // Explore mode
   exploreHeader: { gap: 3, marginBottom: -spacing.sm },

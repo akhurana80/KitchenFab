@@ -260,6 +260,8 @@ export type OrderSummary = {
   restaurant_id?: string;
   restaurant_name?: string;
   estimated_delivery_at?: string;
+  auto_cancel_at?: string;
+  scheduled_at?: string;
   created_at?: string;
 };
 
