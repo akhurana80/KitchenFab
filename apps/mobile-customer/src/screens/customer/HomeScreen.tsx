@@ -11,6 +11,7 @@ import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { OfferBannerSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
+import { OfferBanners as SharedOfferBanners, OfferModal as SharedOfferModal } from '../../components/OfferBanners';
 import { CartPreviewSheet } from '../../components/CartPreviewSheet';
 import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
@@ -321,7 +322,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         </View>
 
         {/* Offers hero banners — shown right below mode selector */}
-        <OfferBanners
+        <SharedOfferBanners
           offers={offers}
           loading={loading}
           appliedCoupon={appliedCoupon}
@@ -474,7 +475,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       />
 
       {/* Offer detail modal */}
-      <OfferModal
+      <SharedOfferModal
         offer={selectedOffer}
         isApplied={!!selectedOffer && appliedCoupon === selectedOffer.code}
         onApply={offer => {

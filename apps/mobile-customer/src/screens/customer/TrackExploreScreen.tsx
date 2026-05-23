@@ -8,8 +8,10 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { api, Offer, OrderSummary, TrendingRestaurant } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 import { showToast } from '../../components/Toast';
 import { OrderCardSkeleton, SkeletonBox } from '../../components/Skeleton';
+import { OfferBanners, OfferModal } from '../../components/OfferBanners';
 import { colors, radius, spacing, typography } from '../../theme';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TrackExploreStackParamList } from '../../navigation/types';
@@ -43,9 +45,11 @@ const STATUS_COLOR: Record<string, string> = {
 
 export default function TrackExploreScreen({ navigation }: TrackExploreScreenProps) {
   const { token } = useAuth();
+  const { appliedCoupon, applyCouponCode } = useCart();
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [trending, setTrending] = useState<TrendingRestaurant[]>([]);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [reordering, setReordering] = useState<string | null>(null);
@@ -193,21 +197,16 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
           </View>
         )}
 
-        {/* Offers */}
+        {/* Offers banner */}
         {offers.length > 0 && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Today's Deals</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.offersRow}>
-              {offers.map(o => (
-                <View key={o.id} style={s.offerChip}>
-                  <Ionicons name="pricetag" size={12} color={colors.primary} />
-                  <View>
-                    <Text style={s.offerCode}>{o.code}</Text>
-                    <Text style={s.offerTitle} numberOfLines={1}>{o.title}</Text>
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
+            <OfferBanners
+              offers={offers}
+              loading={false}
+              appliedCoupon={appliedCoupon}
+              onPress={setSelectedOffer}
+            />
           </View>
         )}
 
@@ -286,6 +285,17 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
           )}
         </View>
       </ScrollView>
+
+      <OfferModal
+        offer={selectedOffer}
+        isApplied={!!selectedOffer && appliedCoupon === selectedOffer.code}
+        onApply={offer => {
+          applyCouponCode(offer.code);
+          setSelectedOffer(null);
+          showToast({ message: `Coupon "${offer.code}" applied!`, type: 'success' });
+        }}
+        onClose={() => setSelectedOffer(null)}
+      />
     </SafeAreaView>
   );
 }
@@ -338,16 +348,6 @@ const s = StyleSheet.create({
 
   section: { gap: spacing.sm },
   sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
-
-  offersRow: { gap: spacing.sm },
-  offerChip: {
-    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.primaryFaded, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.primary,
-    padding: spacing.md, minWidth: 160,
-  },
-  offerCode: { fontSize: 13, fontWeight: '900', color: colors.primary },
-  offerTitle: { ...typography.xs, color: colors.textSub, marginTop: 1 },
 
   trendCard: {
     flexDirection: 'row', alignItems: 'center',
