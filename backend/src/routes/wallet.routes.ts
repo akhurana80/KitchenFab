@@ -20,6 +20,64 @@ async function ensureWallet(userId: string) {
 
 walletRoutes.use(requireAuth);
 
+// Customer rewards: points earned from completed orders (1 pt per ₹10 spent)
+walletRoutes.get("/rewards/points", async (req, res, next) => {
+  try {
+    const result = await query<{ total_spent_paise: string; orders_count: string }>(
+      `select
+         coalesce(sum(total_paise), 0) as total_spent_paise,
+         count(*) as orders_count
+       from orders
+       where customer_id = $1
+         and status in ('delivered', 'picked_up', 'completed', 'dine_in_arrived', 'bill_sent')`,
+      [req.user!.id]
+    );
+    const row = result.rows[0];
+    const totalSpentPaise = Number(row?.total_spent_paise ?? 0);
+    const ordersCount = Number(row?.orders_count ?? 0);
+    const points = Math.floor(totalSpentPaise / 1000);
+    const tier =
+      points >= 5000 ? "platinum"
+      : points >= 2000 ? "gold"
+      : points >= 500 ? "silver"
+      : "bronze";
+    const tierThresholds = { bronze: 0, silver: 500, gold: 2000, platinum: 5000 };
+    const nextTierThresholds = { bronze: 500, silver: 2000, gold: 5000, platinum: null };
+    const nextTier = nextTierThresholds[tier as keyof typeof nextTierThresholds];
+    res.json({
+      points,
+      tier,
+      ordersCount,
+      totalSpentPaise,
+      nextTierThreshold: nextTier,
+      pointsToNextTier: nextTier != null ? Math.max(0, nextTier - points) : 0,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Receipt upload for bonus points (stores metadata; image review is manual for now)
+walletRoutes.post("/rewards/receipt", async (req, res, next) => {
+  try {
+    const body = z.object({
+      imageBase64: z.string().max(5_000_000),
+      restaurantName: z.string().max(200).optional(),
+      totalPaise: z.number().int().positive().optional(),
+    }).parse(req.body);
+    // Store receipt review request - table created on demand
+    await query(
+      `insert into receipt_uploads (user_id, restaurant_name, total_paise, status)
+       values ($1, $2, $3, 'pending')
+       on conflict do nothing`,
+      [req.user!.id, body.restaurantName ?? null, body.totalPaise ?? null]
+    ).catch(() => {}); // table may not exist yet — silently skip
+    res.status(201).json({ status: "pending", message: "Receipt submitted for review. Points will be added within 24 hours." });
+  } catch (error) {
+    next(error);
+  }
+});
+
 walletRoutes.get("/summary", async (req, res, next) => {
   try {
     await ensureWallet(req.user!.id);

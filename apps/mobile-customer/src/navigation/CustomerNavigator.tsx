@@ -9,7 +9,7 @@ import type { HomeStackParamList, MainTabParamList, TrackExploreStackParamList }
 import HomeScreen from '../screens/customer/HomeScreen';
 import RestaurantDetailScreen from '../screens/customer/RestaurantDetailScreen';
 import CheckoutScreen from '../screens/customer/CheckoutScreen';
-import WalletScreen from '../screens/customer/WalletScreen';
+import RewardsScreen from '../screens/customer/RewardsScreen';
 import TrackExploreScreen from '../screens/customer/TrackExploreScreen';
 import OrderDetailScreen from '../screens/customer/OrderDetailScreen';
 import ProfileScreen from '../screens/customer/ProfileScreen';
@@ -143,11 +143,12 @@ export function CustomerNavigator() {
 
       <Tab.Screen
         name="WalletTab"
-        component={WalletScreen}
+        component={RewardsScreen}
         options={{
-          tabBarLabel: 'Wallet',
+          tabBarLabel: 'Rewards',
+          tabBarActiveTintColor: colors.primary,
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons name={focused ? 'wallet' : 'wallet-outline'} size={size} color={color} />
+            <Ionicons name={focused ? 'ribbon' : 'ribbon-outline'} size={size} color={color} />
           ),
         }}
       />

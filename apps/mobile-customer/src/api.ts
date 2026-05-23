@@ -178,6 +178,14 @@ class ApiClient {
   getWalletTransactions() {
     return this.get<WalletTransaction[]>('/api/v1/wallet/transactions');
   }
+
+  // Rewards
+  getRewardsPoints() {
+    return this.get<RewardsPoints>('/api/v1/wallet/rewards/points');
+  }
+  submitReceipt(body: { imageBase64: string; restaurantName?: string; totalPaise?: number }) {
+    return this.post<{ status: string; message: string }>('/api/v1/wallet/rewards/receipt', body);
+  }
 }
 
 export const api = new ApiClient();
@@ -343,4 +351,13 @@ export type WalletTransaction = {
   status: string;
   note?: string;
   created_at: string;
+};
+
+export type RewardsPoints = {
+  points: number;
+  tier: 'bronze' | 'silver' | 'gold' | 'platinum';
+  ordersCount: number;
+  totalSpentPaise: number;
+  nextTierThreshold: number | null;
+  pointsToNextTier: number;
 };
