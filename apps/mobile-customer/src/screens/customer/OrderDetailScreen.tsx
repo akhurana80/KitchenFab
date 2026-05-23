@@ -342,10 +342,18 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           )}
         </View>
         <Text style={styles.orderStatus}>{titleCase(order.status === 'on_the_way' ? 'On My Way' : order.status)}</Text>
-        <Text style={styles.orderDate}>{order.estimated_delivery_at
-          ? `Est. ${isPickupOrder(order) ? 'ready' : 'delivery'}: ${formatTime(order.estimated_delivery_at)}`
-          : 'Estimated time not available'}
-        </Text>
+        {isDineInOrder(order) ? (
+          order.status === 'table_requested' && order.created_at ? (
+            <Text style={styles.orderDate}>
+              Awaiting confirmation by {formatTime(new Date(new Date(order.created_at).getTime() + 15 * 60 * 1000).toISOString())}
+            </Text>
+          ) : null
+        ) : (
+          <Text style={styles.orderDate}>{order.estimated_delivery_at
+            ? `Est. ${isPickupOrder(order) ? 'ready' : 'delivery'}: ${formatTime(order.estimated_delivery_at)}`
+            : 'Estimated time not available'}
+          </Text>
+        )}
       </View>
 
       {/* Pickup action buttons */}
