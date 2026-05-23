@@ -9,7 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { OrderCardSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
 import { colors, radius, spacing, typography } from '../../theme';
-import type { OrdersScreenProps } from '../../navigation/types';
+import type { TrackExploreScreenProps } from '../../navigation/types';
 
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
@@ -46,7 +46,7 @@ function isActive(status: string) {
   return !['delivered', 'cancelled'].includes(status.toLowerCase());
 }
 
-export default function OrdersScreen({ navigation }: OrdersScreenProps) {
+export default function OrdersScreen({ navigation }: TrackExploreScreenProps) {
   const { token } = useAuth();
   const [orders, setOrders] = useState<OrderSummary[]>([]);
   const [loading, setLoading] = useState(true);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   KeyboardAvoidingView, Linking, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -44,6 +44,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [pickupInfoVisible, setPickupInfoVisible] = useState(false);
   const [dineInInfoVisible, setDineInInfoVisible] = useState(false);
   const [partySize, setPartySize] = useState(2);
+  const [selectedDate, setSelectedDate] = useState<string>('asap'); // 'asap' or ISO date string
+  const [selectedTime, setSelectedTime] = useState<string | null>(null); // '12:00', '12:30', etc.
   const [address, setAddress] = useState(profile?.default_address ?? '');
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
@@ -59,6 +61,48 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
+
+  const dateSlots = useMemo(() => {
+    const slots = [{ key: 'asap', label: 'Today', sub: 'ASAP' }];
+    const now = new Date();
+    for (let i = 0; i < 6; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() + i);
+      const key = d.toISOString().split('T')[0];
+      const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow'
+        : d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+      slots.push({ key, label, sub: i === 0 ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) });
+    }
+    return slots;
+  }, []);
+
+  const timeSlots = useMemo(() => {
+    if (selectedDate === 'asap') return [];
+    const slots: string[] = [];
+    const now = new Date();
+    const isToday = selectedDate === now.toISOString().split('T')[0];
+    for (let h = 11; h <= 22; h++) {
+      for (const m of [0, 30]) {
+        if (h === 22 && m === 30) continue;
+        const label = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        if (isToday) {
+          const slotTime = new Date();
+          slotTime.setHours(h, m, 0, 0);
+          if (slotTime <= new Date(now.getTime() + 30 * 60000)) continue;
+        }
+        slots.push(label);
+      }
+    }
+    return slots;
+  }, [selectedDate]);
+
+  const scheduledAt = useMemo(() => {
+    if (selectedDate === 'asap' || !selectedTime) return undefined;
+    const [h, m] = selectedTime.split(':').map(Number);
+    const d = new Date(selectedDate);
+    d.setHours(h, m, 0, 0);
+    return d.toISOString();
+  }, [selectedDate, selectedTime]);
 
   function applyCoupon() {
     if (!coupon.trim()) return;
@@ -84,7 +128,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       const order = await api.createOrder({
         restaurantId,
         orderType: orderMode,
-        ...(isDineIn ? { partySize } : {}),
+        ...(isDineIn ? { partySize, ...(scheduledAt ? { scheduledAt } : {}) } : {}),
         ...(!isPickup && !isDineIn ? {
           deliveryAddress: address.trim(),
           deliveryLat: 28.6139,
@@ -114,7 +158,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           ? 'Pickup order placed! Tap "I\'m on my way" when you leave.'
           : (paymentMethod === 'cod' ? 'Order placed! Pay on delivery.' : 'Order placed!');
       showToast({ message: msg, type: 'success', duration: 4000 });
-      navigation.getParent()?.navigate('OrdersTab', {
+      navigation.getParent()?.navigate('TrackExploreTab', {
         screen: 'OrderDetail',
         params: { orderId: order.id },
       });
@@ -200,6 +244,66 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Text style={styles.partySizeHint}>
               <Ionicons name="information-circle-outline" size={12} color={colors.textMuted} /> {partySize} guest{partySize !== 1 ? 's' : ''}
             </Text>
+          </View>
+        )}
+
+        {/* Time slot picker (dine-in only) */}
+        {isDineIn && (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>When would you like to arrive?</Text>
+
+            {/* Date chips */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dateScrollView}>
+              <View style={styles.dateRow}>
+                <Pressable
+                  style={[styles.dateChip, selectedDate === 'asap' && styles.dateChipActive]}
+                  onPress={() => { setSelectedDate('asap'); setSelectedTime(null); }}
+                >
+                  <Text style={[styles.dateChipText, selectedDate === 'asap' && styles.dateChipTextActive]}>ASAP</Text>
+                  <Text style={[styles.dateChipSub, selectedDate === 'asap' && styles.dateChipSubActive]}>Walk in</Text>
+                </Pressable>
+                {dateSlots.slice(1).map(d => (
+                  <Pressable
+                    key={d.key}
+                    style={[styles.dateChip, selectedDate === d.key && styles.dateChipActive]}
+                    onPress={() => { setSelectedDate(d.key); setSelectedTime(null); }}
+                  >
+                    <Text style={[styles.dateChipText, selectedDate === d.key && styles.dateChipTextActive]}>{d.label}</Text>
+                    {d.sub ? <Text style={[styles.dateChipSub, selectedDate === d.key && styles.dateChipSubActive]}>{d.sub}</Text> : null}
+                  </Pressable>
+                ))}
+              </View>
+            </ScrollView>
+
+            {/* Time slots grid */}
+            {selectedDate !== 'asap' && (
+              timeSlots.length === 0 ? (
+                <Text style={styles.noSlotsText}>No available slots for this date</Text>
+              ) : (
+                <View style={styles.timeGrid}>
+                  {timeSlots.map(t => (
+                    <Pressable
+                      key={t}
+                      style={[styles.timeSlot, selectedTime === t && styles.timeSlotActive]}
+                      onPress={() => setSelectedTime(prev => prev === t ? null : t)}
+                    >
+                      <Text style={[styles.timeSlotText, selectedTime === t && styles.timeSlotTextActive]}>{t}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )
+            )}
+
+            {selectedDate === 'asap' && (
+              <Text style={styles.asapHint}>
+                <Ionicons name="information-circle-outline" size={12} color={colors.textMuted} /> Walk in anytime · you have 3 hours after paying deposit
+              </Text>
+            )}
+            {selectedDate !== 'asap' && selectedTime && (
+              <Text style={styles.asapHint}>
+                <Ionicons name="checkmark-circle-outline" size={12} color={colors.info} /> Arriving {selectedTime} · no-show window is 30 min after your slot
+              </Text>
+            )}
           </View>
         )}
 
@@ -310,7 +414,10 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         >
           <Text style={styles.ctaBtnText}>
             {loading ? 'Placing order…'
-              : isDineIn ? `Request Table · ${formatCurrency(depositPaise)} deposit`
+              : isDineIn
+              ? scheduledAt
+                ? `Book ${selectedTime} Table · ${formatCurrency(depositPaise)} deposit`
+                : `Request Table · ${formatCurrency(depositPaise)} deposit`
               : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
               : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
               : `Pay ${formatCurrency(grandTotal)}`}
@@ -575,6 +682,31 @@ const styles = StyleSheet.create({
   pickerOptionLabelPickup: { color: colors.success },
   pickerOptionLabelDineIn: { color: colors.info },
   pickerOptionSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+
+  dateScrollView: { marginHorizontal: -spacing.sm },
+  dateRow: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.sm, paddingBottom: spacing.xs },
+  dateChip: {
+    alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
+    backgroundColor: colors.surface, minWidth: 70,
+  },
+  dateChipActive: { borderColor: colors.info, backgroundColor: colors.infoFaded },
+  dateChipText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  dateChipTextActive: { color: colors.info },
+  dateChipSub: { fontSize: 10, color: colors.textMuted, marginTop: 1 },
+  dateChipSubActive: { color: colors.info },
+  timeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  timeSlot: {
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  timeSlotActive: { borderColor: colors.info, backgroundColor: colors.infoFaded },
+  timeSlotText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  timeSlotTextActive: { color: colors.info },
+  noSlotsText: { fontSize: 13, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.md },
+  asapHint: { fontSize: 11, color: colors.textMuted, marginTop: spacing.xs, lineHeight: 16 },
 
   partySizeRow: {
     flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs,

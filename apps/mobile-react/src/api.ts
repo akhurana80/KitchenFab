@@ -289,6 +289,7 @@ export class ApiClient {
       id: string; status: string; total_paise: number;
       order_type?: 'delivery' | 'pickup' | 'dine_in';
       party_size?: number;
+      scheduled_at?: string;
     }>>(`/api/v1/restaurants/${restaurantId}/orders`, { token });
   }
 

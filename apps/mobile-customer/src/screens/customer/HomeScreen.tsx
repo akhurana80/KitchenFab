@@ -208,7 +208,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     try {
       const res = await api.reorder(orderId);
       showToast({ message: 'Order placed!', type: 'success' });
-      navigation.getParent()?.navigate('OrdersTab', {
+      navigation.getParent()?.navigate('TrackExploreTab', {
         screen: 'OrderDetail',
         params: { orderId: res.id },
       });
@@ -371,7 +371,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         {activeOrder && (
           <Pressable
             style={styles.activeBanner}
-            onPress={() => navigation.getParent()?.navigate('OrdersTab', {
+            onPress={() => navigation.getParent()?.navigate('TrackExploreTab', {
               screen: 'OrderDetail',
               params: { orderId: activeOrder.id },
             })}

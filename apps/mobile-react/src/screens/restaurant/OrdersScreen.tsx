@@ -18,6 +18,7 @@ type Order = {
   id: string; status: string; total_paise: number;
   order_type?: 'delivery' | 'pickup' | 'dine_in';
   party_size?: number;
+  scheduled_at?: string;
 };
 
 export function RestaurantOrdersScreen() {
@@ -105,7 +106,12 @@ export function RestaurantOrdersScreen() {
             <Text style={styles.orderId}>#{shortId}</Text>
             {isDineIn && (
               <View style={styles.dineInBadge}>
-                <Text style={styles.dineInBadgeText}>🍽️ Dine-In{item.party_size ? ` · ${item.party_size}p` : ""}</Text>
+                <Text style={styles.dineInBadgeText}>
+                  🍽️ Dine-In{item.party_size ? ` · ${item.party_size}p` : ""}
+                  {item.scheduled_at
+                    ? ` · ${new Date(item.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}`
+                    : " · ASAP"}
+                </Text>
               </View>
             )}
           </View>

@@ -1,21 +1,23 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Pressable, View, Text } from 'react-native';
+import { Animated, Pressable, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '../theme';
-import type { HomeStackParamList, MainTabParamList, OrdersStackParamList } from './types';
+import type { HomeStackParamList, MainTabParamList, TrackExploreStackParamList } from './types';
 
 import HomeScreen from '../screens/customer/HomeScreen';
 import RestaurantDetailScreen from '../screens/customer/RestaurantDetailScreen';
 import CheckoutScreen from '../screens/customer/CheckoutScreen';
-import OrdersScreen from '../screens/customer/OrdersScreen';
+import DineInScreen from '../screens/customer/DineInScreen';
+import TrackExploreScreen from '../screens/customer/TrackExploreScreen';
 import OrderDetailScreen from '../screens/customer/OrderDetailScreen';
 import ProfileScreen from '../screens/customer/ProfileScreen';
 import { useCart } from '../context/CartContext';
+import { useActiveOrder } from '../hooks/useActiveOrder';
 
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
-const OrdersStack = createNativeStackNavigator<OrdersStackParamList>();
+const TrackExploreStack = createNativeStackNavigator<TrackExploreStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const stackScreenOptions = {
@@ -37,18 +39,18 @@ function HomeStackNavigator() {
   );
 }
 
-function OrdersStackNavigator() {
+function TrackExploreStackNavigator() {
   return (
-    <OrdersStack.Navigator screenOptions={stackScreenOptions}>
-      <OrdersStack.Screen name="Orders" component={OrdersScreen} options={{ headerShown: false }} />
-      <OrdersStack.Screen
+    <TrackExploreStack.Navigator screenOptions={stackScreenOptions}>
+      <TrackExploreStack.Screen name="TrackExplore" component={TrackExploreScreen} options={{ headerShown: false }} />
+      <TrackExploreStack.Screen
         name="OrderDetail"
         component={OrderDetailScreen}
         options={({ navigation }) => ({
           title: 'Order Details',
           headerLeft: () => (
             <Pressable
-              onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Orders')}
+              onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('TrackExplore')}
               hitSlop={12}
               style={{ paddingRight: 8 }}
             >
@@ -57,7 +59,7 @@ function OrdersStackNavigator() {
           ),
         })}
       />
-    </OrdersStack.Navigator>
+    </TrackExploreStack.Navigator>
   );
 }
 
@@ -74,8 +76,33 @@ function CartBadge({ count }: { count: number }) {
   );
 }
 
+function LiveDot() {
+  const scaleAnim = React.useRef(new Animated.Value(1)).current;
+  React.useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scaleAnim, { toValue: 1.8, duration: 800, useNativeDriver: true }),
+        Animated.timing(scaleAnim, { toValue: 1, duration: 800, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [scaleAnim]);
+
+  return (
+    <View style={{ position: 'absolute', top: -2, right: -6, width: 10, height: 10, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{
+        position: 'absolute', width: 10, height: 10, borderRadius: 5,
+        backgroundColor: 'rgba(245,158,11,0.4)', transform: [{ scale: scaleAnim }],
+      }} />
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary }} />
+    </View>
+  );
+}
+
 export function CustomerNavigator() {
   const { totalItems } = useCart();
+  const { hasActiveOrder } = useActiveOrder();
 
   return (
     <Tab.Navigator
@@ -100,7 +127,6 @@ export function CustomerNavigator() {
         listeners={({ navigation }) => ({
           tabPress: (e) => {
             e.preventDefault();
-            // Always land on the root Home screen, not the last stack position
             (navigation as any).navigate('HomeTab', { screen: 'Home' });
           },
         })}
@@ -108,41 +134,59 @@ export function CustomerNavigator() {
           tabBarLabel: 'Home',
           tabBarIcon: ({ color, size, focused }) => (
             <View>
-              <Ionicons
-                name={focused ? 'restaurant' : 'restaurant-outline'}
-                size={size}
-                color={color}
-              />
+              <Ionicons name={focused ? 'restaurant' : 'restaurant-outline'} size={size} color={color} />
               <CartBadge count={totalItems} />
             </View>
           ),
         }}
       />
+
       <Tab.Screen
-        name="OrdersTab"
-        component={OrdersStackNavigator}
+        name="DineInTab"
+        component={DineInScreen}
         options={{
-          tabBarLabel: 'Orders',
+          tabBarLabel: 'Dine-In',
+          tabBarActiveTintColor: colors.info,
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'receipt' : 'receipt-outline'}
-              size={size}
-              color={color}
-            />
+            <Ionicons name={focused ? 'restaurant' : 'restaurant-outline'} size={size} color={focused ? colors.info : color} />
           ),
         }}
       />
+
+      <Tab.Screen
+        name="TrackExploreTab"
+        component={TrackExploreStackNavigator}
+        listeners={({ navigation }) => ({
+          tabPress: (e) => {
+            e.preventDefault();
+            (navigation as any).navigate('TrackExploreTab', { screen: 'TrackExplore' });
+          },
+        })}
+        options={{
+          tabBarLabel: hasActiveOrder ? 'Track' : 'Explore',
+          tabBarActiveTintColor: hasActiveOrder ? colors.primary : colors.info,
+          tabBarIcon: ({ color, size, focused }) => (
+            <View>
+              <Ionicons
+                name={hasActiveOrder
+                  ? (focused ? 'navigate' : 'navigate-outline')
+                  : (focused ? 'compass' : 'compass-outline')}
+                size={size}
+                color={hasActiveOrder ? (focused ? colors.primary : colors.textMuted) : color}
+              />
+              {hasActiveOrder && <LiveDot />}
+            </View>
+          ),
+        }}
+      />
+
       <Tab.Screen
         name="ProfileTab"
         component={ProfileScreen}
         options={{
           tabBarLabel: 'Profile',
           tabBarIcon: ({ color, size, focused }) => (
-            <Ionicons
-              name={focused ? 'person' : 'person-outline'}
-              size={size}
-              color={color}
-            />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={size} color={color} />
           ),
         }}
       />

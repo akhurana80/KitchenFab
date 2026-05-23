@@ -83,6 +83,7 @@ class ApiClient {
     restaurantId: string;
     orderType?: 'delivery' | 'pickup' | 'dine_in';
     partySize?: number;
+    scheduledAt?: string;
     deliveryAddress?: string;
     deliveryLat?: number;
     deliveryLng?: number;
@@ -244,6 +245,7 @@ export type OrderDetail = OrderSummary & {
   table_confirmed_at?: string;
   deposit_paid_at?: string;
   dine_in_arrived_at?: string;
+  scheduled_at?: string;
   no_show_expires_at?: string;
   bill_sent_at?: string;
   bill_extra_paise?: number;

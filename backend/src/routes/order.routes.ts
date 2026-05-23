@@ -113,6 +113,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       restaurantId: z.string().uuid(),
       orderType: z.enum(["delivery", "pickup", "dine_in"]).default("delivery"),
       partySize: z.number().int().min(1).max(20).optional(),
+      scheduledAt: z.string().datetime().optional(),
       deliveryAddress: z.string().min(5).optional(),
       deliveryLat: z.number().optional(),
       deliveryLng: z.number().optional(),
@@ -157,9 +158,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
            customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
            tax_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
-           party_size, auto_cancel_at, estimated_delivery_at
+           party_size, scheduled_at, auto_cancel_at, estimated_delivery_at
          )
-         values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15,
+         values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
            now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
@@ -178,6 +179,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           body.deliveryLat ?? null,
           body.deliveryLng ?? null,
           body.partySize ?? null,
+          body.scheduledAt ?? null,
         ]
       );
 
@@ -196,10 +198,13 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           [body.restaurantId]
         );
         if (restaurant.rows[0]?.owner_id) {
+          const slotLabel = body.scheduledAt
+            ? new Date(body.scheduledAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
+            : "ASAP";
           sendPushToUser(
             restaurant.rows[0].owner_id,
             "New Dine-In Request!",
-            `Party of ${body.partySize} has requested a table. Confirm or decline within 15 min.`,
+            `Party of ${body.partySize} — arrival ${slotLabel}. Confirm or decline within 15 min.`,
             { orderId: order.rows[0].id, type: "dine_in_table_request" }
           ).catch(() => {});
         }
@@ -822,9 +827,9 @@ orderRoutes.post("/:id/pay-deposit", requireRole("customer"), async (req, res, n
   try {
     const result = await transaction(async client => {
       const current = await client.query<{
-        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string; total_paise: number;
+        id: string; customer_id: string; restaurant_id: string; order_type: string; status: string; total_paise: number; scheduled_at: string | null;
       }>(
-        "select id, customer_id, restaurant_id, order_type, status, total_paise from orders where id = $1 for update",
+        "select id, customer_id, restaurant_id, order_type, status, total_paise, scheduled_at from orders where id = $1 for update",
         [req.params.id]
       );
       const order = current.rows[0];
@@ -836,9 +841,15 @@ orderRoutes.post("/:id/pay-deposit", requireRole("customer"), async (req, res, n
       const depositPaise = Math.round(Number(order.total_paise) / 2);
       const remainingPaise = Number(order.total_paise) - depositPaise;
 
+      // If customer booked a time slot, no-show window = slot + 30 min (tighter)
+      // If ASAP booking, keep the 3-hour window from now
+      const noShowExpiresAt = order.scheduled_at
+        ? `'${order.scheduled_at}'::timestamptz + interval '30 minutes'`
+        : `now() + interval '3 hours'`;
+
       await client.query(
         `update orders set status = 'deposit_paid', deposit_paid_at = now(),
-           no_show_expires_at = now() + interval '3 hours', updated_at = now() where id = $1`,
+           no_show_expires_at = ${noShowExpiresAt}, updated_at = now() where id = $1`,
         [order.id]
       );
       await client.query(

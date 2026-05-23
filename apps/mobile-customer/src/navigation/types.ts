@@ -17,20 +17,21 @@ export type HomeStackParamList = {
   Checkout: undefined;
 };
 
-export type OrdersStackParamList = {
-  Orders: undefined;
+export type TrackExploreStackParamList = {
+  TrackExplore: undefined;
   OrderDetail: { orderId: string };
 };
 
 export type MainTabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
-  OrdersTab: NavigatorScreenParams<OrdersStackParamList> | undefined;
+  DineInTab: undefined;
+  TrackExploreTab: NavigatorScreenParams<TrackExploreStackParamList> | undefined;
   ProfileTab: undefined;
 };
 
 export type HomeScreenProps = NativeStackScreenProps<HomeStackParamList, 'Home'>;
 export type RestaurantDetailScreenProps = NativeStackScreenProps<HomeStackParamList, 'RestaurantDetail'>;
 export type CheckoutScreenProps = NativeStackScreenProps<HomeStackParamList, 'Checkout'>;
-export type OrdersScreenProps = NativeStackScreenProps<OrdersStackParamList, 'Orders'>;
-export type OrderDetailScreenProps = NativeStackScreenProps<OrdersStackParamList, 'OrderDetail'>;
+export type TrackExploreScreenProps = NativeStackScreenProps<TrackExploreStackParamList, 'TrackExplore'>;
+export type OrderDetailScreenProps = NativeStackScreenProps<TrackExploreStackParamList, 'OrderDetail'>;
 export type ProfileScreenProps = BottomTabScreenProps<MainTabParamList, 'ProfileTab'>;
