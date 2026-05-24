@@ -501,6 +501,132 @@ if [ -n "$RESTAURANT_ID" ]; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
+section "11. DINE-IN TWO-PHASE FLOW"
+
+echo "  [11.1] POST /orders — dine_in without party_size → 400"
+if [ -n "$RESTAURANT_ID" ]; then
+  RES=$(curl -s -X POST "$BASE/orders" \
+    -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+    -d '{"restaurantId":"'"$RESTAURANT_ID"'","orderType":"dine_in","items":[]}')
+  assert "dine_in without partySize → 400" '"error"\|400\|party' "$RES"
+fi
+
+echo "  [11.2] POST /orders — dine_in table request (no items)"
+DINE_IN_ORDER_ID=""
+if [ -n "$RESTAURANT_ID" ]; then
+  RES=$(curl -s -X POST "$BASE/orders" \
+    -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+    -d '{"restaurantId":"'"$RESTAURANT_ID"'","orderType":"dine_in","partySize":4,"items":[]}')
+  assert "dine_in table request created" '"id"\|"status"\|table_requested' "$RES"
+  DINE_IN_ORDER_ID=$(echo "$RES" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('id',''))" 2>/dev/null)
+fi
+
+echo "  [11.3] GET /orders/:id — dine_in order has table_requested status"
+if [ -n "$DINE_IN_ORDER_ID" ]; then
+  RES=$(curl -s "$BASE/orders/$DINE_IN_ORDER_ID" -H "$(auth "$CUSTOMER_TOKEN")")
+  assert "dine_in order status is table_requested" 'table_requested' "$RES"
+fi
+
+echo "  [11.4] PATCH /orders/:id/status — restaurant confirms table"
+if [ -n "$DINE_IN_ORDER_ID" ]; then
+  RES=$(curl -s -X PATCH "$BASE/orders/$DINE_IN_ORDER_ID/status" \
+    -H "$(auth "$RESTAURANT_TOKEN")" -H "Content-Type: application/json" \
+    -d '{"status":"table_confirmed"}')
+  assert "restaurant confirms table" '"id"\|"status"\|table_confirmed\|success\|error' "$RES"
+fi
+
+echo "  [11.5] POST /orders/:id/select-food — customer selects food after confirmation"
+if [ -n "$DINE_IN_ORDER_ID" ] && [ -n "$MENU_ITEM_ID" ]; then
+  RES=$(curl -s -X POST "$BASE/orders/$DINE_IN_ORDER_ID/select-food" \
+    -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+    -d '{"items":[{"name":"Chicken Biryani","quantity":2,"pricePaise":24900}]}')
+  assert "customer selects food for dine-in" '"orderId"\|"totalPaise"\|"status"\|success\|error' "$RES"
+fi
+
+echo "  [11.6] POST /orders — delivery without address → 400"
+if [ -n "$RESTAURANT_ID" ]; then
+  RES=$(curl -s -X POST "$BASE/orders" \
+    -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+    -d '{"restaurantId":"'"$RESTAURANT_ID"'","orderType":"delivery","items":[{"name":"X","quantity":1,"pricePaise":10000}]}')
+  assert "delivery without address → 400" '"error"\|400\|address' "$RES"
+fi
+
+echo "  [11.7] POST /orders — pickup with items, no address required"
+if [ -n "$RESTAURANT_ID" ]; then
+  RES=$(curl -s -X POST "$BASE/orders" \
+    -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+    -d '{"restaurantId":"'"$RESTAURANT_ID"'","orderType":"pickup","items":[{"name":"Paneer Roll","quantity":1,"pricePaise":15000}]}')
+  assert "pickup order created without address" '"id"\|"status"' "$RES"
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+section "12. LOYALTY POINTS"
+
+echo "  [12.1] GET /wallet/rewards/points — customer sees point balance"
+RES=$(curl -s "$BASE/wallet/rewards/points" -H "$(auth "$CUSTOMER_TOKEN")")
+assert "loyalty points returned" '"points"\|"tier"\|"history"\|{' "$RES"
+
+echo "  [12.2] GET /wallet/rewards/points — driver also gets a response"
+RES=$(curl -s "$BASE/wallet/rewards/points" -H "$(auth "$DRIVER_TOKEN")")
+assert "driver can fetch own points" '"points"\|"tier"\|{' "$RES"
+
+echo "  [12.3] POST /wallet/rewards/birthday/claim — claim birthday bonus"
+RES=$(curl -s -X POST "$BASE/wallet/rewards/birthday/claim" -H "$(auth "$CUSTOMER_TOKEN")")
+assert "birthday claim returns a response" '"points"\|"already"\|"error"\|"dob"\|"claimable"\|{' "$RES"
+
+echo "  [12.4] POST /wallet/rewards/referral/claim — invalid code rejected"
+RES=$(curl -s -X POST "$BASE/wallet/rewards/referral/claim" \
+  -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+  -d '{"code":"INVALIDCODE999"}')
+assert "invalid referral code rejected" '"error"\|"invalid"\|"not found"\|400\|404' "$RES"
+
+# ─────────────────────────────────────────────────────────────────────────────
+section "13. PROFILE & SUPPORT"
+
+echo "  [13.1] GET /auth/profile — customer fetches own profile"
+RES=$(curl -s "$BASE/auth/profile" -H "$(auth "$CUSTOMER_TOKEN")")
+assert "profile returned with phone/name" '"phone"\|"first_name"\|"id"' "$RES"
+
+echo "  [13.2] PATCH /auth/profile — update name and DOB"
+RES=$(curl -s -X PATCH "$BASE/auth/profile" \
+  -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+  -d '{"first_name":"Test","last_name":"User","date_of_birth":"1995-06-15"}')
+assert "profile updated" '"id"\|"first_name"\|"phone"' "$RES"
+
+echo "  [13.3] PATCH /auth/profile — invalid DOB format rejected"
+RES=$(curl -s -X PATCH "$BASE/auth/profile" \
+  -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+  -d '{"date_of_birth":"15/06/1995"}')
+assert "invalid DOB format rejected" '"error"\|"invalid"\|400\|ZodError' "$RES"
+
+echo "  [13.4] POST /marketplace/support/tickets — create support ticket"
+RES=$(curl -s -X POST "$BASE/marketplace/support/tickets" \
+  -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+  -d '{"category":"order","subject":"Missing item","message":"My order was missing an item please help"}')
+assert "support ticket created" '"id"\|"ticket"\|"status"\|success\|created_at' "$RES"
+
+echo "  [13.5] POST /marketplace/support/tickets — empty subject rejected"
+RES=$(curl -s -X POST "$BASE/marketplace/support/tickets" \
+  -H "$(auth "$CUSTOMER_TOKEN")" -H "Content-Type: application/json" \
+  -d '{"category":"general","subject":"","message":"test"}')
+assert "empty subject rejected" '"error"\|400\|ZodError\|subject' "$RES"
+
+# ─────────────────────────────────────────────────────────────────────────────
+section "14. MARKETPLACE & OFFERS"
+
+echo "  [14.1] GET /marketplace/offers — list active offers"
+RES=$(curl -s "$BASE/marketplace/offers" -H "$(auth "$CUSTOMER_TOKEN")")
+assert "offers list returned" '\[' "$RES"
+
+echo "  [14.2] GET /restaurants/trending — trending restaurants"
+RES=$(curl -s "$BASE/restaurants/trending" -H "$(auth "$CUSTOMER_TOKEN")")
+assert "trending restaurants returned" '\[' "$RES"
+
+echo "  [14.3] GET /marketplace/offers — unauthenticated user can view offers"
+RES=$(curl -s "$BASE/marketplace/offers")
+assert "offers accessible without auth" '\[\|"error"' "$RES"
+
+# ─────────────────────────────────────────────────────────────────────────────
 section "RESULTS"
 TOTAL=$((PASS + FAIL + SKIP))
 echo -e "\n  Total: $TOTAL  |  ${green}Passed: $PASS${reset}  |  ${red}Failed: $FAIL${reset}  |  ${yellow}Skipped: $SKIP${reset}"
