@@ -11,10 +11,42 @@ import {
 } from "react-native";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
-import { formatCurrency, TEAL, titleCase, useOperation } from "../../utils";
+import { formatCurrency, titleCase, useOperation } from "../../utils";
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
 type Earnings = { orders: string; gross_paise: string; estimated_payout_paise: string };
+
+function digitsOnly(v: string) { return v.replace(/\D/g, ""); }
+function alphaNum(v: string) { return v.replace(/[^a-zA-Z0-9]/g, "").toUpperCase(); }
+
+type FieldErrors = {
+  name?: string; address?: string; phone?: string;
+  fssai?: string; gst?: string; bank?: string;
+};
+
+function validate(fields: {
+  restaurantName: string; restaurantAddress: string; contactPhone: string;
+  fssaiLicense: string; gstNumber: string; bankAccountLast4: string;
+}): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!fields.restaurantName.trim()) errors.name = "Restaurant name is required";
+  if (!fields.restaurantAddress.trim()) errors.address = "Address is required";
+  const digits = digitsOnly(fields.contactPhone);
+  if (!digits) errors.phone = "Phone number is required";
+  else if (digits.length !== 10) errors.phone = "Enter a valid 10-digit number";
+  if (fields.fssaiLicense.trim() && fields.fssaiLicense.trim().length !== 14)
+    errors.fssai = "FSSAI license must be 14 digits";
+  if (fields.gstNumber.trim() && fields.gstNumber.trim().length !== 15)
+    errors.gst = "GST number must be 15 characters";
+  if (fields.bankAccountLast4.trim() && fields.bankAccountLast4.trim().length !== 4)
+    errors.bank = "Enter exactly 4 digits";
+  return errors;
+}
+
+function FieldError({ msg }: { msg?: string }) {
+  if (!msg) return null;
+  return <Text style={styles.fieldError}>{msg}</Text>;
+}
 
 export function RestaurantProfileScreen() {
   const { token, logout } = useAuth();
@@ -30,13 +62,12 @@ export function RestaurantProfileScreen() {
   const [fssaiLicense, setFssaiLicense] = useState("");
   const [gstNumber, setGstNumber] = useState("");
   const [bankAccountLast4, setBankAccountLast4] = useState("");
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [submitted, setSubmitted] = useState(false);
 
   const load = useCallback(async () => {
     const restaurants = await run("Loading restaurant", () => api.myRestaurants(token));
-    if (!restaurants || restaurants.length === 0) {
-      setRestaurant(null);
-      return;
-    }
+    if (!restaurants || restaurants.length === 0) { setRestaurant(null); return; }
     const r = restaurants[0];
     setRestaurant(r);
     const earningsResult = await run("Loading earnings", () => api.restaurantEarnings(token, r.id));
@@ -45,18 +76,23 @@ export function RestaurantProfileScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
+  function revalidate(overrides: Partial<typeof errors> = {}) {
+    if (!submitted) return;
+    setErrors(validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountLast4, ...overrides }));
+  }
+
   async function handleOnboard() {
-    if (!restaurantName.trim()) { Alert.alert("Required", "Restaurant name is required."); return; }
-    if (!restaurantAddress.trim()) { Alert.alert("Required", "Address is required."); return; }
-    const digits = contactPhone.replace(/\D/g, "");
-    if (digits.length < 10) { Alert.alert("Invalid phone", "Enter a valid 10-digit phone number."); return; }
+    setSubmitted(true);
+    const errs = validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountLast4 });
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
 
     await run("Submitting onboarding", async () => {
       await api.onboardRestaurant(token, {
         name: restaurantName.trim(),
         address: restaurantAddress.trim(),
         contactName: restaurantName.trim(),
-        contactPhone: contactPhone.trim(),
+        contactPhone: digitsOnly(contactPhone),
         cuisineType: cuisineType.trim() || "Multi-cuisine",
         fssaiLicense: fssaiLicense.trim() || undefined,
         gstNumber: gstNumber.trim() || undefined,
@@ -67,24 +103,103 @@ export function RestaurantProfileScreen() {
   }
 
   const approvalColor = (s: string) =>
-    s === "approved" ? "#22c55e" : s === "rejected" ? "#ef4444" : "#f59e0b";
+    s === "approved" ? "#34C759" : s === "rejected" ? "#FF3B30" : "#FF9F0A";
 
   if (restaurant === undefined || loading) {
-    return <View style={styles.centered}><ActivityIndicator color="#E23744" size="large" /></View>;
+    return <View style={styles.centered}><ActivityIndicator color="#FF3B30" size="large" /></View>;
   }
 
   if (restaurant === null) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>Register Restaurant</Text>
+        <Text style={styles.subheading}>Fill in your details to start receiving orders</Text>
 
-        <Field label="Restaurant Name *" value={restaurantName} onChangeText={setRestaurantName} placeholder="e.g. Spice Garden" />
-        <Field label="Address *" value={restaurantAddress} onChangeText={setRestaurantAddress} placeholder="Full street address" />
-        <Field label="Contact Phone *" value={contactPhone} onChangeText={setContactPhone} placeholder="+91 XXXXXXXXXX" keyboardType="phone-pad" />
-        <Field label="Cuisine Type" value={cuisineType} onChangeText={setCuisineType} placeholder="e.g. North Indian" />
-        <Field label="FSSAI License (optional)" value={fssaiLicense} onChangeText={setFssaiLicense} placeholder="License number" />
-        <Field label="GST Number (optional)" value={gstNumber} onChangeText={setGstNumber} placeholder="GST number" />
-        <Field label="Bank Account Last 4 (optional)" value={bankAccountLast4} onChangeText={setBankAccountLast4} placeholder="XXXX" keyboardType="number-pad" maxLength={4} />
+        <Field
+          label="Restaurant Name *"
+          value={restaurantName}
+          onChangeText={v => { setRestaurantName(v); revalidate(); }}
+          placeholder="e.g. Spice Garden"
+          maxLength={80}
+          error={errors.name}
+        />
+        <Field
+          label="Address *"
+          value={restaurantAddress}
+          onChangeText={v => { setRestaurantAddress(v); revalidate(); }}
+          placeholder="Full street address with city"
+          maxLength={200}
+          error={errors.address}
+        />
+
+        <Text style={styles.label}>Contact Phone *</Text>
+        <View style={[styles.phoneRow, errors.phone && styles.phoneRowError]}>
+          <Text style={styles.countryCode}>+91</Text>
+          <TextInput
+            style={styles.phoneInput}
+            value={contactPhone}
+            onChangeText={v => {
+              const d = digitsOnly(v);
+              setContactPhone(d);
+              if (submitted) setErrors(e => ({ ...e, phone: validate({ restaurantName, restaurantAddress, contactPhone: d, fssaiLicense, gstNumber, bankAccountLast4 }).phone }));
+            }}
+            placeholder="9999000002"
+            placeholderTextColor="#555"
+            keyboardType="number-pad"
+            maxLength={10}
+          />
+          {contactPhone.length > 0 && <Text style={styles.phoneCount}>{contactPhone.length}/10</Text>}
+        </View>
+        <FieldError msg={errors.phone} />
+
+        <Field
+          label="Cuisine Type"
+          value={cuisineType}
+          onChangeText={setCuisineType}
+          placeholder="e.g. North Indian, South Indian"
+          maxLength={60}
+        />
+        <Field
+          label="FSSAI License (optional — 14 digits)"
+          value={fssaiLicense}
+          onChangeText={v => {
+            const d = digitsOnly(v);
+            setFssaiLicense(d);
+            if (submitted) setErrors(e => ({ ...e, fssai: validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense: d, gstNumber, bankAccountLast4 }).fssai }));
+          }}
+          placeholder="12345678901234"
+          keyboardType="number-pad"
+          maxLength={14}
+          error={errors.fssai}
+          hint={fssaiLicense.length > 0 ? `${fssaiLicense.length}/14` : undefined}
+        />
+        <Field
+          label="GST Number (optional — 15 chars)"
+          value={gstNumber}
+          onChangeText={v => {
+            const an = alphaNum(v);
+            setGstNumber(an);
+            if (submitted) setErrors(e => ({ ...e, gst: validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber: an, bankAccountLast4 }).gst }));
+          }}
+          placeholder="22AAAAA0000A1Z5"
+          autoCapitalize="characters"
+          maxLength={15}
+          error={errors.gst}
+          hint={gstNumber.length > 0 ? `${gstNumber.length}/15` : undefined}
+        />
+        <Field
+          label="Bank Account Last 4 (optional)"
+          value={bankAccountLast4}
+          onChangeText={v => {
+            const d = digitsOnly(v);
+            setBankAccountLast4(d);
+            if (submitted) setErrors(e => ({ ...e, bank: validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountLast4: d }).bank }));
+          }}
+          placeholder="XXXX"
+          keyboardType="number-pad"
+          maxLength={4}
+          error={errors.bank}
+        />
 
         <Pressable style={styles.submitBtn} onPress={handleOnboard}>
           <Text style={styles.submitBtnText}>Submit for Approval</Text>
@@ -102,11 +217,11 @@ export function RestaurantProfileScreen() {
       <View style={styles.profileCard}>
         <Text style={styles.restaurantName}>{restaurant.name}</Text>
         <View style={styles.badgeRow}>
-          <View style={[styles.badge, { backgroundColor: approvalColor(restaurant.approval_status) }]}>
-            <Text style={styles.badgeText}>{titleCase(restaurant.approval_status)}</Text>
+          <View style={[styles.badge, { backgroundColor: approvalColor(restaurant.approval_status) + "25", borderColor: approvalColor(restaurant.approval_status) + "60", borderWidth: 1 }]}>
+            <Text style={[styles.badgeText, { color: approvalColor(restaurant.approval_status) }]}>{titleCase(restaurant.approval_status)}</Text>
           </View>
-          <View style={[styles.badge, { backgroundColor: "#334155" }]}>
-            <Text style={styles.badgeText}>{titleCase(restaurant.onboarding_status)}</Text>
+          <View style={[styles.badge, { backgroundColor: "#1E1E1E", borderColor: "#333", borderWidth: 1 }]}>
+            <Text style={[styles.badgeText, { color: "#8E8E93" }]}>{titleCase(restaurant.onboarding_status)}</Text>
           </View>
         </View>
       </View>
@@ -129,11 +244,20 @@ export function RestaurantProfileScreen() {
   );
 }
 
-function Field({ label, ...props }: { label: string } & React.ComponentProps<typeof TextInput>) {
+function Field({ label, error, hint, ...props }: {
+  label: string; error?: string; hint?: string;
+} & React.ComponentProps<typeof TextInput>) {
   return (
     <>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} placeholderTextColor="#555" {...props} />
+      <TextInput
+        style={[styles.input, error && styles.inputError]}
+        placeholderTextColor="#555"
+        autoCorrect={false}
+        {...props}
+      />
+      {hint && !error && <Text style={styles.hint}>{hint}</Text>}
+      {error && <Text style={styles.fieldError}>{error}</Text>}
     </>
   );
 }
@@ -142,69 +266,58 @@ function EarningsRow({ label, value, highlight }: { label: string; value: string
   return (
     <View style={styles.earningsRow}>
       <Text style={styles.earningsLabel}>{label}</Text>
-      <Text style={[styles.earningsValue, highlight && { color: "#22c55e" }]}>{value}</Text>
+      <Text style={[styles.earningsValue, highlight && { color: "#34C759" }]}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: "#0A0A0A" },
   content: { padding: 16, paddingBottom: 40 },
-  centered: { flex: 1, backgroundColor: "#0f0f0f", justifyContent: "center", alignItems: "center" },
-  heading: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 20 },
-  label: { color: "#aaa", fontSize: 13, marginBottom: 6 },
+  centered: { flex: 1, backgroundColor: "#0A0A0A", justifyContent: "center", alignItems: "center" },
+  heading: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 4, letterSpacing: -0.5 },
+  subheading: { color: "#8E8E93", fontSize: 13, marginBottom: 24 },
+  label: { color: "#8E8E93", fontSize: 12, fontWeight: "600", marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.5 },
   input: {
-    backgroundColor: "#1a1a1a",
+    backgroundColor: "#141414",
     color: "#fff",
-    borderRadius: 8,
+    borderRadius: 10,
     paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingVertical: 12,
     fontSize: 15,
     borderWidth: 1,
     borderColor: "#2a2a2a",
-    marginBottom: 14,
+    marginBottom: 4,
   },
-  submitBtn: { backgroundColor: "#E23744", borderRadius: 8, paddingVertical: 14, alignItems: "center", marginTop: 4, marginBottom: 12 },
-  submitBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  profileCard: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
-  restaurantName: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 12 },
-  badgeRow: { flexDirection: "row", gap: 8 },
-  badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#fff", fontSize: 11, fontWeight: "600" },
-  sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
-  earningsCard: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
-  earningsRow: {
+  inputError: { borderColor: "#FF3B30" },
+  phoneRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2a2a2a",
-  },
-  earningsLabel: { color: "#ccc", fontSize: 14 },
-  earningsValue: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  logoutBtn: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
+    backgroundColor: "#141414",
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: "#E23744",
+    borderColor: "#2a2a2a",
+    paddingHorizontal: 14,
+    marginBottom: 4,
   },
-  logoutBtnText: { color: "#E23744", fontWeight: "700", fontSize: 15 },
+  phoneRowError: { borderColor: "#FF3B30" },
+  countryCode: { color: "#8E8E93", fontSize: 15, fontWeight: "600", marginRight: 8 },
+  phoneInput: { flex: 1, color: "#fff", fontSize: 15, paddingVertical: 12 },
+  phoneCount: { color: "#48484A", fontSize: 11 },
+  fieldError: { color: "#FF3B30", fontSize: 12, marginBottom: 10, marginTop: 2 },
+  hint: { color: "#48484A", fontSize: 11, marginBottom: 10, marginTop: 2 },
+  submitBtn: { backgroundColor: "#FF3B30", borderRadius: 10, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 12 },
+  submitBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  profileCard: { backgroundColor: "#141414", borderRadius: 14, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E" },
+  restaurantName: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 12, letterSpacing: -0.5 },
+  badgeRow: { flexDirection: "row", gap: 8 },
+  badge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
+  badgeText: { fontSize: 12, fontWeight: "700" },
+  sectionLabel: { color: "#48484A", fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 8 },
+  earningsCard: { backgroundColor: "#141414", borderRadius: 14, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E", overflow: "hidden" },
+  earningsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#1E1E1E" },
+  earningsLabel: { color: "#8E8E93", fontSize: 14 },
+  earningsValue: { color: "#fff", fontSize: 14, fontWeight: "700" },
+  logoutBtn: { backgroundColor: "#141414", borderRadius: 10, paddingVertical: 14, alignItems: "center", borderWidth: 1, borderColor: "#FF3B30" + "60" },
+  logoutBtnText: { color: "#FF3B30", fontWeight: "700", fontSize: 15 },
 });

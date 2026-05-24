@@ -65,9 +65,13 @@ export function RestaurantMenuScreen() {
 
   async function handleAddItem() {
     if (!restaurant) return;
-    if (!itemName.trim()) return;
-    const pricePaise = Math.round(parseFloat(priceRupees) * 100);
-    if (isNaN(pricePaise) || pricePaise <= 0) return;
+    if (!itemName.trim()) { Alert.alert("Required", "Item name is required."); return; }
+    if (itemName.trim().length < 2) { Alert.alert("Invalid", "Item name must be at least 2 characters."); return; }
+    const price = parseFloat(priceRupees);
+    if (!priceRupees.trim() || isNaN(price)) { Alert.alert("Invalid price", "Enter a valid price."); return; }
+    if (price < 1) { Alert.alert("Invalid price", "Price must be at least ₹1."); return; }
+    if (price > 99999) { Alert.alert("Invalid price", "Price cannot exceed ₹99,999."); return; }
+    const pricePaise = Math.round(price * 100);
     await run("Adding item", async () => {
       await api.createMenuItem(token, restaurant.id, {
         name: itemName.trim(),
@@ -125,8 +129,8 @@ export function RestaurantMenuScreen() {
 
       {formOpen && (
         <View style={styles.formCard}>
-          <Field label="Item Name *" value={itemName} onChangeText={setItemName} placeholder="e.g. Paneer Tikka" />
-          <Field label="Price (₹) *" value={priceRupees} onChangeText={setPriceRupees} placeholder="e.g. 250" keyboardType="decimal-pad" />
+          <Field label="Item Name *" value={itemName} onChangeText={setItemName} placeholder="e.g. Paneer Tikka" maxLength={80} autoCorrect={false} />
+          <Field label="Price (₹) *" value={priceRupees} onChangeText={setPriceRupees} placeholder="e.g. 250" keyboardType="decimal-pad" maxLength={7} />
           <Field label="Description" value={description} onChangeText={setDescription} placeholder="Short description" />
           <Field label="Cuisine Type" value={cuisineType} onChangeText={setCuisineType} placeholder="e.g. North Indian" />
 

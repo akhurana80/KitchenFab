@@ -243,7 +243,11 @@ export function AdminOrdersScreen() {
               <Text style={styles.emptySub}>No pending payouts to review.</Text>
             </View>
           )}
-          {payouts.slice(0, payoutsLimit).map(item => renderPayout({ item }))}
+          {payouts.slice(0, payoutsLimit).map(item => (
+            <React.Fragment key={item.id}>
+              {renderPayout({ item })}
+            </React.Fragment>
+          ))}
           {payouts.length > payoutsLimit && (
             <Pressable style={styles.moreBtn} onPress={() => setPayoutsLimit(l => l + 20)}>
               <Text style={styles.moreBtnText}>Load more payouts</Text>

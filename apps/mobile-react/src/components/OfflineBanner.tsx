@@ -1,40 +1,35 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Animated, StyleSheet, Text } from "react-native";
 import * as Network from "expo-network";
 
 export function OfflineBanner() {
-  const [isOffline, setIsOffline] = useState(false);
-  const slideAnim = React.useRef(new Animated.Value(-40)).current;
+  const [offline, setOffline] = useState(false);
+  const translateY = useRef(new Animated.Value(-50)).current;
 
   useEffect(() => {
     let mounted = true;
 
-    async function checkInitial() {
+    async function check() {
       const state = await Network.getNetworkStateAsync();
-      if (mounted) setIsOffline(!state.isConnected || !state.isInternetReachable);
+      if (mounted) setOffline(!state.isConnected);
     }
-    void checkInitial();
 
-    const sub = Network.addNetworkStateListener(state => {
-      if (mounted) setIsOffline(!state.isConnected || !state.isInternetReachable);
-    });
+    check();
 
-    return () => {
-      mounted = false;
-      sub.remove();
-    };
+    const interval = setInterval(check, 5000);
+    return () => { mounted = false; clearInterval(interval); };
   }, []);
 
   useEffect(() => {
-    Animated.timing(slideAnim, {
-      toValue: isOffline ? 0 : -40,
-      duration: 250,
+    Animated.spring(translateY, {
+      toValue: offline ? 0 : -50,
       useNativeDriver: true,
+      speed: 20,
     }).start();
-  }, [isOffline, slideAnim]);
+  }, [offline, translateY]);
 
   return (
-    <Animated.View style={[styles.banner, { transform: [{ translateY: slideAnim }] }]}>
+    <Animated.View style={[styles.banner, { transform: [{ translateY }] }]} pointerEvents="none">
       <Text style={styles.text}>No internet connection</Text>
     </Animated.View>
   );
@@ -46,11 +41,11 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 9999,
     backgroundColor: "#b91c1c",
-    paddingTop: 48,
-    paddingBottom: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
     alignItems: "center",
+    zIndex: 9998,
   },
-  text: { color: "#fff", fontSize: 13, fontWeight: "600" },
+  text: { color: "#fff", fontWeight: "700", fontSize: 13 },
 });

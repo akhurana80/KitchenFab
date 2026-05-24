@@ -11,7 +11,7 @@ const Tab = createBottomTabNavigator<AdminTabParamList>();
 
 export function AdminNavigator() {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: "#E23744" }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: "#FF3B30", tabBarStyle: { backgroundColor: "#0A0A0A", borderTopColor: "#1E1E1E" }, tabBarInactiveTintColor: "#48484A" }}>
       <Tab.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: "Dashboard" }} />
       <Tab.Screen name="AdminUsers" component={AdminUsersScreen} options={{ title: "Users" }} />
       <Tab.Screen name="AdminOrders" component={AdminOrdersScreen} options={{ title: "Orders" }} />

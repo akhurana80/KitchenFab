@@ -66,10 +66,14 @@ export function DriverOnboardingScreen() {
   }
 
   async function handleSubmit() {
-    if (!fullName.trim()) { Alert.alert("Required", "Enter your full name."); return; }
-    if (!aadhaarLast4.trim()) { Alert.alert("Required", "Enter last 4 digits of your Aadhaar."); return; }
+    if (!fullName.trim()) { Alert.alert("Required", "Enter your full name as it appears on Aadhaar."); return; }
+    if (fullName.trim().length < 3) { Alert.alert("Invalid name", "Full name must be at least 3 characters."); return; }
+    if (!aadhaarLast4.trim() || aadhaarLast4.length !== 4) { Alert.alert("Required", "Enter exactly the last 4 digits of your Aadhaar number."); return; }
+    if (upiId.trim() && !/^[\w.\-+]+@[a-zA-Z]+$/.test(upiId.trim())) {
+      Alert.alert("Invalid UPI ID", "UPI ID must be in the format name@provider (e.g. vikram@upi, name@okaxis)."); return;
+    }
     if (!aadhaarFront || !aadhaarBack || !selfie) {
-      Alert.alert("Required", "Upload Aadhaar front, back, and selfie.");
+      Alert.alert("Required", "Upload Aadhaar front, back, and selfie to proceed.");
       return;
     }
 
@@ -163,11 +167,11 @@ export function DriverOnboardingScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.heading}>Driver Onboarding</Text>
 
-      <Field label="Full Name" value={fullName} onChangeText={setFullName} placeholder="As on Aadhaar" />
-      <Field label="Aadhaar Last 4 Digits" value={aadhaarLast4} onChangeText={setAadhaarLast4} placeholder="XXXX" keyboardType="number-pad" maxLength={4} />
-      <Field label="Bank Account Last 4 (optional)" value={bankLast4} onChangeText={setBankLast4} placeholder="XXXX" keyboardType="number-pad" maxLength={4} />
-      <Field label="UPI ID (optional)" value={upiId} onChangeText={setUpiId} placeholder="name@upi" keyboardType="email-address" />
-      <Field label="Referral Code (optional)" value={referralCode} onChangeText={setReferralCode} placeholder="Enter code" />
+      <Field label="Full Name" value={fullName} onChangeText={setFullName} placeholder="As on Aadhaar" maxLength={80} autoCorrect={false} />
+      <Field label="Aadhaar Last 4 Digits" value={aadhaarLast4} onChangeText={v => setAadhaarLast4(v.replace(/\D/g, ""))} placeholder="XXXX" keyboardType="number-pad" maxLength={4} />
+      <Field label="Bank Account Last 4 (optional)" value={bankLast4} onChangeText={v => setBankLast4(v.replace(/\D/g, ""))} placeholder="XXXX" keyboardType="number-pad" maxLength={4} />
+      <Field label="UPI ID (optional)" value={upiId} onChangeText={setUpiId} placeholder="name@upi" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+      <Field label="Referral Code (optional)" value={referralCode} onChangeText={v => setReferralCode(v.toUpperCase().replace(/[^A-Z0-9]/g, ""))} placeholder="AMBRXXXX" maxLength={12} autoCapitalize="characters" />
 
       <Text style={styles.label}>Documents</Text>
       <ImagePickerRow label="Aadhaar Front" uri={aadhaarFront} onPress={() => pickImage(setAadhaarFront)} />

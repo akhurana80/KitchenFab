@@ -1,6 +1,5 @@
 import React from "react";
 import { NavigationContainer } from "@react-navigation/native";
-import * as Notifications from "expo-notifications";
 import { Pressable, Text, View } from "react-native";
 import { AuthProvider } from "./src/context/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
@@ -10,16 +9,6 @@ import { ToastProvider } from "./src/components/Toast";
 // Sentry is disabled in dev and its promise polyfill causes Metro bundle failures
 // in the monorepo setup. Use a no-op stub here; re-enable for production builds.
 const Sentry = { captureException: (_e: unknown) => {} };
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowAlert: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-    shouldShowBanner: true,
-    shouldShowList: true,
-  }),
-});
 
 type EBState = { error: Error | null };
 
