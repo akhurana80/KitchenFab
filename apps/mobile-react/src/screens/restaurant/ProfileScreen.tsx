@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import { AvatarPicker } from "../../components/AvatarPicker";
 import { formatCurrency, titleCase, useOperation } from "../../utils";
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
@@ -54,6 +55,7 @@ export function RestaurantProfileScreen() {
 
   const [restaurant, setRestaurant] = useState<Restaurant | null | undefined>(undefined);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const [restaurantName, setRestaurantName] = useState("");
   const [restaurantAddress, setRestaurantAddress] = useState("");
@@ -66,7 +68,11 @@ export function RestaurantProfileScreen() {
   const [submitted, setSubmitted] = useState(false);
 
   const load = useCallback(async () => {
-    const restaurants = await run("Loading restaurant", () => api.myRestaurants(token));
+    const [profile, restaurants] = await Promise.all([
+      api.getProfile(token).catch(() => null),
+      run("Loading restaurant", () => api.myRestaurants(token)),
+    ]);
+    if (profile) setAvatarUrl(profile.avatar_url);
     if (!restaurants || restaurants.length === 0) { setRestaurant(null); return; }
     const r = restaurants[0];
     setRestaurant(r);
@@ -215,8 +221,17 @@ export function RestaurantProfileScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.profileCard}>
-        <Text style={styles.restaurantName}>{restaurant.name}</Text>
-        <View style={styles.badgeRow}>
+        <View style={styles.profileCardTop}>
+          <AvatarPicker
+            url={avatarUrl}
+            initials={(restaurant.name[0] ?? "R").toUpperCase()}
+            size={56}
+            accentColor="#FF3B30"
+            onChangeUrl={setAvatarUrl}
+          />
+          <Text style={[styles.restaurantName, { flex: 1, marginLeft: 14, marginBottom: 0 }]}>{restaurant.name}</Text>
+        </View>
+        <View style={[styles.badgeRow, { marginTop: 12 }]}>
           <View style={[styles.badge, { backgroundColor: approvalColor(restaurant.approval_status) + "25", borderColor: approvalColor(restaurant.approval_status) + "60", borderWidth: 1 }]}>
             <Text style={[styles.badgeText, { color: approvalColor(restaurant.approval_status) }]}>{titleCase(restaurant.approval_status)}</Text>
           </View>
@@ -309,6 +324,7 @@ const styles = StyleSheet.create({
   submitBtn: { backgroundColor: "#FF3B30", borderRadius: 10, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 12 },
   submitBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
   profileCard: { backgroundColor: "#141414", borderRadius: 14, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E" },
+  profileCardTop: { flexDirection: "row", alignItems: "center" },
   restaurantName: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 12, letterSpacing: -0.5 },
   badgeRow: { flexDirection: "row", gap: 8 },
   badge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },

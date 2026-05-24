@@ -148,6 +148,45 @@ driverOnboardingRoutes.post("/background-check", requireRole("driver", "admin", 
   }
 });
 
+driverOnboardingRoutes.patch("/documents", requireRole("driver", "admin", "super_admin"), async (req, res, next) => {
+  try {
+    const body = z.object({
+      aadhaarFrontUrl: z.string().min(10).optional(),
+      aadhaarBackUrl: z.string().min(10).optional(),
+    }).parse(req.body);
+
+    const existing = await query<{
+      aadhaar_last4: string;
+      aadhaar_front_url: string | null;
+      aadhaar_back_url: string | null;
+    }>(
+      "select aadhaar_last4, aadhaar_front_url, aadhaar_back_url from driver_onboarding where user_id = $1",
+      [req.user!.id]
+    );
+    if (!existing.rows[0]) return res.status(404).json({ error: "No driver application found. Complete initial onboarding first." });
+
+    const row = existing.rows[0];
+    const frontUrl = body.aadhaarFrontUrl ?? row.aadhaar_front_url ?? undefined;
+    const backUrl = body.aadhaarBackUrl ?? row.aadhaar_back_url ?? undefined;
+    const ocr = mockOcrConfidence(row.aadhaar_last4, frontUrl, backUrl);
+
+    const result = await query(
+      `update driver_onboarding
+       set aadhaar_front_url = coalesce($2, aadhaar_front_url),
+           aadhaar_back_url = coalesce($3, aadhaar_back_url),
+           ocr_status = $4,
+           ocr_confidence = $5,
+           updated_at = now()
+       where user_id = $1
+       returning *`,
+      [req.user!.id, body.aadhaarFrontUrl ?? null, body.aadhaarBackUrl ?? null, ocr.status, ocr.confidence]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    next(error);
+  }
+});
+
 driverOnboardingRoutes.get("/admin/applications", requireRole("delivery_admin", "admin", "super_admin"), async (_req, res, next) => {
   try {
     const result = await query(

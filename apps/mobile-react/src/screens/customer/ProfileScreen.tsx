@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -7,6 +7,8 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../../context/AuthContext";
+import { AvatarPicker } from "../../components/AvatarPicker";
+import { api } from "../../api";
 import { titleCase } from "../../utils";
 
 type JwtPayload = { id?: string; sub?: string; phone?: string; email?: string; role?: string; iat?: number; exp?: number };
@@ -21,6 +23,7 @@ function decodeToken(token: string): JwtPayload | null {
 
 export function CustomerProfileScreen() {
   const { token, logout } = useAuth();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   const payload = useMemo(() => decodeToken(token), [token]);
 
@@ -28,12 +31,22 @@ export function CustomerProfileScreen() {
   const displayName = payload?.phone ?? payload?.email ?? "Customer";
   const expiry = payload?.exp ? new Date(payload.exp * 1000).toLocaleDateString() : null;
 
+  useEffect(() => {
+    api.getProfile(token)
+      .then(p => setAvatarUrl(p.avatar_url))
+      .catch(() => {});
+  }, [token]);
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.avatarRow}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
-        </View>
+        <AvatarPicker
+          url={avatarUrl}
+          initials={initial}
+          size={72}
+          accentColor="#E23744"
+          onChangeUrl={setAvatarUrl}
+        />
         <View style={styles.info}>
           <Text style={styles.name}>{displayName}</Text>
           {payload?.role && (
@@ -72,17 +85,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#0f0f0f" },
   content: { padding: 16, paddingBottom: 40 },
-  avatarRow: { flexDirection: "row", alignItems: "center", marginBottom: 28, marginTop: 8 },
-  avatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: "#E23744",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 16,
-  },
-  avatarText: { color: "#fff", fontSize: 28, fontWeight: "700" },
+  avatarRow: { flexDirection: "row", alignItems: "center", marginBottom: 28, marginTop: 8, gap: 16 },
   info: { flex: 1 },
   name: { color: "#fff", fontSize: 20, fontWeight: "700", marginBottom: 6 },
   badge: { alignSelf: "flex-start", backgroundColor: "#1e3a5f", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },

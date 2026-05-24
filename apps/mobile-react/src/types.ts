@@ -69,6 +69,9 @@ export type DriverOnboardingApplication = {
   full_name: string;
   phone: string | null;
   aadhaar_last4: string | null;
+  aadhaar_front_url: string | null;
+  aadhaar_back_url: string | null;
+  selfie_url: string | null;
   ocr_status: string;
   selfie_status: string;
   background_check_status: string;

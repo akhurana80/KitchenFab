@@ -58,6 +58,22 @@ export class ApiClient {
     return this.post<AuthSession>("/api/v1/auth/google", { idToken, role });
   }
 
+  async getProfile(token: string) {
+    return this.get<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; last_name: string | null; avatar_url: string | null }>(
+      "/api/v1/auth/profile", { token }
+    );
+  }
+
+  async updateProfile(token: string, data: { first_name?: string; last_name?: string; default_address?: string; date_of_birth?: string; avatar_url?: string | null }) {
+    return this.patch<{ id: string; phone: string | null; email: string | null; name: string | null; avatar_url: string | null }>(
+      "/api/v1/auth/profile", data, { token }
+    );
+  }
+
+  async updateAadhaarDocs(token: string, data: { aadhaarFrontUrl?: string; aadhaarBackUrl?: string }) {
+    return this.patch<DriverOnboardingApplication>("/api/v1/driver-onboarding/documents", data, { token });
+  }
+
   async registerDeviceToken(token: string, pushToken: string) {
     return this.post("/api/v1/notifications/device-token", { token: pushToken, platform: Platform.OS }, { token });
   }
