@@ -580,7 +580,9 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         <View style={styles.progressCard}>
           {isDineInOrder(order)
             ? <DineInProgressCard status={order.status} />
-            : <OrderProgressBar currentStep={currentStep} />
+            : isPickupOrder(order)
+              ? <PickupProgressBar status={order.status} />
+              : <OrderProgressBar currentStep={currentStep} />
           }
         </View>
       )}
@@ -703,6 +705,89 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         </Pressable>
       )}
     </ScrollView>
+  );
+}
+
+// ─── Pickup progress bar ─────────────────────────────────────────────────────
+
+const PICKUP_STEPS = [
+  { key: 'created',   label: 'Placed',    icon: 'document-text-outline'    },
+  { key: 'confirmed', label: 'Confirmed', icon: 'checkmark-circle-outline' },
+  { key: 'preparing', label: 'Preparing', icon: 'flame-outline'            },
+  { key: 'ready',     label: 'Ready',     icon: 'bag-check-outline'        },
+  { key: 'picked_up', label: 'Collected', icon: 'checkmark-done-outline'   },
+] as const;
+
+function pickupStepIndex(status: string): number {
+  const s = status.toLowerCase();
+  if (s === 'picked_up') return 4;
+  if (s === 'ready' || s === 'on_the_way') return 3;
+  if (s === 'preparing') return 2;
+  if (s === 'confirmed' || s === 'accepted') return 1;
+  return 0; // created, pending
+}
+
+function PickupProgressBar({ status }: { status: string }) {
+  const idx = pickupStepIndex(status);
+  const isDone = status === 'picked_up';
+  const pct = Math.round((idx / (PICKUP_STEPS.length - 1)) * 100);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (isDone) { pulseAnim.setValue(1); return; }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 2.4, duration: 1100, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1,   duration: 1100, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [idx, isDone, pulseAnim]);
+
+  return (
+    <View>
+      <View style={pb.header}>
+        <Text style={pb.title}>Pickup Progress</Text>
+        <View style={pb.pctBadge}>
+          <Text style={pb.pctText}>{pct}%</Text>
+        </View>
+      </View>
+      <View style={pb.stepsRow}>
+        {PICKUP_STEPS.map((step, i) => {
+          const isStepDone = i < idx;
+          const isCurrent = i === idx;
+          return (
+            <View key={step.key} style={pb.stepItem}>
+              <View style={pb.trackRow}>
+                <View style={[pb.connector, i === 0 && pb.invisible, (i <= idx) && pb.connectorFilled]} />
+                <View style={pb.dotWrapper}>
+                  {isCurrent && !isDone && (
+                    <Animated.View style={[pb.pulseRing, { transform: [{ scale: pulseAnim }] }]} />
+                  )}
+                  <View style={[pb.dot, isStepDone && pb.dotDone, isCurrent && pb.dotCurrent]}>
+                    {isStepDone
+                      ? <Ionicons name="checkmark" size={12} color="#fff" />
+                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? colors.primary : colors.textMuted} />
+                    }
+                  </View>
+                </View>
+                <View style={[pb.connector, i === PICKUP_STEPS.length - 1 && pb.invisible, (i < idx) && pb.connectorFilled]} />
+              </View>
+              <Text style={[pb.stepLabel, (isStepDone || isCurrent) && pb.stepLabelActive]} numberOfLines={2}>
+                {step.label}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={pb.callout}>
+        <View style={[pb.calloutDot, isDone && { backgroundColor: colors.success }]} />
+        <Text style={pb.calloutText}>
+          {isDone ? 'Order collected — enjoy your meal!' : PICKUP_STEPS[idx].label}
+        </Text>
+      </View>
+    </View>
   );
 }
 
