@@ -338,12 +338,14 @@ export class ApiClient {
     return this.patch(`/api/v1/admin/restaurants/${id}/offboard`, {}, { token });
   }
 
-  async adminAllOrders(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {
-    type O = { id: string; status: string; total_paise: number; restaurant_name: string; created_at?: string };
+  async adminAllOrders(token: string, opts: { page?: number; limit?: number; search?: string; status?: string; orderType?: string } = {}) {
+    type O = { id: string; status: string; order_type: string; total_paise: number; restaurant_name: string; created_at?: string };
     const p = new URLSearchParams();
-    if (opts.page)   p.set("page",   String(opts.page));
-    if (opts.limit)  p.set("limit",  String(opts.limit));
-    if (opts.search) p.set("search", opts.search);
+    if (opts.page)                              p.set("page",      String(opts.page));
+    if (opts.limit)                             p.set("limit",     String(opts.limit));
+    if (opts.search)                            p.set("search",    opts.search);
+    if (opts.status    && opts.status    !== "all") p.set("status",    opts.status);
+    if (opts.orderType && opts.orderType !== "all") p.set("orderType", opts.orderType);
     return this.get<{ items: O[]; total: number; page: number; limit: number; totalPages: number }>(
       `/api/v1/admin/orders?${p}`, { token }
     );

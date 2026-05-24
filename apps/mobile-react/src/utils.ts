@@ -35,6 +35,17 @@ export function fmtDate(ts: string | null | undefined): string {
   return d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 }
 
+export function timeAgo(ts: string | null | undefined): string {
+  if (!ts) return "—";
+  const diff = Date.now() - new Date(ts).getTime();
+  const m = Math.floor(diff / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
 export function orderStatusColor(status: string): string {
   const map: Record<string, string> = {
     pending: "#f59e0b",

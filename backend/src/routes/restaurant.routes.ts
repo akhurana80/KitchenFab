@@ -326,7 +326,7 @@ restaurantRoutes.get("/google-places/region", requireRole("admin", "super_admin"
 
 restaurantRoutes.get("/mine", async (req, res, next) => {
   try {
-    const result = await query("select * from restaurants where owner_id = $1 order by created_at desc", [req.user!.id]);
+    const result = await query("select * from restaurants where owner_id = $1 order by is_active desc, updated_at desc", [req.user!.id]);
     res.json(result.rows);
   } catch (error) {
     next(error);

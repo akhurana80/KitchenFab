@@ -28,7 +28,7 @@ export type RestaurantTabParamList = {
 export type AdminTabParamList = {
   AdminDashboard: undefined;
   AdminUsers: undefined;
-  AdminOrders: undefined;
+  AdminOrders: { initialFilter?: string };
   AdminRestaurants: undefined;
   AdminProfile: undefined;
 };

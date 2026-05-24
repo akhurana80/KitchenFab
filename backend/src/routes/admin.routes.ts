@@ -45,17 +45,28 @@ adminRoutes.get("/orders", requireRole("admin", "super_admin"), async (req, res,
     const page   = Math.max(1, Number(req.query.page)  || 1);
     const limit  = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
     const offset = (page - 1) * limit;
-    const userId = req.query.userId as string | undefined;
-    const search = (req.query.search as string | undefined)?.trim();
+    const userId    = req.query.userId as string | undefined;
+    const search    = (req.query.search    as string | undefined)?.trim();
+    const status    = (req.query.status    as string | undefined)?.trim();
+    const orderType = (req.query.orderType as string | undefined)?.trim();
     const params: unknown[] = [];
-    let whereClause = "";
+    const conditions: string[] = [];
     if (userId) {
       params.push(userId);
-      whereClause = `where o.customer_id = $${params.length}`;
+      conditions.push(`o.customer_id = $${params.length}`);
     } else if (search) {
       params.push(search, `%${search}%`);
-      whereClause = `where o.id::text = $1 or r.name ilike $2`;
+      conditions.push(`(o.id::text = $${params.length - 1} or r.name ilike $${params.length})`);
     }
+    if (status && status !== "all") {
+      params.push(status);
+      conditions.push(`o.status = $${params.length}`);
+    }
+    if (orderType && orderType !== "all") {
+      params.push(orderType);
+      conditions.push(`o.order_type = $${params.length}`);
+    }
+    const whereClause = conditions.length > 0 ? `where ${conditions.join(" and ")}` : "";
     const baseQuery = `from orders o
        left join restaurants r on r.id = o.restaurant_id
        left join users u on u.id = o.customer_id

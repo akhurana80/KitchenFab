@@ -8,14 +8,14 @@
 
 insert into users (id, name, email, phone, role, created_at)
 values
-  ('11111111-1111-4111-8111-111111111111', 'Priya Sharma',         'customer@amberkitchen.local',       '+919999000001', 'customer',       now() - interval '30 days'),
-  ('22222222-2222-4222-8222-222222222222', 'Rahul Gupta',          'restaurant@amberkitchen.local',     '+919999000002', 'restaurant',     now() - interval '25 days'),
-  ('33333333-3333-4333-8333-333333333333', 'Vikram Singh',         'driver@amberkitchen.local',         '+919999000003', 'driver',         now() - interval '20 days'),
-  ('44444444-4444-4444-8444-444444444444', 'Arun Kumar',           'admin@amberkitchen.local',          '+919999000004', 'super_admin',    now() - interval '60 days'),
-  ('55555555-5555-4555-8555-555555555555', 'Deepak Yadav',         'driver2@amberkitchen.local',        '+919999000005', 'driver',         now() - interval '15 days'),
-  ('66666666-6666-4666-8666-666666666666', 'Neha Verma',           'ops@amberkitchen.local',            '+919999000006', 'delivery_admin', now() - interval '10 days'),
-  ('77777777-7777-4777-8777-777777777777', 'Amit Sharma',          'customer2@amberkitchen.local',      '+919999000007', 'customer',       now() - interval '5 days'),
-  ('88888888-8888-4888-8888-888888888888', 'Kavya Reddy',          'customer3@amberkitchen.local',      '+919999000008', 'customer',       now() - interval '3 days')
+  ('11111111-1111-4111-8111-111111111111', 'Priya Sharma',         'customer@amberkitchen.local',       '9999000001', 'customer',       now() - interval '30 days'),
+  ('22222222-2222-4222-8222-222222222222', 'Demo Restaurant Admin','restaurant@amberkitchen.local',     '9999000002', 'restaurant',     now() - interval '25 days'),
+  ('33333333-3333-4333-8333-333333333333', 'Demo Driver',          'driver@amberkitchen.local',         '9999000003', 'driver',         now() - interval '20 days'),
+  ('44444444-4444-4444-8444-444444444444', 'Demo Super Admin',     'admin@amberkitchen.local',          '9999000004', 'super_admin',    now() - interval '60 days'),
+  ('55555555-5555-4555-8555-555555555555', 'Deepak Yadav',         'driver2@amberkitchen.local',        '9999000005', 'driver',         now() - interval '15 days'),
+  ('66666666-6666-4666-8666-666666666666', 'Neha Verma',           'ops@amberkitchen.local',            '9999000006', 'delivery_admin', now() - interval '10 days'),
+  ('77777777-7777-4777-8777-777777777777', 'Amit Sharma',          'customer2@amberkitchen.local',      '9999000007', 'customer',       now() - interval '5 days'),
+  ('88888888-8888-4888-8888-888888888888', 'Kavya Reddy',          'customer3@amberkitchen.local',      '9999000008', 'customer',       now() - interval '3 days')
 on conflict (id) do nothing;
 
 insert into restaurants (id, owner_id, name, cuisine_type, address, lat, lng, approval_status, onboarding_status, created_at)
