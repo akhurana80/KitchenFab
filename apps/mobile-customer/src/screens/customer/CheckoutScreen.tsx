@@ -135,6 +135,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           deliveryLng: 77.209,
         } : {}),
         items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise })),
+        notes: notes.trim() || undefined,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
@@ -344,8 +345,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             {loading ? 'Placing order…'
               : isDineIn
               ? scheduledAt
-                ? `Book ${selectedTime} Table · ${formatCurrency(depositPaise)} deposit`
-                : `Request Table · ${formatCurrency(depositPaise)} deposit`
+                ? `Book ${selectedTime} Table · Deposit after confirm`
+                : `Request Table · Deposit after confirm`
               : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
               : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
               : `Pay ${formatCurrency(grandTotal)}`}

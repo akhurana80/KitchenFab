@@ -23,6 +23,21 @@ function formatTime(iso: string) {
   } catch { return ''; }
 }
 
+function msUntil(iso: string): number {
+  return Math.max(0, new Date(iso).getTime() - Date.now());
+}
+
+function formatCountdown(ms: number): string {
+  const sec = Math.ceil(ms / 1000);
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function addMinutes(iso: string, minutes: number): string {
+  return new Date(new Date(iso).getTime() + minutes * 60 * 1000).toISOString();
+}
+
 function titleCase(s: string) {
   return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
@@ -65,6 +80,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   const [savedRating, setSavedRating] = useState(0);
   const [pickupLoading, setPickupLoading] = useState(false);
   const [dineInLoading, setDineInLoading] = useState(false);
+  const [, setTick] = useState(0);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Load persisted rating for this order
@@ -96,6 +112,15 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
     pollingRef.current = setInterval(load, 30000);
     return () => { if (pollingRef.current) clearInterval(pollingRef.current); };
   }, [order?.status, load]);
+
+  useEffect(() => {
+    const needsTick = order?.status === 'table_requested' ||
+      order?.status === 'deposit_paid' ||
+      order?.status === 'bill_sent';
+    if (!needsTick) return;
+    const id = setInterval(() => setTick(t => t + 1), 1000);
+    return () => clearInterval(id);
+  }, [order?.status]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
@@ -266,9 +291,20 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
     );
   }
 
+  function getRefundMessage(o: OrderDetail): string {
+    if (isDineInOrder(o)) {
+      if (o.status === 'table_requested') return 'No charge — deposit not collected yet. Full cancellation, nothing owed.';
+      if (o.status === 'table_confirmed') return 'No charge — you have not paid the deposit yet.';
+      if (o.status === 'deposit_paid' || o.status === 'dine_in_arrived')
+        return `Your 50% deposit (${formatCurrency(Math.round(o.total_paise / 2))}) will be forfeited to the restaurant.`;
+    }
+    return 'A full refund will be issued for any payment made.';
+  }
+
   async function cancelOrder() {
-    Alert.alert('Cancel Order', 'Are you sure you want to cancel?', [
-      { text: 'No', style: 'cancel' },
+    if (!order) return;
+    Alert.alert('Cancel Order', getRefundMessage(order), [
+      { text: 'Keep Order', style: 'cancel' },
       {
         text: 'Cancel Order',
         style: 'destructive',
@@ -401,15 +437,22 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
       {/* Dine-in action buttons */}
       {isDineInOrder(order) && (
         <>
-          {order.status === 'table_requested' && (
-            <View style={styles.dineInInfoCard}>
-              <Ionicons name="time-outline" size={22} color={colors.info} />
-              <View style={styles.dineInInfoBody}>
-                <Text style={styles.dineInInfoTitle}>Waiting for Table Confirmation</Text>
-                <Text style={styles.dineInInfoSub}>The restaurant will confirm within 15 minutes</Text>
+          {order.status === 'table_requested' && (() => {
+            const ms = order.created_at ? msUntil(addMinutes(order.created_at, 15)) : -1;
+            return (
+              <View style={styles.dineInInfoCard}>
+                <Ionicons name="time-outline" size={22} color={colors.info} />
+                <View style={styles.dineInInfoBody}>
+                  <Text style={styles.dineInInfoTitle}>Waiting for Table Confirmation</Text>
+                  <Text style={styles.dineInInfoSub}>
+                    {ms > 0
+                      ? `Auto-expires in ${formatCountdown(ms)} — no charge if unconfirmed`
+                      : 'Restaurant will confirm shortly'}
+                  </Text>
+                </View>
               </View>
-            </View>
-          )}
+            );
+          })()}
           {order.status === 'table_confirmed' && order.items.length === 0 && (
             <Pressable
               style={[styles.dineInActionBtn, styles.selectFoodBtn]}
@@ -458,14 +501,19 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                 </View>
                 <Ionicons name="chevron-forward" size={20} color="#fff" />
               </Pressable>
-              {order.no_show_expires_at && (
-                <View style={styles.forfeitWarning}>
-                  <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
-                  <Text style={styles.forfeitWarningText}>
-                    Arrive before {formatTime(order.no_show_expires_at)} to avoid losing your deposit
-                  </Text>
-                </View>
-              )}
+              {order.no_show_expires_at && (() => {
+                const ms = msUntil(order.no_show_expires_at);
+                return (
+                  <View style={styles.forfeitWarning}>
+                    <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+                    <Text style={styles.forfeitWarningText}>
+                      {ms > 0
+                        ? `Arrive within ${formatCountdown(ms)} to avoid losing your deposit`
+                        : 'Arrival window expired — deposit may be forfeited'}
+                    </Text>
+                  </View>
+                );
+              })()}
             </>
           )}
           {order.status === 'dine_in_arrived' && (
@@ -493,14 +541,19 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                 </View>
                 <Ionicons name="chevron-forward" size={20} color="#fff" />
               </Pressable>
-              {order.bill_sent_at && (
-                <View style={styles.forfeitWarning}>
-                  <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
-                  <Text style={styles.forfeitWarningText}>
-                    Auto-charged after 15 minutes if unpaid
-                  </Text>
-                </View>
-              )}
+              {order.bill_sent_at && (() => {
+                const ms = msUntil(addMinutes(order.bill_sent_at, 15));
+                return (
+                  <View style={styles.forfeitWarning}>
+                    <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+                    <Text style={styles.forfeitWarningText}>
+                      {ms > 0
+                        ? `Auto-charged in ${formatCountdown(ms)} if unpaid`
+                        : 'Auto-charge due — please pay now'}
+                    </Text>
+                  </View>
+                );
+              })()}
             </>
           )}
         </>

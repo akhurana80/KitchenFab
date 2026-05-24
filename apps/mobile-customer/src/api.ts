@@ -88,6 +88,7 @@ class ApiClient {
     deliveryLat?: number;
     deliveryLng?: number;
     items?: Array<{ name: string; quantity: number; pricePaise: number }>;
+    notes?: string;
     couponCode?: string; idempotencyKey?: string;
   }) {
     const headers: Record<string, string> = {};
