@@ -5,6 +5,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -56,6 +57,7 @@ export function RestaurantProfileScreen() {
   const [restaurant, setRestaurant] = useState<Restaurant | null | undefined>(undefined);
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(true);
 
   const [restaurantName, setRestaurantName] = useState("");
   const [restaurantAddress, setRestaurantAddress] = useState("");
@@ -239,6 +241,18 @@ export function RestaurantProfileScreen() {
             <Text style={[styles.badgeText, { color: "#8E8E93" }]}>{titleCase(restaurant.onboarding_status)}</Text>
           </View>
         </View>
+        <View style={styles.openToggleRow}>
+          <Text style={styles.openToggleLabel}>{isOpen ? "Open" : "Closed"}</Text>
+          <Switch
+            value={isOpen}
+            onValueChange={value => {
+              setIsOpen(value);
+              Alert.alert("Coming soon", "Coming soon — contact support to update hours");
+            }}
+            trackColor={{ false: "#3a3a3a", true: "#34C75940" }}
+            thumbColor={isOpen ? "#34C759" : "#8E8E93"}
+          />
+        </View>
       </View>
 
       {earnings && (
@@ -329,6 +343,8 @@ const styles = StyleSheet.create({
   badgeRow: { flexDirection: "row", gap: 8 },
   badge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
   badgeText: { fontSize: 12, fontWeight: "700" },
+  openToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: "#1E1E1E" },
+  openToggleLabel: { color: "#fff", fontSize: 15, fontWeight: "600" },
   sectionLabel: { color: "#48484A", fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 8 },
   earningsCard: { backgroundColor: "#141414", borderRadius: 14, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E", overflow: "hidden" },
   earningsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#1E1E1E" },

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -43,11 +44,10 @@ export function RestaurantMenuScreen() {
     const r = restaurants[0];
     setRestaurant(r);
     const results = await run("Loading menu", () =>
-      api.searchRestaurants(token, { q: "" })
+      api.getRestaurantMenu(token, r.id)
     );
     if (results) {
-      const filtered = results.filter(i => i.restaurant_id === r.id);
-      setMenuItems(filtered as unknown as MenuItem[]);
+      setMenuItems(results as unknown as MenuItem[]);
     }
   }, [token, run]);
 

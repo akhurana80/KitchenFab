@@ -30,12 +30,13 @@ const TEXT3 = "#48484A";
 
 type Incentive = { id: string; title: string; target_deliveries: number; reward_paise: number; status: string };
 
-const DELIVERY_STEPS = ["Accepted", "Picked Up", "Delivered"];
+const DELIVERY_STEPS = ["Accepted", "Picked Up", "En Route", "Delivered"];
 
 function stepIndex(status: string): number {
-  if (status === "accepted") return 0;
-  if (status === "picked_up") return 1;
-  if (status === "delivered") return 2;
+  if (status === "accepted")         return 0;
+  if (status === "picked_up")        return 1;
+  if (status === "out_for_delivery") return 2;
+  if (status === "delivered")        return 3;
   return 0;
 }
 

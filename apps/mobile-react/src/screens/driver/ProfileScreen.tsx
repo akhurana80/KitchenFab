@@ -92,11 +92,12 @@ export function DriverProfileScreen() {
         const asset = await api.createAzureBlobAsset(token, "aadhaar_back.jpg", "image/jpeg", 0, backUri) as { url?: string };
         backUrl = asset?.url;
       }
-      const updated = await api.updateAadhaarDocs(token, { aadhaarFrontUrl: frontUrl, aadhaarBackUrl: backUrl });
-      setApplication(updated);
+      await api.updateAadhaarDocs(token, { aadhaarFrontUrl: frontUrl, aadhaarBackUrl: backUrl });
+      const refreshed = await api.myDriverOnboarding(token);
+      if (refreshed !== null) setApplication(refreshed);
       setFrontUri(null);
       setBackUri(null);
-      Alert.alert("Updated", "Aadhaar documents uploaded successfully.");
+      Alert.alert("Uploaded", "Documents uploaded — verification will complete within 24 hours.");
     } catch {
       Alert.alert("Upload failed", "Could not upload documents. Please try again.");
     } finally {
