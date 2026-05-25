@@ -28,6 +28,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittingFood, setSubmittingFood] = useState(false);
+  const [vegFilter, setVegFilter] = useState<'all' | 'veg'>('all');
 
   const load = useCallback(async () => {
     setError(null);
@@ -49,15 +50,20 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     load().finally(() => setRefreshing(false));
   }, [load]);
 
+  const filteredItems = useMemo(
+    () => vegFilter === 'veg' ? items.filter(i => i.is_veg === true) : items,
+    [items, vegFilter],
+  );
+
   const sections: Section[] = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
-    for (const item of items) {
+    for (const item of filteredItems) {
       const cuisine = item.cuisine_type ?? 'Other';
       const existing = map.get(cuisine) ?? [];
       map.set(cuisine, [...existing, item]);
     }
     return Array.from(map.entries()).map(([title, data]) => ({ title, data }));
-  }, [items]);
+  }, [filteredItems]);
 
   function handleAdd(item: MenuItem) {
     addItem({
@@ -81,7 +87,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       }));
       await api.selectDineInFood(editOrderId, orderItems);
       showToast({ message: 'Food selection confirmed!', type: 'success' });
-      (navigation as any).navigate('TrackExploreTab', {
+      navigation.getParent()?.navigate('TrackExploreTab', {
         screen: 'OrderDetail',
         params: { orderId: editOrderId },
       });
@@ -124,6 +130,25 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         stickySectionHeadersEnabled
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        ListHeaderComponent={
+          <View style={styles.filterRow}>
+            <Pressable
+              style={[styles.filterChip, vegFilter === 'all' && styles.filterChipActive]}
+              onPress={() => setVegFilter('all')}
+            >
+              <Text style={[styles.filterChipText, vegFilter === 'all' && styles.filterChipTextActive]}>All</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.filterChip, vegFilter === 'veg' && styles.filterChipActive]}
+              onPress={() => setVegFilter('veg')}
+            >
+              <View style={[styles.vegDot, { borderColor: colors.success, marginRight: 4 }]}>
+                <View style={[styles.vegInner, { backgroundColor: colors.success }]} />
+              </View>
+              <Text style={[styles.filterChipText, vegFilter === 'veg' && styles.filterChipTextActive]}>Veg Only</Text>
+            </Pressable>
+          </View>
+        }
         ListEmptyComponent={
           <View style={styles.empty}>
             <Ionicons name="fast-food-outline" size={48} color={colors.textMuted} />
@@ -304,4 +329,21 @@ const styles = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: colors.border,
   },
   dineInBarEmptyText: { ...typography.sm, color: colors.textMuted, fontWeight: '600' },
+
+  filterRow: {
+    flexDirection: 'row', gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  filterChip: {
+    flexDirection: 'row', alignItems: 'center',
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+    borderRadius: radius.full,
+    borderWidth: 1.5, borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  filterChipActive: {
+    borderColor: colors.primary, backgroundColor: colors.primaryFaded,
+  },
+  filterChipText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  filterChipTextActive: { color: colors.primary },
 });

@@ -456,7 +456,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           {order.status === 'table_confirmed' && order.items.length === 0 && (
             <Pressable
               style={[styles.dineInActionBtn, styles.selectFoodBtn]}
-              onPress={() => (navigation as any).navigate('HomeTab', {
+              onPress={() => navigation.getParent()?.navigate('HomeTab', {
                 screen: 'RestaurantDetail',
                 params: {
                   restaurantId: order.restaurant_id,

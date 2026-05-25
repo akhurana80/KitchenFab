@@ -144,8 +144,36 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         try {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
-          if (url) await Linking.openURL(url).catch(() => {});
-          else showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+          if (url) {
+            await Linking.openURL(url).catch(() => {});
+            // Poll for payment status after returning from payment app
+            showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
+            let attempts = 0;
+            const maxAttempts = 10;
+            const pollInterval = 3000;
+            const poll = async (): Promise<void> => {
+              if (attempts >= maxAttempts) {
+                showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
+                return;
+              }
+              attempts++;
+              try {
+                const ps = await api.paymentStatus(order.id);
+                if (ps.state === 'paid') {
+                  showToast({ message: 'Payment successful!', type: 'success' });
+                  return;
+                } else if (ps.state === 'failed') {
+                  showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+                  return;
+                }
+              } catch { /* ignore, keep polling */ }
+              await new Promise<void>(resolve => setTimeout(resolve, pollInterval));
+              return poll();
+            };
+            poll().catch(() => {});
+          } else {
+            showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+          }
         } catch {
           showToast({ message: 'Payment link unavailable. Your order is placed — pay on delivery.', type: 'info' });
         }
@@ -233,6 +261,70 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               <Text style={styles.dineInRedirectTitle}>Dine-In uses a different flow</Text>
               <Text style={styles.dineInRedirectSub}>Go to Book a Table to request your table and select food after it's confirmed.</Text>
             </View>
+          </View>
+        )}
+
+        {/* Dine-In party size picker */}
+        {isDineIn && (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>Party Size</Text>
+            <View style={styles.partySizeRow}>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                <Pressable
+                  key={n}
+                  style={[styles.partySizeBtn, partySize === n && styles.partySizeBtnActive]}
+                  onPress={() => setPartySize(n)}
+                >
+                  <Text style={[styles.partySizeBtnText, partySize === n && styles.partySizeBtnTextActive]}>{n}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={styles.partySizeHint}>Number of guests (including yourself)</Text>
+          </View>
+        )}
+
+        {/* Dine-In date & time slot picker */}
+        {isDineIn && (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel}>Select Date & Time</Text>
+            {/* Date chips */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.dateScrollView}
+              contentContainerStyle={styles.dateRow}
+            >
+              {dateSlots.map(slot => (
+                <Pressable
+                  key={slot.key}
+                  style={[styles.dateChip, selectedDate === slot.key && styles.dateChipActive]}
+                  onPress={() => { setSelectedDate(slot.key); setSelectedTime(null); }}
+                >
+                  <Text style={[styles.dateChipText, selectedDate === slot.key && styles.dateChipTextActive]}>{slot.label}</Text>
+                  {slot.sub ? (
+                    <Text style={[styles.dateChipSub, selectedDate === slot.key && styles.dateChipSubActive]}>{slot.sub}</Text>
+                  ) : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+            {/* Time chips */}
+            {selectedDate === 'asap' ? (
+              <Text style={styles.asapHint}>Restaurant will seat you as soon as possible. Select a specific date above to pre-book a time.</Text>
+            ) : timeSlots.length === 0 ? (
+              <Text style={styles.noSlotsText}>No available slots for this date</Text>
+            ) : (
+              <View style={styles.timeGrid}>
+                {timeSlots.map(slot => (
+                  <Pressable
+                    key={slot}
+                    style={[styles.timeSlot, selectedTime === slot && styles.timeSlotActive]}
+                    onPress={() => setSelectedTime(slot)}
+                  >
+                    <Text style={[styles.timeSlotText, selectedTime === slot && styles.timeSlotTextActive]}>{slot}</Text>
+                  </Pressable>
+                ))}
+              </View>
+            )}
           </View>
         )}
 

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import * as Notifications from 'expo-notifications';
 import { api, UserProfile } from '../api';
 
 const TOKEN_KEY = 'amberkitchen.customer.token';
@@ -70,6 +71,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserId(claims.sub ?? '');
     setPhone(claims.phone ?? '');
     try { setProfile(await api.getProfile()); } catch { /* ignore */ }
+    // Register push token after login
+    try {
+      const { status } = await Notifications.requestPermissionsAsync();
+      if (status === 'granted') {
+        const pushToken = await Notifications.getExpoPushTokenAsync();
+        await api.registerPushToken(pushToken.data).catch(() => {});
+      }
+    } catch { /* ignore push registration errors */ }
   }
 
   async function logout() {
