@@ -16,6 +16,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useOperation } from "../../utils";
 import { RestaurantOrderSkeleton } from "../../components/Skeleton";
 import { Toast } from "../../components/Toast";
+import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 
 const BG = "#0A0A0A";
 const CARD = "#141414";
@@ -96,6 +97,7 @@ export function RestaurantOrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [tick, setTick] = useState(0);
   const [billExtras, setBillExtras] = useState<Record<string, string>>({});
+  const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const restaurants = await run("Loading restaurant", () => api.myRestaurants(token));
@@ -220,7 +222,10 @@ export function RestaurantOrdersScreen() {
     const needsNow = isPending || isTableRequested || isArrived;
 
     return (
-      <View style={[styles.card, { borderLeftColor: accent, borderLeftWidth: 3 }]}>
+      <Pressable
+        style={({ pressed }) => [styles.card, { borderLeftColor: accent, borderLeftWidth: 3 }, pressed && { opacity: 0.92 }]}
+        onPress={() => setDetailOrderId(item.id)}
+      >
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             {needsNow && <PulsingDot color={accent} />}
@@ -313,11 +318,15 @@ export function RestaurantOrdersScreen() {
 
         {/* In-progress status chip */}
         {!needsNow && (
-          <View style={[styles.statusChip, { backgroundColor: accent + "22", borderColor: accent + "55" }]}>
-            <Text style={[styles.statusChipText, { color: accent }]}>{item.status.replace(/_/g, " ").toUpperCase()}</Text>
+          <View style={styles.statusChipRow}>
+            <View style={[styles.statusChip, { backgroundColor: accent + "22", borderColor: accent + "55" }]}>
+              <Text style={[styles.statusChipText, { color: accent }]}>{item.status.replace(/_/g, " ").toUpperCase()}</Text>
+            </View>
+            <Text style={styles.detailsHint}>View details ›</Text>
           </View>
         )}
-      </View>
+        {needsNow && <Text style={styles.detailsHintSmall}>Tap card to view order details</Text>}
+      </Pressable>
     );
   }
 
@@ -340,6 +349,12 @@ export function RestaurantOrdersScreen() {
   }
 
   return (
+    <>
+    <OrderDetailSheet
+      orderId={detailOrderId}
+      hint={detailOrderId ? (() => { const o = orders.find(x => x.id === detailOrderId); return o ? { order_type: o.order_type, total_paise: o.total_paise, status: o.status } : undefined; })() : undefined}
+      onClose={() => setDetailOrderId(null)}
+    />
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -378,6 +393,7 @@ export function RestaurantOrdersScreen() {
         </View>
       }
     />
+    </>
   );
 }
 
@@ -408,8 +424,11 @@ const styles = StyleSheet.create({
   btnDecline: { backgroundColor: "#2C1515", borderWidth: 1, borderColor: RED + "60" },
   btnBill: { backgroundColor: "#2A2000", borderWidth: 1, borderColor: AMBER + "60" },
   btnText: { color: TEXT, fontWeight: "700", fontSize: 14 },
-  statusChip: { alignSelf: "flex-start", marginTop: 10, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1 },
+  statusChipRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 10 },
+  statusChip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1 },
   statusChipText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
+  detailsHint: { color: TEXT3, fontSize: 11 },
+  detailsHintSmall: { color: TEXT3, fontSize: 10, marginTop: 8, textAlign: "right" },
   emptyIcon: { fontSize: 40, marginBottom: 12 },
   emptyTitle: { color: TEXT, fontSize: 17, fontWeight: "700", marginBottom: 6 },
   emptySub: { color: TEXT2, fontSize: 14, textAlign: "center" },

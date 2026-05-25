@@ -3,8 +3,10 @@ import {
   Alert,
   Animated,
   FlatList,
+  Modal,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -88,6 +90,7 @@ export function DriverOrdersScreen() {
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [incentivesLimit, setIncentivesLimit] = useState(5);
+  const [selectedIncentive, setSelectedIncentive] = useState<Incentive | null>(null);
 
   const activeOrder = orders.find(o => ["accepted", "picked_up", "out_for_delivery"].includes(o.status));
   const available = orders.filter(o => o.status === "pending");
@@ -242,8 +245,13 @@ export function DriverOrdersScreen() {
 
   function renderIncentive({ item }: { item: Incentive }) {
     const isActive = item.status === "active";
+    const progress = Math.min(todayDeliveries / Math.max(item.target_deliveries, 1), 1);
+    const remaining = Math.max(item.target_deliveries - todayDeliveries, 0);
     return (
-      <View style={[styles.incentiveCard, isActive && { borderColor: TEAL + "50" }]}>
+      <Pressable
+        style={({ pressed }) => [styles.incentiveCard, isActive && { borderColor: TEAL + "50" }, pressed && { opacity: 0.85 }]}
+        onPress={() => setSelectedIncentive(item)}
+      >
         <View style={styles.incentiveHeader}>
           <Text style={styles.incentiveTitle}>{item.title}</Text>
           <Text style={styles.incentiveReward}>{formatCurrency(item.reward_paise)}</Text>
@@ -251,16 +259,102 @@ export function DriverOrdersScreen() {
         <Text style={styles.incentiveSub}>
           Complete {item.target_deliveries} deliveries to earn this reward
         </Text>
-        <View style={[styles.incentiveChip, { backgroundColor: isActive ? TEAL + "20" : TEXT3 + "30" }]}>
-          <Text style={[styles.incentiveChipText, { color: isActive ? TEAL : TEXT2 }]}>
-            {isActive ? "● Active" : "Completed"}
-          </Text>
+        {isActive && (
+          <View style={styles.progressBarWrap}>
+            <View style={styles.progressBarBg}>
+              <View style={[styles.progressBarFill, { width: `${Math.round(progress * 100)}%` as any }]} />
+            </View>
+            <Text style={styles.progressBarText}>{todayDeliveries}/{item.target_deliveries}</Text>
+          </View>
+        )}
+        <View style={styles.incentiveBottom}>
+          <View style={[styles.incentiveChip, { backgroundColor: isActive ? TEAL + "20" : TEXT3 + "30" }]}>
+            <Text style={[styles.incentiveChipText, { color: isActive ? TEAL : TEXT2 }]}>
+              {isActive ? "● Active" : "✓ Completed"}
+            </Text>
+          </View>
+          <Text style={styles.incentiveTap}>Tap for details ›</Text>
         </View>
-      </View>
+      </Pressable>
+    );
+  }
+
+  function renderIncentiveModal() {
+    if (!selectedIncentive) return null;
+    const item = selectedIncentive;
+    const isActive = item.status === "active";
+    const progress = Math.min(todayDeliveries / Math.max(item.target_deliveries, 1), 1);
+    const remaining = Math.max(item.target_deliveries - todayDeliveries, 0);
+    const progressPct = Math.round(progress * 100);
+    return (
+      <Modal visible transparent animationType="slide" onRequestClose={() => setSelectedIncentive(null)}>
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedIncentive(null)}>
+          <Pressable style={styles.modalSheet} onPress={() => {}}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{item.title}</Text>
+              <Pressable onPress={() => setSelectedIncentive(null)} hitSlop={16}>
+                <Text style={styles.modalClose}>✕</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={{ maxHeight: 440 }} showsVerticalScrollIndicator={false}>
+              {/* Reward hero */}
+              <View style={styles.rewardHero}>
+                <Text style={styles.rewardLabel}>REWARD</Text>
+                <Text style={styles.rewardAmount}>{formatCurrency(item.reward_paise)}</Text>
+              </View>
+
+              {/* Status */}
+              <View style={[styles.incentiveDetailChip, { backgroundColor: isActive ? TEAL + "20" : GREEN + "20", borderColor: isActive ? TEAL + "50" : GREEN + "50" }]}>
+                <Text style={[styles.incentiveDetailChipText, { color: isActive ? TEAL : GREEN }]}>
+                  {isActive ? "● Active — Earn this reward today!" : "✓ Completed"}
+                </Text>
+              </View>
+
+              {/* Target */}
+              <View style={styles.detailCard}>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Target Deliveries</Text>
+                  <Text style={styles.detailValue}>{item.target_deliveries}</Text>
+                </View>
+                <View style={styles.detailRow}>
+                  <Text style={styles.detailLabel}>Today's Deliveries</Text>
+                  <Text style={[styles.detailValue, { color: TEAL }]}>{todayDeliveries}</Text>
+                </View>
+                {isActive && (
+                  <View style={styles.detailRow}>
+                    <Text style={styles.detailLabel}>Remaining</Text>
+                    <Text style={[styles.detailValue, { color: remaining === 0 ? GREEN : AMBER }]}>
+                      {remaining === 0 ? "Done! 🎉" : `${remaining} more`}
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Progress bar */}
+              {isActive && (
+                <View style={styles.bigProgressWrap}>
+                  <View style={styles.bigProgressBg}>
+                    <View style={[styles.bigProgressFill, { width: `${progressPct}%` as any, backgroundColor: remaining === 0 ? GREEN : TEAL }]} />
+                  </View>
+                  <Text style={[styles.bigProgressLabel, { color: remaining === 0 ? GREEN : TEAL }]}>
+                    {progressPct}% complete
+                  </Text>
+                </View>
+              )}
+
+              <View style={{ height: 24 }} />
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
     );
   }
 
   return (
+    <>
+    {renderIncentiveModal()}
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -333,6 +427,7 @@ export function DriverOrdersScreen() {
         </>
       }
     />
+    </>
   );
 }
 
@@ -390,8 +485,35 @@ const styles = StyleSheet.create({
   incentiveTitle: { color: TEXT, fontSize: 14, fontWeight: "600", flex: 1, marginRight: 8 },
   incentiveReward: { color: GREEN, fontSize: 15, fontWeight: "800" },
   incentiveSub: { color: TEXT2, fontSize: 12, marginBottom: 8 },
+  incentiveBottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   incentiveChip: { alignSelf: "flex-start", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
   incentiveChipText: { fontSize: 11, fontWeight: "700" },
+  incentiveTap: { color: TEXT3, fontSize: 11 },
+  progressBarWrap: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  progressBarBg: { flex: 1, height: 4, backgroundColor: BORDER, borderRadius: 2, overflow: "hidden" },
+  progressBarFill: { height: 4, backgroundColor: TEAL, borderRadius: 2 },
+  progressBarText: { color: TEXT2, fontSize: 11, width: 40, textAlign: "right" },
+
+  // Incentive modal
+  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" },
+  modalSheet: { backgroundColor: CARD, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12, paddingHorizontal: 20, paddingBottom: 32 },
+  modalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#333", alignSelf: "center", marginBottom: 20 },
+  modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 },
+  modalTitle: { color: TEXT, fontSize: 18, fontWeight: "700", flex: 1, marginRight: 16 },
+  modalClose: { color: TEXT2, fontSize: 16 },
+  rewardHero: { alignItems: "center", backgroundColor: BG, borderRadius: 16, padding: 24, marginBottom: 16 },
+  rewardLabel: { color: TEXT3, fontSize: 11, fontWeight: "700", letterSpacing: 1.5, marginBottom: 8 },
+  rewardAmount: { color: GREEN, fontSize: 36, fontWeight: "800" },
+  incentiveDetailChip: { alignSelf: "center", borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, marginBottom: 16 },
+  incentiveDetailChipText: { fontSize: 13, fontWeight: "600" },
+  detailCard: { backgroundColor: BG, borderRadius: 14, borderWidth: 1, borderColor: BORDER, marginBottom: 16 },
+  detailRow: { flexDirection: "row", justifyContent: "space-between", padding: 14, borderBottomWidth: 1, borderBottomColor: BORDER },
+  detailLabel: { color: TEXT2, fontSize: 14 },
+  detailValue: { color: TEXT, fontSize: 14, fontWeight: "700" },
+  bigProgressWrap: { alignItems: "center", gap: 10 },
+  bigProgressBg: { width: "100%", height: 8, backgroundColor: BORDER, borderRadius: 4, overflow: "hidden" },
+  bigProgressFill: { height: 8, borderRadius: 4 },
+  bigProgressLabel: { fontSize: 13, fontWeight: "600" },
 
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10, marginTop: 4 },
   sectionLabel: { color: TEXT3, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },

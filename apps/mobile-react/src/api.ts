@@ -287,6 +287,21 @@ export class ApiClient {
     return this.post(`/api/v1/restaurants/${restaurantId}/menu`, { ...item, isAvailable: true }, { token });
   }
 
+  async updateMenuItem(token: string, itemId: string, data: {
+    name?: string;
+    description?: string;
+    pricePaise?: number;
+    isVeg?: boolean;
+    cuisineType?: string;
+    isAvailable?: boolean;
+  }) {
+    return this.patch(`/api/v1/restaurants/menu/${itemId}`, data, { token });
+  }
+
+  async deleteMenuItem(token: string, itemId: string) {
+    return this.del(`/api/v1/restaurants/menu/${itemId}`, { token });
+  }
+
   async importMenuItems(token: string, restaurantId: string, items: Array<{
     name: string;
     pricePaise: number;
@@ -558,6 +573,10 @@ export class ApiClient {
 
   private async patch<T>(path: string, body: unknown, options?: RequestOptions) {
     return this.request<T>(path, { method: "PATCH", body: JSON.stringify(body) }, options);
+  }
+
+  private async del<T>(path: string, options?: RequestOptions) {
+    return this.request<T>(path, { method: "DELETE" }, options);
   }
 
   private async request<T>(path: string, init: RequestInit, options?: RequestOptions, isRetry = false): Promise<T> {

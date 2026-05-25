@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+
 import {
   Animated,
   Pressable,
@@ -13,6 +14,7 @@ import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { AdminDashboard } from "../../types";
+import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 import { formatCurrency, useOperation } from "../../utils";
 import { AdminTabParamList } from "../../navigation/types";
 
@@ -191,12 +193,15 @@ function PaymentRow({ p, last }: { p: { provider: string; status: string; count:
   );
 }
 
-function OrderFeed({ orders, counts }: {
+function OrderFeed({ orders, counts, onPressOrder }: {
   orders: AdminDashboard["recentOrders"];
   counts: Record<string, number>;
+  onPressOrder?: (id: string) => void;
 }) {
   const colorOf = (status: string) =>
     PIPELINE.find(p => p.key === status)?.color ?? TEXT3;
+
+  void counts;
 
   if (orders.length === 0) {
     return <Text style={styles.emptyFeed}>No orders yet.</Text>;
@@ -212,7 +217,11 @@ function OrderFeed({ orders, counts }: {
         const timeStr = mins === null ? "" : mins < 1 ? "just now" : mins < 60 ? `${mins}m ago` : `${Math.floor(mins / 60)}h ago`;
         const urgent = mins !== null && mins > 10 && ["created", "accepted"].includes(order.status);
         return (
-          <View key={order.id} style={[styles.feedCard, urgent && styles.feedCardUrgent]}>
+          <Pressable
+            key={order.id}
+            style={({ pressed }) => [styles.feedCard, urgent && styles.feedCardUrgent, pressed && { opacity: 0.85 }]}
+            onPress={() => onPressOrder?.(order.id)}
+          >
             <View style={[styles.feedAccent, { backgroundColor: color }]} />
             <View style={styles.feedBody}>
               <View style={styles.feedTop}>
@@ -220,7 +229,10 @@ function OrderFeed({ orders, counts }: {
                   <Text style={styles.feedId}>#{order.id.slice(-8).toUpperCase()}</Text>
                   {urgent && <Text style={styles.feedUrgentBadge}>SLOW</Text>}
                 </View>
-                <Text style={styles.feedAmount}>{formatCurrency(order.total_paise)}</Text>
+                <View style={styles.feedTopRight}>
+                  <Text style={styles.feedAmount}>{formatCurrency(order.total_paise)}</Text>
+                  <Text style={styles.feedChevron}>›</Text>
+                </View>
               </View>
               <View style={styles.feedBottom}>
                 <Text style={styles.feedRestaurant} numberOfLines={1}>{order.restaurant_name}</Text>
@@ -234,7 +246,7 @@ function OrderFeed({ orders, counts }: {
                 </View>
               </View>
             </View>
-          </View>
+          </Pressable>
         );
       })}
     </>
@@ -245,6 +257,7 @@ export function AdminDashboardScreen() {
   const { token } = useAuth();
   const { run } = useOperation();
   const navigation = useNavigation<AdminNav>();
+  const [feedDetailId, setFeedDetailId] = useState<string | null>(null);
 
   function goToOrders(filter?: string) {
     navigation.navigate("AdminOrders", { initialFilter: filter ?? "all" });
@@ -394,8 +407,13 @@ export function AdminDashboardScreen() {
               <View key={i} style={[styles.skeletonRow, { height: h }]} />
             ))}
           </View>
-        : <OrderFeed orders={dashboard?.recentOrders ?? []} counts={counts} />
+        : <OrderFeed orders={dashboard?.recentOrders ?? []} counts={counts} onPressOrder={id => setFeedDetailId(id)} />
       }
+      <OrderDetailSheet
+        orderId={feedDetailId}
+        hint={feedDetailId ? (() => { const o = dashboard?.recentOrders.find(x => x.id === feedDetailId); return o ? { restaurant_name: o.restaurant_name, total_paise: o.total_paise, status: o.status } : undefined; })() : undefined}
+        onClose={() => setFeedDetailId(null)}
+      />
     </ScrollView>
   );
 }
@@ -468,6 +486,8 @@ const styles = StyleSheet.create({
   feedAccent:      { width: 3 },
   feedBody:        { flex: 1, padding: 12 },
   feedTop:         { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 5 },
+  feedTopRight:    { flexDirection: "row", alignItems: "center", gap: 6 },
+  feedChevron:     { color: TEXT3, fontSize: 16 },
   feedLeft:        { flexDirection: "row", alignItems: "center", gap: 7 },
   feedId:          { color: TEXT, fontSize: 13, fontWeight: "800" },
   feedUrgentBadge: { backgroundColor: AMBER + "22", borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },

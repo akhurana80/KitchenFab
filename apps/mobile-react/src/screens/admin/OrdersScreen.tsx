@@ -16,6 +16,7 @@ import { Toast } from "../../components/Toast";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { OrderCardSkeleton } from "../../components/Skeleton";
+import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 import { formatCurrency, orderStatusColor, timeAgo, titleCase, useOperation } from "../../utils";
 import { AdminTabParamList } from "../../navigation/types";
 
@@ -105,6 +106,7 @@ export function AdminOrdersScreen() {
 
   const [orders, setOrders]         = useState<Order[]>([]);
   const [payouts, setPayouts]       = useState<Payout[]>([]);
+  const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -210,7 +212,10 @@ export function AdminOrdersScreen() {
     const slow    = mins !== null && mins > 10 && ["created", "accepted", "preparing"].includes(item.status);
 
     return (
-      <View style={styles.orderCard}>
+      <Pressable
+        style={({ pressed }) => [styles.orderCard, pressed && { opacity: 0.88 }]}
+        onPress={() => setDetailOrderId(item.id)}
+      >
         <View style={[styles.orderAccent, { backgroundColor: sColor }]} />
         <View style={styles.orderBody}>
           {/* Top row: ID + slow badge + time */}
@@ -228,7 +233,7 @@ export function AdminOrdersScreen() {
             <Text style={styles.orderAmount}>{formatCurrency(item.total_paise)}</Text>
           </View>
 
-          {/* Bottom row: type badge + status badge */}
+          {/* Bottom row: type badge + status badge + chevron */}
           <View style={styles.orderBadgeRow}>
             <View style={[styles.typeBadge, { backgroundColor: typeMeta.color + "18", borderColor: typeMeta.color + "50" }]}>
               <Text style={styles.typeBadgeIcon}>{typeMeta.icon}</Text>
@@ -239,9 +244,10 @@ export function AdminOrdersScreen() {
                 {statusLabel(item.status, item.order_type)}
               </Text>
             </View>
+            <Text style={styles.orderChevron}>›</Text>
           </View>
         </View>
-      </View>
+      </Pressable>
     );
   }
 
@@ -290,6 +296,12 @@ export function AdminOrdersScreen() {
   }
 
   return (
+    <>
+    <OrderDetailSheet
+      orderId={detailOrderId}
+      hint={detailOrderId ? (() => { const o = orders.find(x => x.id === detailOrderId); return o ? { restaurant_name: o.restaurant_name, order_type: o.order_type, total_paise: o.total_paise, status: o.status } : undefined; })() : undefined}
+      onClose={() => setDetailOrderId(null)}
+    />
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -445,6 +457,7 @@ export function AdminOrdersScreen() {
         </>
       }
     />
+    </>
   );
 }
 
@@ -591,6 +604,7 @@ const styles = StyleSheet.create({
 
   statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1 },
   statusBadgeText: { fontSize: 11, fontWeight: "700" },
+  orderChevron: { color: "#3A3A3C", fontSize: 16, marginLeft: "auto" },
 
   payoutAmount: { color: "#fff", fontSize: 16, fontWeight: "800" },
   payoutMeta:   { color: "#3A3A3C", fontSize: 12, marginTop: 4, marginBottom: 10 },

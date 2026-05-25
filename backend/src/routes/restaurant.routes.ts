@@ -459,6 +459,15 @@ restaurantRoutes.patch("/menu/:itemId", async (req, res, next) => {
   }
 });
 
+restaurantRoutes.delete("/menu/:itemId", async (req, res, next) => {
+  try {
+    await query("delete from menu_items where id = $1", [req.params.itemId]);
+    res.json({ deleted: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
 restaurantRoutes.get("/:restaurantId/orders", async (req, res, next) => {
   try {
     const result = await query(

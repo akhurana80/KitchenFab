@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -14,8 +17,17 @@ import { useAuth } from "../../context/AuthContext";
 import { formatCurrency, TEAL, useOperation } from "../../utils";
 import { MenuItemSkeleton } from "../../components/Skeleton";
 
+const BG     = "#0f0f0f";
+const CARD   = "#1a1a1a";
+const BORDER = "#2a2a2a";
+const TEXT   = "#ffffff";
+const TEXT2  = "#888888";
+const TEXT3  = "#555555";
+const RED    = "#E23744";
+const GREEN  = "#22c55e";
+
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
-type MenuItem = { id: string; name: string; price_paise: number; is_veg: boolean | null; cuisine_type?: string | null; description: string | null };
+type MenuItem = { id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null };
 
 const SAMPLE_ITEMS = [
   { name: "Paneer Butter Masala", pricePaise: 28000, isVeg: true, cuisineType: "North Indian", description: "Creamy tomato-based paneer curry" },
@@ -31,24 +43,31 @@ export function RestaurantMenuScreen() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [editItem, setEditItem] = useState<MenuItem | null>(null);
 
+  // Add form state
   const [itemName, setItemName] = useState("");
   const [priceRupees, setPriceRupees] = useState("");
   const [description, setDescription] = useState("");
   const [isVeg, setIsVeg] = useState<boolean | null>(null);
   const [cuisineType, setCuisineType] = useState("");
 
+  // Edit form state
+  const [editName, setEditName] = useState("");
+  const [editPrice, setEditPrice] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editIsVeg, setEditIsVeg] = useState<boolean | null>(null);
+  const [editCuisine, setEditCuisine] = useState("");
+  const [editAvailable, setEditAvailable] = useState(true);
+  const [editSaving, setEditSaving] = useState(false);
+
   const load = useCallback(async () => {
     const restaurants = await run("Loading restaurant", () => api.myRestaurants(token));
     if (!restaurants || restaurants.length === 0) return;
     const r = restaurants[0];
     setRestaurant(r);
-    const results = await run("Loading menu", () =>
-      api.getRestaurantMenu(token, r.id)
-    );
-    if (results) {
-      setMenuItems(results);
-    }
+    const items = await run("Loading menu", () => api.getRestaurantMenu(token, r.id));
+    if (items) setMenuItems(items as MenuItem[]);
   }, [token, run]);
 
   useEffect(() => { void load(); }, [load]);
@@ -61,6 +80,16 @@ export function RestaurantMenuScreen() {
 
   function resetForm() {
     setItemName(""); setPriceRupees(""); setDescription(""); setIsVeg(null); setCuisineType("");
+  }
+
+  function openEdit(item: MenuItem) {
+    setEditItem(item);
+    setEditName(item.name);
+    setEditPrice(String(item.price_paise / 100));
+    setEditDesc(item.description ?? "");
+    setEditIsVeg(item.is_veg);
+    setEditCuisine(item.cuisine_type ?? "");
+    setEditAvailable(item.is_available);
   }
 
   async function handleAddItem() {
@@ -86,6 +115,53 @@ export function RestaurantMenuScreen() {
     });
   }
 
+  async function handleSaveEdit() {
+    if (!editItem) return;
+    const price = parseFloat(editPrice);
+    if (!editName.trim()) { Alert.alert("Required", "Item name is required."); return; }
+    if (!editPrice.trim() || isNaN(price) || price < 1) { Alert.alert("Invalid price", "Enter a valid price."); return; }
+    setEditSaving(true);
+    try {
+      await api.updateMenuItem(token, editItem.id, {
+        name: editName.trim(),
+        pricePaise: Math.round(price * 100),
+        description: editDesc.trim() || undefined,
+        isVeg: editIsVeg ?? undefined,
+        cuisineType: editCuisine.trim() || undefined,
+        isAvailable: editAvailable,
+      });
+      setEditItem(null);
+      await load();
+    } catch (e) {
+      Alert.alert("Error", e instanceof Error ? e.message : "Could not save changes.");
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  async function handleDeleteItem() {
+    if (!editItem) return;
+    Alert.alert("Delete Item", `Remove "${editItem.name}" from menu?`, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: async () => {
+          setEditSaving(true);
+          try {
+            await api.deleteMenuItem(token, editItem.id);
+            setEditItem(null);
+            await load();
+          } catch (e) {
+            Alert.alert("Error", e instanceof Error ? e.message : "Could not delete item.");
+          } finally {
+            setEditSaving(false);
+          }
+        },
+      },
+    ]);
+  }
+
   async function handleImport() {
     if (!restaurant) return;
     await run("Importing items", async () => {
@@ -94,80 +170,211 @@ export function RestaurantMenuScreen() {
     });
   }
 
+  async function handleToggleAvailable(item: MenuItem) {
+    try {
+      await api.updateMenuItem(token, item.id, { isAvailable: !item.is_available });
+      setMenuItems(prev => prev.map(i => i.id === item.id ? { ...i, is_available: !i.is_available } : i));
+    } catch {
+      Alert.alert("Error", "Could not update availability.");
+    }
+  }
+
   function renderMenuItem(item: MenuItem, index: number) {
     return (
-      <View key={item.id ?? index} style={styles.menuCard}>
+      <Pressable
+        key={item.id ?? index}
+        style={({ pressed }) => [styles.menuCard, !item.is_available && styles.menuCardUnavailable, pressed && { opacity: 0.88 }]}
+        onPress={() => openEdit(item)}
+      >
         <View style={styles.menuRow}>
-          <View style={[styles.vegDot, { backgroundColor: item.is_veg ? "#22c55e" : "#ef4444" }]} />
-          <Text style={styles.menuName} numberOfLines={1}>{item.name}</Text>
+          <View style={[styles.vegDot, { backgroundColor: item.is_veg === false ? "#ef4444" : item.is_veg ? "#22c55e" : "#555" }]} />
+          <Text style={[styles.menuName, !item.is_available && styles.menuNameUnavailable]} numberOfLines={1}>{item.name}</Text>
           <Text style={styles.menuPrice}>{formatCurrency(item.price_paise)}</Text>
+          <Text style={styles.menuChevron}>›</Text>
         </View>
-        {(item.cuisine_type || item.description) && (
-          <Text style={styles.menuMeta} numberOfLines={1}>
-            {[item.cuisine_type, item.description].filter(Boolean).join(" · ")}
-          </Text>
-        )}
-      </View>
+        <View style={styles.menuMeta}>
+          {(item.cuisine_type || item.description) && (
+            <Text style={styles.menuMetaText} numberOfLines={1}>
+              {[item.cuisine_type, item.description].filter(Boolean).join(" · ")}
+            </Text>
+          )}
+          <Pressable onPress={() => handleToggleAvailable(item)} hitSlop={8}>
+            <View style={[styles.availBadge, { backgroundColor: item.is_available ? GREEN + "20" : "#33333330" }]}>
+              <View style={[styles.availDot, { backgroundColor: item.is_available ? GREEN : TEXT3 }]} />
+              <Text style={[styles.availText, { color: item.is_available ? GREEN : TEXT3 }]}>
+                {item.is_available ? "Available" : "Unavailable"}
+              </Text>
+            </View>
+          </Pressable>
+        </View>
+      </Pressable>
     );
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
-    >
-      {loading && !refreshing && menuItems.length === 0 && (
-        <View>{Array.from({ length: 4 }).map((_, i) => <MenuItemSkeleton key={i} />)}</View>
-      )}
-
-      {restaurant && <Text style={styles.heading}>{restaurant.name}</Text>}
-
-      <Pressable style={styles.toggleBtn} onPress={() => setFormOpen(v => !v)}>
-        <Text style={styles.toggleBtnText}>{formOpen ? "− Hide Form" : "+ Add Menu Item"}</Text>
-      </Pressable>
-
-      {formOpen && (
-        <View style={styles.formCard}>
-          <Field label="Item Name *" value={itemName} onChangeText={setItemName} placeholder="e.g. Paneer Tikka" maxLength={80} autoCorrect={false} />
-          <Field label="Price (₹) *" value={priceRupees} onChangeText={setPriceRupees} placeholder="e.g. 250" keyboardType="decimal-pad" maxLength={7} />
-          <Field label="Description" value={description} onChangeText={setDescription} placeholder="Short description" />
-          <Field label="Cuisine Type" value={cuisineType} onChangeText={setCuisineType} placeholder="e.g. North Indian" />
-
-          <Text style={styles.label}>Veg / Non-Veg</Text>
-          <View style={styles.chipRow}>
-            {([null, true, false] as (boolean | null)[]).map(v => (
-              <Pressable
-                key={String(v)}
-                style={[styles.chip, isVeg === v && styles.chipActive]}
-                onPress={() => setIsVeg(v)}
-              >
-                <Text style={[styles.chipText, isVeg === v && styles.chipTextActive]}>
-                  {v === null ? "Unset" : v ? "Veg" : "Non-Veg"}
-                </Text>
+    <>
+      {/* Edit item modal */}
+      <Modal visible={!!editItem} transparent animationType="slide" onRequestClose={() => setEditItem(null)}>
+        <Pressable style={styles.backdrop} onPress={() => setEditItem(null)}>
+          <Pressable style={styles.editSheet} onPress={() => {}}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text style={styles.sheetTitle}>Edit Item</Text>
+              <Pressable onPress={() => setEditItem(null)} hitSlop={16}>
+                <Text style={styles.sheetClose}>✕</Text>
               </Pressable>
-            ))}
-          </View>
+            </View>
 
-          <Pressable style={styles.submitBtn} onPress={handleAddItem}>
-            <Text style={styles.submitBtnText}>Add Item</Text>
+            <ScrollView style={styles.editScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.label}>Item Name</Text>
+              <TextInput
+                style={styles.input}
+                value={editName}
+                onChangeText={setEditName}
+                placeholderTextColor={TEXT3}
+                placeholder="Item name"
+                autoCorrect={false}
+                maxLength={80}
+              />
+
+              <Text style={styles.label}>Price (₹)</Text>
+              <TextInput
+                style={styles.input}
+                value={editPrice}
+                onChangeText={setEditPrice}
+                placeholderTextColor={TEXT3}
+                placeholder="e.g. 250"
+                keyboardType="decimal-pad"
+                maxLength={7}
+              />
+
+              <Text style={styles.label}>Description</Text>
+              <TextInput
+                style={[styles.input, { height: 72 }]}
+                value={editDesc}
+                onChangeText={setEditDesc}
+                placeholderTextColor={TEXT3}
+                placeholder="Short description (optional)"
+                multiline
+                maxLength={200}
+              />
+
+              <Text style={styles.label}>Cuisine Type</Text>
+              <TextInput
+                style={styles.input}
+                value={editCuisine}
+                onChangeText={setEditCuisine}
+                placeholderTextColor={TEXT3}
+                placeholder="e.g. North Indian"
+              />
+
+              <Text style={styles.label}>Veg / Non-Veg</Text>
+              <View style={styles.chipRow}>
+                {([null, true, false] as (boolean | null)[]).map(v => (
+                  <Pressable
+                    key={String(v)}
+                    style={[styles.chip, editIsVeg === v && styles.chipActive]}
+                    onPress={() => setEditIsVeg(v)}
+                  >
+                    <Text style={[styles.chipText, editIsVeg === v && styles.chipTextActive]}>
+                      {v === null ? "Unset" : v ? "Veg" : "Non-Veg"}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+
+              <View style={styles.availRow}>
+                <Text style={styles.label}>Available on menu</Text>
+                <Switch
+                  value={editAvailable}
+                  onValueChange={setEditAvailable}
+                  trackColor={{ false: BORDER, true: TEAL }}
+                  thumbColor="#fff"
+                />
+              </View>
+
+              <Pressable
+                style={[styles.saveBtn, editSaving && { opacity: 0.6 }]}
+                onPress={handleSaveEdit}
+                disabled={editSaving}
+              >
+                {editSaving
+                  ? <ActivityIndicator color="#fff" size="small" />
+                  : <Text style={styles.saveBtnText}>Save Changes</Text>
+                }
+              </Pressable>
+
+              <Pressable
+                style={styles.deleteBtn}
+                onPress={handleDeleteItem}
+                disabled={editSaving}
+              >
+                <Text style={styles.deleteBtnText}>Delete Item</Text>
+              </Pressable>
+
+              <View style={{ height: 32 }} />
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
+      >
+        {loading && !refreshing && menuItems.length === 0 && (
+          <View>{Array.from({ length: 4 }).map((_, i) => <MenuItemSkeleton key={i} />)}</View>
+        )}
+
+        {restaurant && <Text style={styles.heading}>{restaurant.name}</Text>}
+
+        <Pressable style={styles.toggleBtn} onPress={() => setFormOpen(v => !v)}>
+          <Text style={styles.toggleBtnText}>{formOpen ? "− Hide Form" : "+ Add Menu Item"}</Text>
+        </Pressable>
+
+        {formOpen && (
+          <View style={styles.formCard}>
+            <Field label="Item Name *" value={itemName} onChangeText={setItemName} placeholder="e.g. Paneer Tikka" maxLength={80} autoCorrect={false} />
+            <Field label="Price (₹) *" value={priceRupees} onChangeText={setPriceRupees} placeholder="e.g. 250" keyboardType="decimal-pad" maxLength={7} />
+            <Field label="Description" value={description} onChangeText={setDescription} placeholder="Short description" />
+            <Field label="Cuisine Type" value={cuisineType} onChangeText={setCuisineType} placeholder="e.g. North Indian" />
+
+            <Text style={styles.label}>Veg / Non-Veg</Text>
+            <View style={styles.chipRow}>
+              {([null, true, false] as (boolean | null)[]).map(v => (
+                <Pressable
+                  key={String(v)}
+                  style={[styles.chip, isVeg === v && styles.chipActive]}
+                  onPress={() => setIsVeg(v)}
+                >
+                  <Text style={[styles.chipText, isVeg === v && styles.chipTextActive]}>
+                    {v === null ? "Unset" : v ? "Veg" : "Non-Veg"}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Pressable style={styles.submitBtn} onPress={handleAddItem}>
+              <Text style={styles.submitBtnText}>Add Item</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <View style={styles.sectionRow}>
+          <Text style={styles.sectionLabel}>Menu ({menuItems.length})</Text>
+          <Pressable onPress={handleImport}>
+            <Text style={styles.importBtn}>Import Samples</Text>
           </Pressable>
         </View>
-      )}
 
-      <View style={styles.sectionRow}>
-        <Text style={styles.sectionLabel}>Menu ({menuItems.length})</Text>
-        <Pressable onPress={handleImport}>
-          <Text style={styles.importBtn}>Import Samples</Text>
-        </Pressable>
-      </View>
+        {menuItems.length === 0 && !loading && (
+          <Text style={styles.empty}>No menu items yet.</Text>
+        )}
 
-      {menuItems.length === 0 && !loading && (
-        <Text style={styles.empty}>No menu items yet.</Text>
-      )}
-
-      {menuItems.map((item, i) => renderMenuItem(item, i))}
-    </ScrollView>
+        {menuItems.map((item, i) => renderMenuItem(item, i))}
+      </ScrollView>
+    </>
   );
 }
 
@@ -175,67 +382,115 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
   return (
     <>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} placeholderTextColor="#555" {...props} />
+      <TextInput style={styles.input} placeholderTextColor={TEXT3} {...props} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: BG },
   content: { padding: 16, paddingBottom: 40 },
-  heading: { color: "#fff", fontSize: 20, fontWeight: "800", marginBottom: 16 },
+  heading: { color: TEXT, fontSize: 20, fontWeight: "800", marginBottom: 16 },
   toggleBtn: {
-    backgroundColor: "#1a1a1a",
+    backgroundColor: CARD,
     borderRadius: 8,
     paddingVertical: 12,
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: BORDER,
     marginBottom: 12,
   },
   toggleBtnText: { color: TEAL, fontWeight: "700", fontSize: 14 },
   formCard: {
-    backgroundColor: "#1a1a1a",
+    backgroundColor: CARD,
     borderRadius: 12,
     padding: 16,
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: BORDER,
   },
-  label: { color: "#aaa", fontSize: 13, marginBottom: 6 },
+  label: { color: TEXT2, fontSize: 13, marginBottom: 6 },
   input: {
     backgroundColor: "#111",
-    color: "#fff",
+    color: TEXT,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: BORDER,
     marginBottom: 12,
   },
   chipRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
   chip: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1, borderColor: "#444" },
   chipActive: { backgroundColor: TEAL, borderColor: TEAL },
-  chipText: { color: "#aaa", fontSize: 13 },
-  chipTextActive: { color: "#fff", fontWeight: "600" },
-  submitBtn: { backgroundColor: "#E23744", borderRadius: 8, paddingVertical: 12, alignItems: "center" },
-  submitBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  chipText: { color: TEXT2, fontSize: 13 },
+  chipTextActive: { color: TEXT, fontWeight: "600" },
+  submitBtn: { backgroundColor: RED, borderRadius: 8, paddingVertical: 12, alignItems: "center" },
+  submitBtnText: { color: TEXT, fontWeight: "700", fontSize: 14 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1 },
+  sectionLabel: { color: TEXT2, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1 },
   importBtn: { color: TEAL, fontSize: 13, fontWeight: "600" },
+
   menuCard: {
-    backgroundColor: "#1a1a1a",
+    backgroundColor: CARD,
     borderRadius: 10,
     padding: 12,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: BORDER,
   },
+  menuCardUnavailable: { opacity: 0.55 },
   menuRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   vegDot: { width: 10, height: 10, borderRadius: 5 },
-  menuName: { flex: 1, color: "#fff", fontSize: 14, fontWeight: "600" },
-  menuPrice: { color: "#E23744", fontSize: 14, fontWeight: "700" },
-  menuMeta: { color: "#666", fontSize: 12, marginTop: 3, marginLeft: 18 },
-  empty: { color: "#555", fontSize: 14, textAlign: "center", marginVertical: 24 },
+  menuName: { flex: 1, color: TEXT, fontSize: 14, fontWeight: "600" },
+  menuNameUnavailable: { textDecorationLine: "line-through" },
+  menuPrice: { color: RED, fontSize: 14, fontWeight: "700" },
+  menuChevron: { color: TEXT3, fontSize: 18, marginLeft: 4 },
+  menuMeta: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 6, marginLeft: 18 },
+  menuMetaText: { color: TEXT3, fontSize: 12, flex: 1, marginRight: 8 },
+  availBadge: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  availDot: { width: 6, height: 6, borderRadius: 3 },
+  availText: { fontSize: 10, fontWeight: "600" },
+
+  empty: { color: TEXT3, fontSize: 14, textAlign: "center", marginVertical: 24 },
+
+  // Edit modal
+  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" },
+  editSheet: {
+    backgroundColor: CARD,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingTop: 12,
+    maxHeight: "90%",
+  },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#333", alignSelf: "center", marginBottom: 16 },
+  sheetHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 20,
+    marginBottom: 16,
+  },
+  sheetTitle: { color: TEXT, fontSize: 18, fontWeight: "700" },
+  sheetClose: { color: TEXT2, fontSize: 16 },
+  editScroll: { paddingHorizontal: 20 },
+  availRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
+  saveBtn: {
+    backgroundColor: TEAL,
+    borderRadius: 10,
+    paddingVertical: 14,
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  saveBtnText: { color: TEXT, fontWeight: "700", fontSize: 15 },
+  deleteBtn: {
+    borderRadius: 10,
+    paddingVertical: 13,
+    alignItems: "center",
+    borderWidth: 1,
+    borderColor: RED + "60",
+    backgroundColor: RED + "10",
+  },
+  deleteBtnText: { color: RED, fontWeight: "700", fontSize: 15 },
 });

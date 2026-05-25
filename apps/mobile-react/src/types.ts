@@ -41,13 +41,22 @@ export type TrendingRestaurant = {
 export type OrderSummary = {
   id: string;
   status: string;
+  order_type?: string;
   total_paise: number;
+  final_paise?: number;
+  discount_paise?: number;
   delivery_address: string;
   delivery_lat: string;
   delivery_lng: string;
   estimated_delivery_at: string | null;
   driver_phone: string | null;
   driver_name: string | null;
+  restaurant_id?: string;
+  customer_id?: string;
+  party_size?: number | null;
+  scheduled_at?: string | null;
+  created_at?: string;
+  items: Array<{ name: string; quantity: number; price_paise: number; modifiers: unknown }>;
   history: Array<{ status: string; note: string | null; created_at: string }>;
 };
 

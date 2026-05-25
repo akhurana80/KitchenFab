@@ -12,6 +12,7 @@ import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { fmtDate, formatCurrency, orderStatusColor, titleCase, useOperation } from "../../utils";
 import { CustomerOrderSkeleton } from "../../components/Skeleton";
+import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 
 type Order = { id: string; status: string; total_paise: number; restaurant_name: string; created_at: string };
 
@@ -31,6 +32,7 @@ export function CustomerOrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [limit, setLimit] = useState(20);
+  const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
 
   const userId = decodeUserId(token);
 
@@ -65,12 +67,19 @@ export function CustomerOrdersScreen() {
   }
 
   function renderOrder({ item }: { item: Order }) {
+    const statusColor = orderStatusColor(item.status);
     return (
-      <View style={styles.card}>
+      <Pressable
+        style={({ pressed }) => [styles.card, { borderLeftColor: statusColor, borderLeftWidth: 3 }, pressed && { opacity: 0.9 }]}
+        onPress={() => setDetailOrderId(item.id)}
+      >
         <View style={styles.cardRow}>
           <Text style={styles.orderId}>#{item.id.slice(-8).toUpperCase()}</Text>
-          <View style={[styles.badge, { backgroundColor: orderStatusColor(item.status) }]}>
-            <Text style={styles.badgeText}>{titleCase(item.status)}</Text>
+          <View style={styles.cardRowRight}>
+            <View style={[styles.badge, { backgroundColor: statusColor + "20", borderColor: statusColor + "60", borderWidth: 1 }]}>
+              <Text style={[styles.badgeText, { color: statusColor }]}>{titleCase(item.status.replace(/_/g, " "))}</Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
           </View>
         </View>
         <Text style={styles.restaurant}>{item.restaurant_name}</Text>
@@ -83,11 +92,17 @@ export function CustomerOrdersScreen() {
             <Text style={styles.reorderBtnText}>Reorder</Text>
           </Pressable>
         )}
-      </View>
+      </Pressable>
     );
   }
 
   return (
+    <>
+    <OrderDetailSheet
+      orderId={detailOrderId}
+      hint={detailOrderId ? (() => { const o = orders.find(x => x.id === detailOrderId); return o ? { restaurant_name: o.restaurant_name, total_paise: o.total_paise, status: o.status } : undefined; })() : undefined}
+      onClose={() => setDetailOrderId(null)}
+    />
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
@@ -113,6 +128,7 @@ export function CustomerOrdersScreen() {
         ) : null
       }
     />
+    </>
   );
 }
 
@@ -127,14 +143,17 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     borderWidth: 1,
     borderColor: "#2a2a2a",
+    overflow: "hidden",
   },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
+  cardRowRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   orderId: { color: "#fff", fontSize: 14, fontWeight: "700" },
   restaurant: { color: "#888", fontSize: 13, marginBottom: 6 },
   date: { color: "#666", fontSize: 12 },
   amount: { color: "#E23744", fontSize: 14, fontWeight: "700" },
   badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#fff", fontSize: 11, fontWeight: "600" },
+  badgeText: { fontSize: 11, fontWeight: "600" },
+  chevron: { color: "#555", fontSize: 18 },
   reorderBtn: {
     marginTop: 10,
     backgroundColor: "#1e3a5f",
