@@ -1,7 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import {
-  KeyboardAvoidingView, Linking, Modal, Platform,
+  AppState, KeyboardAvoidingView, Linking, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -40,6 +40,17 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
   const { profile } = useAuth();
   const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
+  const resumePollRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && resumePollRef.current) {
+        resumePollRef.current();
+        resumePollRef.current = null;
+      }
+    });
+    return () => sub.remove();
+  }, []);
   const isPickup = orderMode === 'pickup';
   const isDineIn = orderMode === 'dine_in';
   const [modePicker, setModePicker] = useState(false);
@@ -154,32 +165,34 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
           if (url) {
-            await Linking.openURL(url).catch(() => {});
-            // Poll for payment status after returning from payment app
-            showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
-            let attempts = 0;
-            const maxAttempts = 10;
-            const pollInterval = 3000;
-            const poll = async (): Promise<void> => {
-              if (attempts >= maxAttempts) {
-                showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
-                return;
-              }
-              attempts++;
-              try {
-                const ps = await api.paymentStatus(order.id);
-                if (ps.state === 'paid') {
-                  showToast({ message: 'Payment successful!', type: 'success' });
-                  return;
-                } else if (ps.state === 'failed') {
-                  showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+            // Store poll so AppState 'active' listener can restart it when user returns
+            const startPoll = () => {
+              showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
+              let attempts = 0;
+              const maxAttempts = 10;
+              const poll = async (): Promise<void> => {
+                if (attempts >= maxAttempts) {
+                  showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
                   return;
                 }
-              } catch { /* ignore, keep polling */ }
-              await new Promise<void>(resolve => setTimeout(resolve, pollInterval));
-              return poll();
+                attempts++;
+                try {
+                  const ps = await api.paymentStatus(order.id);
+                  if (ps.state === 'paid') {
+                    showToast({ message: 'Payment successful!', type: 'success' });
+                    return;
+                  } else if (ps.state === 'failed') {
+                    showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+                    return;
+                  }
+                } catch { /* ignore, keep polling */ }
+                await new Promise<void>(resolve => setTimeout(resolve, 3000));
+                return poll();
+              };
+              poll().catch(() => {});
             };
-            poll().catch(() => {});
+            resumePollRef.current = startPoll;
+            await Linking.openURL(url).catch(() => {});
           } else {
             showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
           }

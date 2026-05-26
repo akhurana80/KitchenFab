@@ -24,17 +24,24 @@ export function DriverEarningsScreen() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [txLimit, setTxLimit] = useState(10);
+  const [upiId, setUpiId] = useState<string | null>(null);
+  const [bankLast4, setBankLast4] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const [walletResult, txResult] = await Promise.allSettled([
+    const [walletResult, txResult, appResult] = await Promise.allSettled([
       api.walletSummary(token),
       api.walletTransactions(token),
+      api.myDriverOnboarding(token),
     ]);
     if (walletResult.status === "fulfilled" && walletResult.value) {
       setWallet(walletResult.value);
     }
     if (txResult.status === "fulfilled" && txResult.value) {
       setTransactions(txResult.value);
+    }
+    if (appResult.status === "fulfilled" && appResult.value) {
+      setUpiId(appResult.value.upi_id ?? null);
+      setBankLast4(appResult.value.bank_account_last4 ?? null);
     }
   }, [token]);
 
@@ -53,21 +60,25 @@ export function DriverEarningsScreen() {
       Alert.alert("Minimum payout", "You need at least ₹100 to request a payout.");
       return;
     }
+
+    const doPayout = async (method: "upi" | "bank") => {
+      await run("Requesting payout", async () => {
+        await api.requestPayout(token, balance, method);
+        await load();
+      });
+    };
+
+    const buttons: { text: string; onPress?: () => void; style?: "cancel" | "destructive" }[] = [
+      { text: "Cancel", style: "cancel" },
+    ];
+    if (upiId) buttons.push({ text: `Via UPI (${upiId})`, onPress: () => doPayout("upi") });
+    if (bankLast4) buttons.push({ text: `Via Bank (••••${bankLast4})`, onPress: () => doPayout("bank") });
+    if (!upiId && !bankLast4) buttons.push({ text: "Request", onPress: () => doPayout("upi") });
+
     Alert.alert(
       "Request Payout",
-      `Request payout of ${formatCurrency(balance)}?`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Request",
-          onPress: async () => {
-            await run("Requesting payout", async () => {
-              await api.requestPayout(token, balance, "upi");
-              await load();
-            });
-          },
-        },
-      ]
+      `Payout ${formatCurrency(balance)} — choose method:`,
+      buttons
     );
   }
 

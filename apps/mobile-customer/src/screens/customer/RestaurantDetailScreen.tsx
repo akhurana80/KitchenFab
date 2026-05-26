@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 import {
   ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View,
 } from 'react-native';
@@ -29,6 +30,17 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const [error, setError] = useState<string | null>(null);
   const [submittingFood, setSubmittingFood] = useState(false);
   const [vegFilter, setVegFilter] = useState<'all' | 'veg'>('all');
+
+  useEffect(() => {
+    SecureStore.getItemAsync('amber_veg_filter').then(v => {
+      if (v === 'veg') setVegFilter('veg');
+    }).catch(() => {});
+  }, []);
+
+  function toggleVegFilter(next: 'all' | 'veg') {
+    setVegFilter(next);
+    SecureStore.setItemAsync('amber_veg_filter', next).catch(() => {});
+  }
 
   const load = useCallback(async () => {
     setError(null);
@@ -134,13 +146,13 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
           <View style={styles.filterRow}>
             <Pressable
               style={[styles.filterChip, vegFilter === 'all' && styles.filterChipActive]}
-              onPress={() => setVegFilter('all')}
+              onPress={() => toggleVegFilter('all')}
             >
               <Text style={[styles.filterChipText, vegFilter === 'all' && styles.filterChipTextActive]}>All</Text>
             </Pressable>
             <Pressable
               style={[styles.filterChip, vegFilter === 'veg' && styles.filterChipActive]}
-              onPress={() => setVegFilter('veg')}
+              onPress={() => toggleVegFilter('veg')}
             >
               <View style={[styles.vegDot, { borderColor: colors.success, marginRight: 4 }]}>
                 <View style={[styles.vegInner, { backgroundColor: colors.success }]} />
