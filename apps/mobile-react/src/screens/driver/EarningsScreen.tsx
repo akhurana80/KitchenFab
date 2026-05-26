@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useNavigation } from "@react-navigation/native";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { WalletSummary } from "../../types";
@@ -19,6 +20,7 @@ type Transaction = { id: string; type: string; amount_paise: number; status: str
 export function DriverEarningsScreen() {
   const { token } = useAuth();
   const { loading, run } = useOperation();
+  const navigation = useNavigation<any>();
 
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -110,7 +112,7 @@ export function DriverEarningsScreen() {
           {loading && !refreshing && !wallet && <WalletCardSkeleton />}
           {wallet && (
             <View style={styles.walletCard}>
-              <Text style={styles.walletLabel}>Wallet Balance</Text>
+              <Text style={styles.walletLabel}>Available Balance</Text>
               <Text style={styles.walletBalance}>{formatCurrency(wallet.wallet.balance_paise)}</Text>
               <View style={styles.statsRow}>
                 <View style={styles.stat}>
@@ -130,6 +132,9 @@ export function DriverEarningsScreen() {
               </View>
               <Pressable style={styles.payoutBtn} onPress={handleRequestPayout}>
                 <Text style={styles.payoutBtnText}>Request Payout</Text>
+              </Pressable>
+              <Pressable style={styles.updatePaymentBtn} onPress={() => navigation.navigate("DriverOnboarding")}>
+                <Text style={styles.updatePaymentBtnText}>Update Payment Method</Text>
               </Pressable>
             </View>
           )}
@@ -184,6 +189,17 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   payoutBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
+  updatePaymentBtn: {
+    borderRadius: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 32,
+    width: "100%",
+    alignItems: "center",
+    marginTop: 10,
+    borderWidth: 1,
+    borderColor: "#333",
+  },
+  updatePaymentBtnText: { color: "#888", fontWeight: "600", fontSize: 14 },
   sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 },
   empty: { color: "#555", fontSize: 14, textAlign: "center", marginVertical: 16 },
   txRow: {

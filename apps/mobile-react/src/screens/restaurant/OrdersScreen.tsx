@@ -80,6 +80,14 @@ function statusAccent(status: string): string {
   return map[status] ?? BORDER;
 }
 
+function toWhatsApp(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("91") && digits.length === 12) return digits;
+  if (digits.startsWith("0") && digits.length === 11) return "91" + digits.slice(1);
+  if (digits.length === 10) return "91" + digits;
+  return digits;
+}
+
 function PulsingDriverChip() {
   const anim = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -123,6 +131,7 @@ export function RestaurantOrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [tick, setTick] = useState(0);
   const [billExtras, setBillExtras] = useState<Record<string, string>>({});
+  const [billNotes, setBillNotes] = useState<Record<string, string>>({});
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -193,11 +202,13 @@ export function RestaurantOrdersScreen() {
   async function sendBill(orderId: string, shortId: string) {
     const extraRupees = parseFloat(billExtras[orderId] ?? "0") || 0;
     const extraPaise = Math.round(extraRupees * 100);
+    const note = billNotes[orderId]?.trim() || undefined;
 
-    const doSend = async () => {
+    const doSend = async (paise: number, noteText?: string) => {
       await run("Sending bill", async () => {
-        await api.sendBill(token, orderId, extraPaise);
+        await api.sendBill(token, orderId, paise, noteText);
         setBillExtras(prev => { const next = { ...prev }; delete next[orderId]; return next; });
+        setBillNotes(prev => { const next = { ...prev }; delete next[orderId]; return next; });
         Toast.show({ type: "success", text1: "Bill sent to customer", position: "bottom" });
         await load();
       });
@@ -211,12 +222,7 @@ export function RestaurantOrdersScreen() {
           { text: "Cancel", style: "cancel" },
           { text: "Send", onPress: async (val?: string) => {
             const paise = Math.round((parseFloat(val ?? "0") || 0) * 100);
-            await run("Sending bill", async () => {
-              await api.sendBill(token, orderId, paise);
-              setBillExtras(prev => { const next = { ...prev }; delete next[orderId]; return next; });
-              Toast.show({ type: "success", text1: "Bill sent to customer", position: "bottom" });
-              await load();
-            });
+            await doSend(paise, note);
           }},
         ],
         "plain-text",
@@ -226,9 +232,19 @@ export function RestaurantOrdersScreen() {
     } else {
       Alert.alert("Send Bill", `Order #${shortId} — extra charges: ₹${extraRupees}. Confirm?`, [
         { text: "Cancel", style: "cancel" },
-        { text: "Send Bill", onPress: doSend },
+        { text: "Send Bill", onPress: () => doSend(extraPaise, note) },
       ]);
     }
+  }
+
+  async function updateEta(orderId: string) {
+    Alert.alert("Update Prep Time", "Set new estimated time:", [
+      { text: "10 min", onPress: () => run("Updating ETA", () => api.updateOrderPrep(token, orderId, 10).then(() => load())) },
+      { text: "15 min", onPress: () => run("Updating ETA", () => api.updateOrderPrep(token, orderId, 15).then(() => load())) },
+      { text: "20 min", onPress: () => run("Updating ETA", () => api.updateOrderPrep(token, orderId, 20).then(() => load())) },
+      { text: "30 min", onPress: () => run("Updating ETA", () => api.updateOrderPrep(token, orderId, 30).then(() => load())) },
+      { text: "Cancel", style: "cancel" },
+    ]);
   }
 
   const needsAction = orders.filter(o =>
@@ -280,7 +296,7 @@ export function RestaurantOrdersScreen() {
                 if (!item.customer_phone) return;
                 Alert.alert(item.customer_name ?? "Customer", item.customer_phone, [
                   { text: "Call", onPress: () => Linking.openURL(`tel:${item.customer_phone}`) },
-                  { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=91${item.customer_phone!.replace(/\D/g, "")}`) },
+                  { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=${toWhatsApp(item.customer_phone!)}`) },
                   { text: "Cancel", style: "cancel" },
                 ]);
               }}
@@ -300,7 +316,7 @@ export function RestaurantOrdersScreen() {
                   if (!item.driver_phone) return;
                   Alert.alert(item.driver_name ?? "Driver", item.driver_phone, [
                     { text: "Call", onPress: () => Linking.openURL(`tel:${item.driver_phone}`) },
-                    { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=91${item.driver_phone!.replace(/\D/g, "")}`) },
+                    { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=${toWhatsApp(item.driver_phone!)}`) },
                     { text: "Cancel", style: "cancel" },
                   ]);
                 }}
@@ -343,22 +359,41 @@ export function RestaurantOrdersScreen() {
         {isArrived && (
           <View style={{ marginTop: 10 }}>
             {Platform.OS !== "ios" && (
-              <View style={styles.extrasRow}>
-                <Text style={styles.extrasLabel}>Extra charges (₹)</Text>
+              <>
+                <View style={styles.extrasRow}>
+                  <Text style={styles.extrasLabel}>Extra charges (₹)</Text>
+                  <TextInput
+                    style={styles.extrasInput}
+                    value={billExtras[item.id] ?? ""}
+                    onChangeText={v => setBillExtras(prev => ({ ...prev, [item.id]: v }))}
+                    placeholder="0"
+                    placeholderTextColor="#555"
+                    keyboardType="decimal-pad"
+                  />
+                </View>
                 <TextInput
-                  style={styles.extrasInput}
-                  value={billExtras[item.id] ?? ""}
-                  onChangeText={v => setBillExtras(prev => ({ ...prev, [item.id]: v }))}
-                  placeholder="0"
+                  style={[styles.extrasInput, { width: "100%", textAlign: "left", marginBottom: 8, paddingHorizontal: 12 }]}
+                  value={billNotes[item.id] ?? ""}
+                  onChangeText={v => setBillNotes(prev => ({ ...prev, [item.id]: v }))}
+                  placeholder="Reason for extra charges (optional)"
                   placeholderTextColor="#555"
-                  keyboardType="decimal-pad"
                 />
-              </View>
+              </>
             )}
             <Pressable style={[styles.btn, styles.btnBill]} onPress={() => sendBill(item.id, shortId)}>
               <Text style={styles.btnText}>🧾  Send Bill</Text>
             </Pressable>
           </View>
+        )}
+
+        {/* Update ETA button for accepted/preparing orders */}
+        {(item.status === "accepted" || item.status === "preparing") && (
+          <Pressable
+            style={[styles.btn, { backgroundColor: AMBER + "18", borderWidth: 1, borderColor: AMBER + "50", marginTop: 8 }]}
+            onPress={() => updateEta(item.id)}
+          >
+            <Text style={[styles.btnText, { color: AMBER }]}>🕐  Update ETA</Text>
+          </Pressable>
         )}
 
         {/* Mark Preparing for accepted orders */}

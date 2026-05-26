@@ -345,9 +345,15 @@ export class ApiClient {
     return this.post(`/api/v1/orders/${orderId}/table-decline`, {}, { token, idempotencyKey: `table-decline-${orderId}` });
   }
 
-  async sendBill(token: string, orderId: string, extraAmountPaise = 0) {
+  async sendBill(token: string, orderId: string, extraAmountPaise = 0, extraNote?: string) {
     return this.post<{ status: string; finalBillPaise: number; depositPaise: number; remainingPaise: number; orderId: string }>(
-      `/api/v1/orders/${orderId}/send-bill`, { extraAmountPaise }, { token, idempotencyKey: `send-bill-${orderId}` }
+      `/api/v1/orders/${orderId}/send-bill`, { extraAmountPaise, ...(extraNote ? { extraNote } : {}) }, { token, idempotencyKey: `send-bill-${orderId}` }
+    );
+  }
+
+  async updateOrderPrep(token: string, orderId: string, prepMinutes: number) {
+    return this.patch<{ estimatedDeliveryAt: string }>(
+      `/api/v1/restaurants/orders/${orderId}/update-prep`, { prepMinutes }, { token }
     );
   }
 

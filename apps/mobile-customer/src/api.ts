@@ -282,6 +282,8 @@ export type OrderDetail = OrderSummary & {
   no_show_expires_at?: string;
   bill_sent_at?: string;
   bill_extra_paise?: number;
+  bill_extra_note?: string | null;
+  orders_ahead?: number;
   driver_phone?: string;
   driver_name?: string;
   subtotal_paise?: number;

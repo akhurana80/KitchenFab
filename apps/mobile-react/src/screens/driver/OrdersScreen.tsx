@@ -94,7 +94,9 @@ export function DriverOrdersScreen() {
   const [selectedIncentive, setSelectedIncentive] = useState<Incentive | null>(null);
 
   const activeOrder = myOrders.find(o => ["accepted", "picked_up", "out_for_delivery"].includes(o.status));
-  const available = availableOrders.filter(o => ["accepted", "ready"].includes(o.status));
+  const available = availableOrders
+    .filter(o => ["accepted", "ready"].includes(o.status))
+    .sort((a, b) => (b.total_paise * 0.1 + 2500) - (a.total_paise * 0.1 + 2500));
 
   const load = useCallback(async () => {
     const [availableRes, myRes, incentivesRes, walletRes] = await Promise.allSettled([
@@ -230,7 +232,9 @@ export function DriverOrdersScreen() {
   }
 
   function renderOrder({ item }: { item: DriverOrder }) {
-    const estimatedEarning = Math.round(item.total_paise * 0.1);
+    const BASE_PAISE = 2500;
+    const commission = Math.round(item.total_paise * 0.1);
+    const estimatedEarning = BASE_PAISE + commission;
     return (
       <View style={styles.availableCard}>
         <View style={styles.availableHeader}>
@@ -242,6 +246,7 @@ export function DriverOrdersScreen() {
           </View>
           <Text style={styles.availableEarning}>+{formatCurrency(estimatedEarning)}</Text>
         </View>
+        <Text style={styles.availableBreakdown}>₹25 base + 10% of order</Text>
         <Text style={styles.availableAddress} numberOfLines={1}>→ {item.delivery_address}</Text>
         <Pressable style={styles.acceptBtn} onPress={() => acceptOrder(item.id)}>
           <Text style={styles.acceptBtnText}>Accept Delivery</Text>
@@ -481,6 +486,7 @@ const styles = StyleSheet.create({
   availableHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
   availableRestaurant: { color: TEXT, fontSize: 15, fontWeight: "600", flex: 1 },
   availableEarning: { color: GREEN, fontSize: 15, fontWeight: "800" },
+  availableBreakdown: { color: TEXT3, fontSize: 11, marginBottom: 6 },
   availableAddress: { color: TEXT2, fontSize: 12, marginBottom: 12 },
   newBadge: { backgroundColor: RED + "25", borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: RED + "50" },
   newBadgeText: { color: RED, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },

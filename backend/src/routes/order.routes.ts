@@ -315,7 +315,20 @@ orderRoutes.get("/:id", async (req, res, next) => {
       return res.status(404).json({ error: "Order not found" });
     }
 
-    res.json({ ...order.rows[0], items: items.rows, history: history.rows });
+    let ordersAhead = 0;
+    const o = order.rows[0];
+    if (o.restaurant_id && ["accepted", "preparing", "ready"].includes(o.status)) {
+      const ahead = await query<{ count: string }>(
+        `select count(*)::integer as count from orders
+         where restaurant_id = $1 and id != $2
+           and status in ('accepted', 'preparing')
+           and created_at < $3`,
+        [o.restaurant_id, req.params.id, o.created_at]
+      );
+      ordersAhead = Number(ahead.rows[0]?.count ?? 0);
+    }
+
+    res.json({ ...order.rows[0], items: items.rows, history: history.rows, orders_ahead: ordersAhead });
   } catch (error) {
     next(error);
   }
@@ -992,7 +1005,10 @@ orderRoutes.post("/:id/select-food", requireRole("customer"), async (req, res, n
 
 orderRoutes.post("/:id/send-bill", requireRole("restaurant", "admin"), async (req, res, next) => {
   try {
-    const body = z.object({ extraAmountPaise: z.number().int().nonnegative().default(0) }).parse(req.body);
+    const body = z.object({
+      extraAmountPaise: z.number().int().nonnegative().default(0),
+      extraNote: z.string().max(200).optional(),
+    }).parse(req.body);
 
     const result = await transaction(async client => {
       const current = await client.query<{
@@ -1020,8 +1036,8 @@ orderRoutes.post("/:id/send-bill", requireRole("restaurant", "admin"), async (re
 
       await client.query(
         `update orders set status = 'bill_sent', bill_sent_at = now(),
-           bill_extra_paise = $1, updated_at = now() where id = $2`,
-        [body.extraAmountPaise, order.id]
+           bill_extra_paise = $1, bill_extra_note = $2, updated_at = now() where id = $3`,
+        [body.extraAmountPaise, body.extraNote ?? null, order.id]
       );
       await client.query(
         `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'bill_sent', $2, 'Restaurant sent final bill')`,
