@@ -19,6 +19,7 @@ import { Role } from "../../types";
 const ROLE_OPTIONS: Role[] = ["driver", "restaurant", "admin", "super_admin", "delivery_admin"];
 
 const ROLE_META: Record<Role, { icon: string; label: string; desc: string; color: string }> = {
+  customer:   { icon: "🛒", label: "Customer",       desc: "Order food",                color: "#E23744" },
   restaurant: { icon: "🍳", label: "Restaurant",     desc: "Manage orders & menu",      color: "#FF9F0A" },
   driver:     { icon: "🛵", label: "Driver",         desc: "Accept & deliver orders",   color: "#34C759" },
   admin:      { icon: "🛡️", label: "Admin",          desc: "Platform oversight",        color: "#0A84FF" },
