@@ -325,6 +325,11 @@ export class ApiClient {
       order_type?: 'delivery' | 'pickup' | 'dine_in';
       party_size?: number;
       scheduled_at?: string;
+      created_at?: string;
+      customer_name?: string | null;
+      customer_phone?: string | null;
+      driver_name?: string | null;
+      driver_phone?: string | null;
     }>>(`/api/v1/restaurants/${restaurantId}/orders`, { token });
   }
 

@@ -471,9 +471,14 @@ restaurantRoutes.delete("/menu/:itemId", async (req, res, next) => {
 restaurantRoutes.get("/:restaurantId/orders", async (req, res, next) => {
   try {
     const result = await query(
-      `select * from orders
-       where restaurant_id = $1
-       order by created_at desc
+      `select o.*,
+              c.name  as customer_name,  c.phone as customer_phone,
+              d.name  as driver_name,    d.phone as driver_phone
+       from orders o
+       left join users c on c.id = o.customer_id
+       left join users d on d.id = o.driver_id
+       where o.restaurant_id = $1
+       order by o.created_at desc
        limit 100`,
       [req.params.restaurantId]
     );

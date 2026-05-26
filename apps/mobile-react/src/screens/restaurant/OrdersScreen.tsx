@@ -3,6 +3,7 @@ import {
   Alert,
   Animated,
   FlatList,
+  Linking,
   Platform,
   Pressable,
   RefreshControl,
@@ -39,6 +40,10 @@ type Order = {
   order_type?: "delivery" | "pickup" | "dine_in";
   party_size?: number;
   scheduled_at?: string;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  driver_name?: string | null;
+  driver_phone?: string | null;
 };
 
 function elapsedLabel(created_at?: string): { label: string; urgent: boolean; critical: boolean } {
@@ -245,6 +250,48 @@ export function RestaurantOrdersScreen() {
           </View>
         </View>
 
+        {/* Customer & driver info */}
+        <View style={styles.peopleRow}>
+          {(item.customer_name || item.customer_phone) && (
+            <Pressable
+              style={styles.personChip}
+              onPress={() => {
+                if (!item.customer_phone) return;
+                Alert.alert(item.customer_name ?? "Customer", item.customer_phone, [
+                  { text: "Call", onPress: () => Linking.openURL(`tel:${item.customer_phone}`) },
+                  { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=91${item.customer_phone!.replace(/\D/g, "")}`) },
+                  { text: "Cancel", style: "cancel" },
+                ]);
+              }}
+            >
+              <Text style={styles.personIcon}>👤</Text>
+              <View>
+                <Text style={styles.personName}>{item.customer_name ?? "Customer"}</Text>
+                {item.customer_phone && <Text style={styles.personPhone}>{item.customer_phone}</Text>}
+              </View>
+            </Pressable>
+          )}
+          {item.order_type === "delivery" && (item.driver_name || item.driver_phone) && (
+            <Pressable
+              style={[styles.personChip, styles.driverChip]}
+              onPress={() => {
+                if (!item.driver_phone) return;
+                Alert.alert(item.driver_name ?? "Driver", item.driver_phone, [
+                  { text: "Call", onPress: () => Linking.openURL(`tel:${item.driver_phone}`) },
+                  { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=91${item.driver_phone!.replace(/\D/g, "")}`) },
+                  { text: "Cancel", style: "cancel" },
+                ]);
+              }}
+            >
+              <Text style={styles.personIcon}>🛵</Text>
+              <View>
+                <Text style={styles.personName}>{item.driver_name ?? "Driver"}</Text>
+                {item.driver_phone && <Text style={styles.personPhone}>{item.driver_phone}</Text>}
+              </View>
+            </Pressable>
+          )}
+        </View>
+
         {/* Action zone */}
         {isPending && (
           <View style={styles.actionRow}>
@@ -435,6 +482,16 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 40, marginBottom: 12 },
   emptyTitle: { color: TEXT, fontSize: 17, fontWeight: "700", marginBottom: 6 },
   emptySub: { color: TEXT2, fontSize: 14, textAlign: "center" },
+  peopleRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
+  personChip: {
+    flexDirection: "row", alignItems: "center", gap: 7,
+    backgroundColor: "#1C1C1C", borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10,
+    borderWidth: 1, borderColor: "#2a2a2a", flex: 1,
+  },
+  driverChip: { borderColor: BLUE + "50", backgroundColor: BLUE + "10" },
+  personIcon: { fontSize: 18 },
+  personName: { color: TEXT, fontSize: 13, fontWeight: "700" },
+  personPhone: { color: TEXT2, fontSize: 11, marginTop: 1 },
   extrasRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   extrasLabel: { color: TEXT2, fontSize: 13 },
   extrasInput: { backgroundColor: CARD, color: TEXT, borderWidth: 1, borderColor: BORDER, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, minWidth: 80, textAlign: "right" },
