@@ -341,8 +341,9 @@ export class ApiClient {
     if (opts.page)   p.set("page",   String(opts.page));
     if (opts.limit)  p.set("limit",  String(opts.limit));
     if (opts.search) p.set("search", opts.search);
+    const qs = p.toString();
     return this.get<{ items: R[]; total: number; page: number; limit: number; totalPages: number }>(
-      `/api/v1/admin/restaurants?${p}`, { token }
+      `/api/v1/admin/restaurants${qs ? `?${qs}` : ""}`, { token }
     );
   }
 
@@ -362,8 +363,9 @@ export class ApiClient {
     if (opts.search)                            p.set("search",    opts.search);
     if (opts.status    && opts.status    !== "all") p.set("status",    opts.status);
     if (opts.orderType && opts.orderType !== "all") p.set("orderType", opts.orderType);
+    const qs = p.toString();
     return this.get<{ items: O[]; total: number; page: number; limit: number; totalPages: number }>(
-      `/api/v1/admin/orders?${p}`, { token }
+      `/api/v1/admin/orders${qs ? `?${qs}` : ""}`, { token }
     );
   }
 
@@ -373,8 +375,9 @@ export class ApiClient {
     if (opts.page)   p.set("page",   String(opts.page));
     if (opts.limit)  p.set("limit",  String(opts.limit));
     if (opts.search) p.set("search", opts.search);
+    const qs = p.toString();
     return this.get<{ items: U[]; total: number; page: number; limit: number; totalPages: number }>(
-      `/api/v1/admin/users?${p}`, { token }
+      `/api/v1/admin/users${qs ? `?${qs}` : ""}`, { token }
     );
   }
 
