@@ -198,6 +198,10 @@ export class ApiClient {
     return this.post(`/api/v1/tracking/orders/${orderId}/location`, { lat, lng }, { token });
   }
 
+  async myOrders(token: string) {
+    return this.get<DriverOrder[]>("/api/v1/orders", { token });
+  }
+
   async availableDeliveryOrders(token: string) {
     return this.get<DriverOrder[]>("/api/v1/orders/available", { token });
   }

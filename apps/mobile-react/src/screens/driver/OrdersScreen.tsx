@@ -85,28 +85,35 @@ export function DriverOrdersScreen() {
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
-  const [orders, setOrders] = useState<DriverOrder[]>([]);
+  const [availableOrders, setAvailableOrders] = useState<DriverOrder[]>([]);
+  const [myOrders, setMyOrders] = useState<DriverOrder[]>([]);
   const [incentives, setIncentives] = useState<Incentive[]>([]);
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [incentivesLimit, setIncentivesLimit] = useState(5);
   const [selectedIncentive, setSelectedIncentive] = useState<Incentive | null>(null);
 
-  const activeOrder = orders.find(o => ["accepted", "picked_up", "out_for_delivery"].includes(o.status));
-  const available = orders.filter(o => o.status === "pending");
+  const activeOrder = myOrders.find(o => ["accepted", "picked_up", "out_for_delivery"].includes(o.status));
+  const available = availableOrders.filter(o => ["accepted", "ready"].includes(o.status));
 
   const load = useCallback(async () => {
-    const [ordersRes, incentivesRes, walletRes] = await Promise.allSettled([
+    const [availableRes, myRes, incentivesRes, walletRes] = await Promise.allSettled([
       api.availableDeliveryOrders(token),
+      api.myOrders(token),
       api.driverIncentives(token),
       api.walletSummary(token),
     ]);
-    if (ordersRes.status === "fulfilled" && ordersRes.value) setOrders(ordersRes.value);
+    if (availableRes.status === "fulfilled" && availableRes.value) setAvailableOrders(availableRes.value);
+    if (myRes.status === "fulfilled" && myRes.value) setMyOrders(myRes.value);
     if (incentivesRes.status === "fulfilled" && incentivesRes.value) setIncentives(incentivesRes.value);
     if (walletRes.status === "fulfilled" && walletRes.value) setWallet(walletRes.value);
   }, [token]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    void load();
+    const interval = setInterval(() => { void load(); }, 30000);
+    return () => clearInterval(interval);
+  }, [load]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -386,7 +393,7 @@ export function DriverOrdersScreen() {
             )}
           </View>
 
-          {loading && !refreshing && available.length === 0 && (
+          {loading && !refreshing && available.length === 0 && !activeOrder && (
             <View>{Array.from({ length: 3 }).map((_, i) => <DriverOrderSkeleton key={i} />)}</View>
           )}
           {available.length === 0 && !loading && (

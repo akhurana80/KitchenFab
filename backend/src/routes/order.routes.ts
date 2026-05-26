@@ -235,7 +235,8 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
 orderRoutes.get("/", async (req, res, next) => {
   try {
     const result = await query(
-      `select o.*, r.name as restaurant_name
+      `select o.*, r.name as restaurant_name, r.address as restaurant_address,
+              r.lat as restaurant_lat, r.lng as restaurant_lng
        from orders o
        left join restaurants r on r.id = o.restaurant_id
        where o.customer_id = $1 or o.driver_id = $1 or o.restaurant_id in (
