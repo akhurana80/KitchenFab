@@ -140,12 +140,11 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
             try {
               const result = await api.pickupOnMyWay(orderId);
               showToast({ message: 'Restaurant notified! Proceed to payment.', type: 'success' });
-              // Initiate 50% payment — user selects method via alert
-              Alert.alert('Pay 50% Deposit', `₹${Math.round(result.depositPaise / 100)} due now`, [
+              // Initiate 50% deposit — user selects payment method
+              Alert.alert('Pay 50% Deposit', `₹${Math.round(result.depositPaise / 100)} due now to confirm your pickup`, [
                 { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.depositPaise, orderId) },
                 { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.depositPaise, orderId) },
                 { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.depositPaise, orderId) },
-                { text: 'Later', style: 'cancel' },
               ]);
               load();
             } catch (e) {
@@ -164,11 +163,26 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
     const remainingPaise = Math.ceil(order.total_paise / 2);
     Alert.alert(
       'I Have Arrived',
-      `Remaining ₹${Math.round(remainingPaise / 100)} will be charged now. The restaurant will hand over your order.`,
+      `Show your order ID at the counter. Pay the remaining ₹${Math.round(remainingPaise / 100)} — choose your method:`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Pay & Collect',
+          text: 'Pay Cash at Counter',
+          onPress: async () => {
+            setPickupLoading(true);
+            try {
+              await api.pickupArrived(orderId);
+              showToast({ message: `Pay ₹${Math.round(remainingPaise / 100)} cash at the counter — show your order ID.`, type: 'info' });
+              load();
+            } catch (e) {
+              showToast({ message: e instanceof Error ? e.message : 'Could not confirm arrival', type: 'error' });
+            } finally {
+              setPickupLoading(false);
+            }
+          },
+        },
+        {
+          text: 'Pay Online',
           onPress: async () => {
             setPickupLoading(true);
             try {
@@ -177,7 +191,6 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                 { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.remainingPaise, orderId) },
                 { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.remainingPaise, orderId) },
                 { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.remainingPaise, orderId) },
-                { text: 'Later', style: 'cancel' },
               ]);
               showToast({ message: 'Order collected! Enjoy your meal.', type: 'success' });
               load();
@@ -418,7 +431,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               <Text style={styles.pickupActionIcon}>📍</Text>
               <View style={styles.pickupActionBody}>
                 <Text style={styles.pickupActionTitle}>I Have Arrived</Text>
-                <Text style={styles.pickupActionSub}>Collect your order · remaining 50% charged</Text>
+                <Text style={styles.pickupActionSub}>Collect your order · pay remaining 50% cash or online</Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color="#fff" />
             </Pressable>
@@ -721,9 +734,9 @@ const PICKUP_STEPS = [
 function pickupStepIndex(status: string): number {
   const s = status.toLowerCase();
   if (s === 'picked_up') return 4;
-  if (s === 'ready' || s === 'on_the_way') return 3;
-  if (s === 'preparing') return 2;
-  if (s === 'confirmed' || s === 'accepted') return 1;
+  if (s === 'ready') return 3;
+  if (s === 'preparing' || s === 'accepted') return 2;
+  if (s === 'on_the_way' || s === 'confirmed') return 1;
   return 0; // created, pending
 }
 
@@ -749,8 +762,11 @@ function PickupProgressBar({ status }: { status: string }) {
     <View>
       <View style={pb.header}>
         <Text style={pb.title}>Pickup Progress</Text>
-        <View style={pb.pctBadge}>
-          <Text style={pb.pctText}>{pct}%</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {!isDone && <Text style={pb.refreshLabel}>↻ 30s</Text>}
+          <View style={pb.pctBadge}>
+            <Text style={pb.pctText}>{pct}%</Text>
+          </View>
         </View>
       </View>
       <View style={pb.stepsRow}>
@@ -1250,6 +1266,7 @@ const pb = StyleSheet.create({
     borderColor: colors.primary,
   },
   pctText: { fontSize: 12, fontWeight: '800', color: colors.primary },
+  refreshLabel: { fontSize: 10, fontWeight: '600', color: colors.textMuted },
 
   stepsRow: { flexDirection: 'row', alignItems: 'flex-start' },
 
