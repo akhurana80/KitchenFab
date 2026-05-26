@@ -110,7 +110,7 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
                   filter (where o.status = 'delivered' and o.created_at >= now() - interval '30 days') as avg_delivery_minutes
          from restaurants r
          left join orders o on o.restaurant_id = r.id
-         where r.approval_status = 'approved'
+         where r.approval_status = 'approved' and r.is_active = true
          group by r.id
        ),
        menu_stats as (
@@ -516,6 +516,22 @@ restaurantRoutes.patch("/orders/:orderId/decision", async (req, res, next) => {
   } catch (error) {
     next(error);
   }
+});
+
+restaurantRoutes.patch("/orders/:orderId/update-prep", async (req, res, next) => {
+  try {
+    const { prepMinutes } = z.object({ prepMinutes: z.number().int().min(1).max(120) }).parse(req.body);
+    const result = await query(
+      `update orders set estimated_delivery_at = now() + ($1 * interval '1 minute'), updated_at = now()
+       where id = $2 and restaurant_id in (select id from restaurants where owner_id = $3)
+         and status in ('accepted', 'preparing')
+       returning id, estimated_delivery_at`,
+      [prepMinutes, req.params.orderId, req.user!.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "Order not found or cannot update ETA" });
+    emitOrderUpdate(req.params.orderId, { id: req.params.orderId, estimated_delivery_at: result.rows[0].estimated_delivery_at });
+    res.json({ estimatedDeliveryAt: result.rows[0].estimated_delivery_at });
+  } catch (error) { next(error); }
 });
 
 restaurantRoutes.get("/:restaurantId/earnings", async (req, res, next) => {

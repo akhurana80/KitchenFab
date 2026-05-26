@@ -587,6 +587,24 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         </View>
       )}
 
+      {/* Live map link — when driver is assigned and coordinates are valid */}
+      {active && eta && !isPickupOrder(order) && !isDineInOrder(order) &&
+       eta.route.origin.lat !== 0 && eta.route.origin.lng !== 0 && (
+        <Pressable
+          style={styles.mapLinkBtn}
+          onPress={() => {
+            const { lat, lng } = eta.route.origin;
+            Linking.openURL(
+              `https://www.google.com/maps/dir/?api=1` +
+              `&destination=${eta.route.dropoff.lat},${eta.route.dropoff.lng}` +
+              `&waypoints=${lat},${lng}`
+            );
+          }}
+        >
+          <Text style={styles.mapLinkText}>📍  Track on Google Maps</Text>
+        </Pressable>
+      )}
+
       {/* Progress tracker */}
       {order.status !== 'cancelled' && (
         <View style={styles.progressCard}>
@@ -596,6 +614,14 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               ? <PickupProgressBar status={order.status} />
               : <OrderProgressBar currentStep={currentStep} />
           }
+        </View>
+      )}
+
+      {/* Queue position — pickup and dine-in */}
+      {(isPickupOrder(order) || isDineInOrder(order)) && (order.orders_ahead ?? 0) > 0 && (
+        <View style={styles.queueCard}>
+          <Text style={styles.queueTitle}>🔢  {order.orders_ahead} order{(order.orders_ahead ?? 0) > 1 ? 's' : ''} ahead of you</Text>
+          <Text style={styles.queueSub}>Your order will be prepared in sequence</Text>
         </View>
       )}
 
@@ -651,7 +677,19 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         )}
         {order.tax_paise != null && order.tax_paise > 0 && <PricingRow label="GST (5%)" value={order.tax_paise} />}
         {(order.platform_fee_paise ?? 0) > 0 && <PricingRow label="Platform fee" value={order.platform_fee_paise!} />}
-        {(order.discount_paise ?? 0) > 0 && <PricingRow label="Discount" value={-(order.discount_paise ?? 0)} positive />}
+        {(order.discount_paise ?? 0) > 0 && (
+          <PricingRow
+            label={order.coupon_code ? `Discount (${order.coupon_code})` : 'Discount'}
+            value={-(order.discount_paise ?? 0)}
+            positive
+          />
+        )}
+        {(order.bill_extra_paise ?? 0) > 0 && (
+          <PricingRow
+            label={order.bill_extra_note ? `Extra charges (${order.bill_extra_note})` : 'Extra charges'}
+            value={order.bill_extra_paise!}
+          />
+        )}
         <View style={styles.divider} />
         <PricingRow label="Total" value={order.total_paise} bold />
       </View>
@@ -1245,6 +1283,29 @@ const styles = StyleSheet.create({
   },
   ratingSubmitText: { color: '#fff', fontWeight: '800', fontSize: 14 },
   ratingThanks: { ...typography.sm, color: colors.success, fontWeight: '600' },
+  mapLinkBtn: {
+    backgroundColor: '#1a3a4a',
+    borderRadius: radius.md,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: '#0A84FF44',
+  },
+  mapLinkText: { color: '#0A84FF', fontWeight: '700', fontSize: 14 },
+  queueCard: {
+    backgroundColor: colors.card,
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  queueTitle: { color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 4 },
+  queueSub: { color: colors.textSub, fontSize: 12 },
 });
 
 // Progress bar dedicated styles
