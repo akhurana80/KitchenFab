@@ -397,12 +397,11 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               Awaiting confirmation by {formatTime(new Date(new Date(order.created_at).getTime() + 15 * 60 * 1000).toISOString())}
             </Text>
           ) : null
-        ) : (
-          <Text style={styles.orderDate}>{order.estimated_delivery_at
-            ? `Est. ${isPickupOrder(order) ? 'ready' : 'delivery'}: ${formatTime(order.estimated_delivery_at)}`
-            : 'Estimated time not available'}
+        ) : order.estimated_delivery_at ? (
+          <Text style={styles.orderDate}>
+            {`Est. ${isPickupOrder(order) ? 'ready' : 'delivery'}: ${formatTime(order.estimated_delivery_at)}`}
           </Text>
-        )}
+        ) : null}
       </View>
 
       {/* Pickup action buttons */}
@@ -572,8 +571,8 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         </>
       )}
 
-      {/* ETA card for active orders */}
-      {active && eta && (
+      {/* ETA card — delivery orders only */}
+      {active && eta && !isPickupOrder(order) && !isDineInOrder(order) && (
         <View style={styles.etaCard}>
           <View style={styles.etaLeft}>
             <Text style={styles.etaMinutes}>{eta.predictedEtaMinutes}</Text>
