@@ -80,6 +80,27 @@ function statusAccent(status: string): string {
   return map[status] ?? BORDER;
 }
 
+function PulsingDriverChip() {
+  const anim = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(anim, { toValue: 0.25, duration: 500, useNativeDriver: true }),
+        Animated.timing(anim, { toValue: 1,    duration: 500, useNativeDriver: true }),
+      ])
+    ).start();
+  }, [anim]);
+  return (
+    <Animated.View style={[styles.personChip, styles.noDriverChip, { opacity: anim }]}>
+      <Text style={styles.personIcon}>🛵</Text>
+      <View>
+        <Text style={[styles.personName, { color: RED }]}>No Driver Yet</Text>
+        <Text style={[styles.personPhone, { color: RED + "aa" }]}>Awaiting assignment</Text>
+      </View>
+    </Animated.View>
+  );
+}
+
 function PulsingDot({ color }: { color: string }) {
   const anim = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -271,24 +292,28 @@ export function RestaurantOrdersScreen() {
               </View>
             </Pressable>
           )}
-          {item.order_type === "delivery" && (item.driver_name || item.driver_phone) && (
-            <Pressable
-              style={[styles.personChip, styles.driverChip]}
-              onPress={() => {
-                if (!item.driver_phone) return;
-                Alert.alert(item.driver_name ?? "Driver", item.driver_phone, [
-                  { text: "Call", onPress: () => Linking.openURL(`tel:${item.driver_phone}`) },
-                  { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=91${item.driver_phone!.replace(/\D/g, "")}`) },
-                  { text: "Cancel", style: "cancel" },
-                ]);
-              }}
-            >
-              <Text style={styles.personIcon}>🛵</Text>
-              <View>
-                <Text style={styles.personName}>{item.driver_name ?? "Driver"}</Text>
-                {item.driver_phone && <Text style={styles.personPhone}>{item.driver_phone}</Text>}
-              </View>
-            </Pressable>
+          {item.order_type === "delivery" && (
+            item.driver_name || item.driver_phone ? (
+              <Pressable
+                style={[styles.personChip, styles.driverChip]}
+                onPress={() => {
+                  if (!item.driver_phone) return;
+                  Alert.alert(item.driver_name ?? "Driver", item.driver_phone, [
+                    { text: "Call", onPress: () => Linking.openURL(`tel:${item.driver_phone}`) },
+                    { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=91${item.driver_phone!.replace(/\D/g, "")}`) },
+                    { text: "Cancel", style: "cancel" },
+                  ]);
+                }}
+              >
+                <Text style={styles.personIcon}>🛵</Text>
+                <View>
+                  <Text style={styles.personName}>{item.driver_name ?? "Driver"}</Text>
+                  {item.driver_phone && <Text style={styles.personPhone}>{item.driver_phone}</Text>}
+                </View>
+              </Pressable>
+            ) : (
+              <PulsingDriverChip />
+            )
           )}
         </View>
 
@@ -489,6 +514,7 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: "#2a2a2a", flex: 1,
   },
   driverChip: { borderColor: BLUE + "50", backgroundColor: BLUE + "10" },
+  noDriverChip: { borderColor: RED + "80", backgroundColor: RED + "18" },
   personIcon: { fontSize: 18 },
   personName: { color: TEXT, fontSize: 13, fontWeight: "700" },
   personPhone: { color: TEXT2, fontSize: 11, marginTop: 1 },
