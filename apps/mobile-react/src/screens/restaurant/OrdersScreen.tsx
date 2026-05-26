@@ -281,6 +281,21 @@ export function RestaurantOrdersScreen() {
           </View>
         )}
 
+        {/* Mark Preparing for accepted orders */}
+        {item.status === "accepted" && (
+          <Pressable
+            style={[styles.btn, { backgroundColor: GREEN + "20", borderWidth: 1, borderColor: GREEN + "60", marginTop: 10 }]}
+            onPress={async () => {
+              await run("Marking preparing", async () => {
+                await api.updateOrderStatus(token, item.id, "preparing");
+                await load();
+              });
+            }}
+          >
+            <Text style={[styles.btnText, { color: GREEN }]}>🍳  Start Preparing</Text>
+          </Pressable>
+        )}
+
         {/* Mark Ready button for preparing orders */}
         {item.status === "preparing" && (
           <Pressable

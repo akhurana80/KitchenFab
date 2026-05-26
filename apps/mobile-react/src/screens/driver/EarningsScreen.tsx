@@ -124,7 +124,7 @@ export function DriverEarningsScreen() {
                 </View>
                 <View style={styles.statDivider} />
                 <View style={styles.stat}>
-                  <Text style={styles.statValue}>{formatCurrency(Number(wallet.pendingPayouts.requested_paise))}</Text>
+                  <Text style={styles.statValue}>{formatCurrency(Number(wallet.pendingPayouts.requested_paise) || 0)}</Text>
                   <Text style={styles.statLabel}>Pending</Text>
                 </View>
               </View>

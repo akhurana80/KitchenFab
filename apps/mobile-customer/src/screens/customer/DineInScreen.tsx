@@ -135,7 +135,7 @@ export default function DineInScreen({ navigation }: Props) {
       {activeDineIn && (
         <Pressable
           style={s.activeBanner}
-          onPress={() => (navigation as any).navigate('TrackExploreTab', {
+          onPress={() => navigation.getParent()?.navigate('TrackExploreTab', {
             screen: 'OrderDetail',
             params: { orderId: activeDineIn.id },
           })}

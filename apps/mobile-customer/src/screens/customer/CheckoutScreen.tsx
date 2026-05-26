@@ -135,6 +135,10 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       showToast({ message: 'Enter your delivery address', type: 'error' });
       return;
     }
+    if (isDineIn && selectedDate !== 'asap' && !selectedTime) {
+      showToast({ message: 'Select a time slot to continue', type: 'error' });
+      return;
+    }
     if (items.length === 0) return;
     setLoading(true);
     try {

@@ -468,6 +468,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       <DineInInfoModal
         visible={dineInModalVisible}
         onConfirm={() => {
+          setOrderMode('dine_in');
           setDineInModalVisible(false);
           navigation.navigate('DineIn');
         }}
