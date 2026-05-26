@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { config } from './config';
 
 class ApiClient {
@@ -176,7 +177,7 @@ class ApiClient {
 
   // Push notifications
   registerPushToken(pushToken: string) {
-    return this.post<void>('/api/v1/notifications/device-token', { token: pushToken, platform: 'ios' });
+    return this.post<void>('/api/v1/notifications/device-token', { token: pushToken, platform: Platform.OS });
   }
 
   // Wallet

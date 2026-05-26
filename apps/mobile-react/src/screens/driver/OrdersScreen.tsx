@@ -24,6 +24,7 @@ const RED = "#FF3B30";
 const GREEN = "#34C759";
 const AMBER = "#FF9F0A";
 const TEAL = "#32D74B";
+const BLUE = "#0A84FF";
 const TEXT = "#FFFFFF";
 const TEXT2 = "#8E8E93";
 const TEXT3 = "#48484A";
@@ -197,6 +198,17 @@ export function DriverOrdersScreen() {
             </Pressable>
           )}
           {activeOrder.status === "picked_up" && (
+            <Pressable style={[styles.btn, { backgroundColor: BLUE + "20", borderWidth: 1, borderColor: BLUE + "60" }]}
+              onPress={async () => {
+                await run("Marking en route", async () => {
+                  await api.updateOrderStatus(token, activeOrder.id, "out_for_delivery");
+                  await load();
+                });
+              }}>
+              <Text style={[styles.btnText, { color: BLUE }]}>En Route ✓</Text>
+            </Pressable>
+          )}
+          {activeOrder.status === "out_for_delivery" && (
             <Pressable style={[styles.btn, { backgroundColor: GREEN + "20", borderWidth: 1, borderColor: GREEN + "60" }]}
               onPress={() => markDelivered(activeOrder.id)}>
               <Text style={[styles.btnText, { color: GREEN }]}>Delivered ✓</Text>

@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import * as Location from 'expo-location';
 import {
-  KeyboardAvoidingView, Linking, Modal, Platform,
+  AppState, KeyboardAvoidingView, Linking, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,6 +39,18 @@ const DINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
   const { profile } = useAuth();
+  const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
+  const resumePollRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active' && resumePollRef.current) {
+        resumePollRef.current();
+        resumePollRef.current = null;
+      }
+    });
+    return () => sub.remove();
+  }, []);
   const isPickup = orderMode === 'pickup';
   const isDineIn = orderMode === 'dine_in';
   const [modePicker, setModePicker] = useState(false);
@@ -122,17 +135,28 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       showToast({ message: 'Enter your delivery address', type: 'error' });
       return;
     }
+    if (isDineIn && selectedDate !== 'asap' && !selectedTime) {
+      showToast({ message: 'Select a time slot to continue', type: 'error' });
+      return;
+    }
     if (items.length === 0) return;
     setLoading(true);
     try {
+      if (!isPickup && !isDineIn) {
+        const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' as const }));
+        if (status === 'granted') {
+          const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+          if (pos) locationRef.current = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        }
+      }
       const order = await api.createOrder({
         restaurantId,
         orderType: orderMode,
         ...(isDineIn ? { partySize, ...(scheduledAt ? { scheduledAt } : {}) } : {}),
         ...(!isPickup && !isDineIn ? {
           deliveryAddress: address.trim(),
-          deliveryLat: 28.6139,
-          deliveryLng: 77.209,
+          deliveryLat: locationRef.current.lat,
+          deliveryLng: locationRef.current.lng,
         } : {}),
         items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise })),
         notes: notes.trim() || undefined,
@@ -145,32 +169,34 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
           if (url) {
-            await Linking.openURL(url).catch(() => {});
-            // Poll for payment status after returning from payment app
-            showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
-            let attempts = 0;
-            const maxAttempts = 10;
-            const pollInterval = 3000;
-            const poll = async (): Promise<void> => {
-              if (attempts >= maxAttempts) {
-                showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
-                return;
-              }
-              attempts++;
-              try {
-                const ps = await api.paymentStatus(order.id);
-                if (ps.state === 'paid') {
-                  showToast({ message: 'Payment successful!', type: 'success' });
-                  return;
-                } else if (ps.state === 'failed') {
-                  showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+            // Store poll so AppState 'active' listener can restart it when user returns
+            const startPoll = () => {
+              showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
+              let attempts = 0;
+              const maxAttempts = 10;
+              const poll = async (): Promise<void> => {
+                if (attempts >= maxAttempts) {
+                  showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
                   return;
                 }
-              } catch { /* ignore, keep polling */ }
-              await new Promise<void>(resolve => setTimeout(resolve, pollInterval));
-              return poll();
+                attempts++;
+                try {
+                  const ps = await api.paymentStatus(order.id);
+                  if (ps.state === 'paid') {
+                    showToast({ message: 'Payment successful!', type: 'success' });
+                    return;
+                  } else if (ps.state === 'failed') {
+                    showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+                    return;
+                  }
+                } catch { /* ignore, keep polling */ }
+                await new Promise<void>(resolve => setTimeout(resolve, 3000));
+                return poll();
+              };
+              poll().catch(() => {});
             };
-            poll().catch(() => {});
+            resumePollRef.current = startPoll;
+            await Linking.openURL(url).catch(() => {});
           } else {
             showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
           }
@@ -252,17 +278,6 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             </View>
           ))}
         </View>
-
-        {/* Dine-In redirect notice */}
-        {isDineIn && (
-          <View style={styles.dineInRedirectCard}>
-            <Ionicons name="information-circle-outline" size={20} color={colors.info} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dineInRedirectTitle}>Dine-In uses a different flow</Text>
-              <Text style={styles.dineInRedirectSub}>Go to Book a Table to request your table and select food after it's confirmed.</Text>
-            </View>
-          </View>
-        )}
 
         {/* Dine-In party size picker */}
         {isDineIn && (
@@ -579,14 +594,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border,
     padding: spacing.lg, gap: spacing.sm,
   },
-  dineInRedirectCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
-    backgroundColor: colors.infoFaded, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.info,
-    padding: spacing.md,
-  },
-  dineInRedirectTitle: { fontSize: 13, fontWeight: '800', color: colors.info },
-  dineInRedirectSub: { fontSize: 12, color: colors.textSub, lineHeight: 17, marginTop: 2 },
   sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   cartLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

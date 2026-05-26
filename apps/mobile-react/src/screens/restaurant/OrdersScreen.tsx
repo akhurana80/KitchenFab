@@ -3,10 +3,12 @@ import {
   Alert,
   Animated,
   FlatList,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { api } from "../../api";
@@ -93,6 +95,7 @@ export function RestaurantOrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [tick, setTick] = useState(0);
+  const [billExtras, setBillExtras] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const restaurants = await run("Loading restaurant", () => api.myRestaurants(token));
@@ -157,16 +160,44 @@ export function RestaurantOrdersScreen() {
   }
 
   async function sendBill(orderId: string, shortId: string) {
-    Alert.alert("Send Bill", `Order #${shortId} — confirm final bill?`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Send Bill", onPress: async () => {
-        await run("Sending bill", async () => {
-          await api.sendBill(token, orderId, 0);
-          Toast.show({ type: "success", text1: "Bill sent to customer", position: "bottom" });
-          await load();
-        });
-      }},
-    ]);
+    const extraRupees = parseFloat(billExtras[orderId] ?? "0") || 0;
+    const extraPaise = Math.round(extraRupees * 100);
+
+    const doSend = async () => {
+      await run("Sending bill", async () => {
+        await api.sendBill(token, orderId, extraPaise);
+        setBillExtras(prev => { const next = { ...prev }; delete next[orderId]; return next; });
+        Toast.show({ type: "success", text1: "Bill sent to customer", position: "bottom" });
+        await load();
+      });
+    };
+
+    if (Platform.OS === "ios") {
+      Alert.prompt(
+        "Send Bill",
+        `Order #${shortId} — add extra charges (₹) if any, then send.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Send", onPress: async (val?: string) => {
+            const paise = Math.round((parseFloat(val ?? "0") || 0) * 100);
+            await run("Sending bill", async () => {
+              await api.sendBill(token, orderId, paise);
+              setBillExtras(prev => { const next = { ...prev }; delete next[orderId]; return next; });
+              Toast.show({ type: "success", text1: "Bill sent to customer", position: "bottom" });
+              await load();
+            });
+          }},
+        ],
+        "plain-text",
+        extraRupees > 0 ? String(extraRupees) : "",
+        "decimal-pad"
+      );
+    } else {
+      Alert.alert("Send Bill", `Order #${shortId} — extra charges: ₹${extraRupees}. Confirm?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Send Bill", onPress: doSend },
+      ]);
+    }
   }
 
   const needsAction = orders.filter(o =>
@@ -207,7 +238,7 @@ export function RestaurantOrdersScreen() {
         </View>
 
         {/* Action zone */}
-        {isPending && !isDineIn && (
+        {isPending && (
           <View style={styles.actionRow}>
             <Pressable style={[styles.btn, styles.btnAccept]} onPress={() => accept(item.id)}>
               <Text style={styles.btnText}>✓  Accept</Text>
@@ -230,8 +261,38 @@ export function RestaurantOrdersScreen() {
         )}
 
         {isArrived && (
-          <Pressable style={[styles.btn, styles.btnBill, { marginTop: 10 }]} onPress={() => sendBill(item.id, shortId)}>
-            <Text style={styles.btnText}>🧾  Send Bill</Text>
+          <View style={{ marginTop: 10 }}>
+            {Platform.OS !== "ios" && (
+              <View style={styles.extrasRow}>
+                <Text style={styles.extrasLabel}>Extra charges (₹)</Text>
+                <TextInput
+                  style={styles.extrasInput}
+                  value={billExtras[item.id] ?? ""}
+                  onChangeText={v => setBillExtras(prev => ({ ...prev, [item.id]: v }))}
+                  placeholder="0"
+                  placeholderTextColor="#555"
+                  keyboardType="decimal-pad"
+                />
+              </View>
+            )}
+            <Pressable style={[styles.btn, styles.btnBill]} onPress={() => sendBill(item.id, shortId)}>
+              <Text style={styles.btnText}>🧾  Send Bill</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* Mark Preparing for accepted orders */}
+        {item.status === "accepted" && (
+          <Pressable
+            style={[styles.btn, { backgroundColor: GREEN + "20", borderWidth: 1, borderColor: GREEN + "60", marginTop: 10 }]}
+            onPress={async () => {
+              await run("Marking preparing", async () => {
+                await api.updateOrderStatus(token, item.id, "preparing");
+                await load();
+              });
+            }}
+          >
+            <Text style={[styles.btnText, { color: GREEN }]}>🍳  Start Preparing</Text>
           </Pressable>
         )}
 
@@ -352,4 +413,7 @@ const styles = StyleSheet.create({
   emptyIcon: { fontSize: 40, marginBottom: 12 },
   emptyTitle: { color: TEXT, fontSize: 17, fontWeight: "700", marginBottom: 6 },
   emptySub: { color: TEXT2, fontSize: 14, textAlign: "center" },
+  extrasRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
+  extrasLabel: { color: TEXT2, fontSize: 13 },
+  extrasInput: { backgroundColor: CARD, color: TEXT, borderWidth: 1, borderColor: BORDER, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, minWidth: 80, textAlign: "right" },
 });
