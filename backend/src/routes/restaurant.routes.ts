@@ -333,6 +333,21 @@ restaurantRoutes.get("/mine", async (req, res, next) => {
   }
 });
 
+restaurantRoutes.patch("/mine/active", async (req, res, next) => {
+  try {
+    const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
+    const result = await query(
+      `update restaurants set is_active = $1, updated_at = now()
+       where owner_id = $2 returning id, name, is_active`,
+      [isActive, req.user!.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "Restaurant not found" });
+    res.json({ isActive: result.rows[0].is_active });
+  } catch (error) {
+    next(error);
+  }
+});
+
 restaurantRoutes.post("/:restaurantId/menu", async (req, res, next) => {
   try {
     const body = menuItemInput.parse(req.body);

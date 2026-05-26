@@ -6,6 +6,7 @@ import {
   createRefund,
   PaymentProvider,
   recordPaymentCallback,
+  verifyPaytmWebhook,
   verifyPhonePeTransaction,
   verifyPhonePeWebhook,
   verifyRazorpayWebhook
@@ -157,6 +158,9 @@ paymentRoutes.post("/razorpay/callback", async (req, res, next) => {
 
 paymentRoutes.post("/paytm/callback", async (req, res, next) => {
   try {
+    if (!verifyPaytmWebhook(req.body)) {
+      return res.status(401).json({ error: "Invalid Paytm webhook signature" });
+    }
     const eventId = req.body.TXNID ?? req.body.ORDERID ?? req.requestId;
     const transactionId = req.body.ORDERID ?? eventId;
     const status = req.body.STATUS ?? "unknown";

@@ -85,6 +85,7 @@ export function DriverOrdersScreen() {
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
+  const [approvalStatus, setApprovalStatus] = useState<string | null>(null);
   const [availableOrders, setAvailableOrders] = useState<DriverOrder[]>([]);
   const [myOrders, setMyOrders] = useState<DriverOrder[]>([]);
   const [incentives, setIncentives] = useState<Incentive[]>([]);
@@ -99,16 +100,18 @@ export function DriverOrdersScreen() {
     .sort((a, b) => (b.total_paise * 0.1 + 2500) - (a.total_paise * 0.1 + 2500));
 
   const load = useCallback(async () => {
-    const [availableRes, myRes, incentivesRes, walletRes] = await Promise.allSettled([
+    const [availableRes, myRes, incentivesRes, walletRes, onboardingRes] = await Promise.allSettled([
       api.availableDeliveryOrders(token),
       api.myOrders(token),
       api.driverIncentives(token),
       api.walletSummary(token),
+      api.myDriverOnboarding(token),
     ]);
     if (availableRes.status === "fulfilled" && availableRes.value) setAvailableOrders(availableRes.value);
     if (myRes.status === "fulfilled" && myRes.value) setMyOrders(myRes.value);
     if (incentivesRes.status === "fulfilled" && incentivesRes.value) setIncentives(incentivesRes.value);
     if (walletRes.status === "fulfilled" && walletRes.value) setWallet(walletRes.value);
+    if (onboardingRes.status === "fulfilled") setApprovalStatus(onboardingRes.value?.approval_status ?? "none");
   }, [token]);
 
   useEffect(() => {
@@ -361,6 +364,22 @@ export function DriverOrdersScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+    );
+  }
+
+  if (approvalStatus !== null && approvalStatus !== "approved") {
+    return (
+      <View style={[styles.container, { justifyContent: "center", alignItems: "center", padding: 32 }]}>
+        <Text style={{ fontSize: 48, marginBottom: 16 }}>⏳</Text>
+        <Text style={{ color: TEXT, fontSize: 20, fontWeight: "800", marginBottom: 8, textAlign: "center" }}>
+          {approvalStatus === "none" ? "Complete Onboarding" : "Approval Pending"}
+        </Text>
+        <Text style={{ color: TEXT2, fontSize: 14, textAlign: "center", lineHeight: 22 }}>
+          {approvalStatus === "none"
+            ? "Go to the Onboarding tab to submit your details before accepting deliveries."
+            : "Your application is under review. You'll be notified once approved — usually within 24 hours."}
+        </Text>
+      </View>
     );
   }
 

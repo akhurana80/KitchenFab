@@ -78,6 +78,7 @@ export function RestaurantProfileScreen() {
     if (!restaurants || restaurants.length === 0) { setRestaurant(null); return; }
     const r = restaurants[0];
     setRestaurant(r);
+    setIsOpen(r.is_active ?? true);
     const earningsResult = await run("Loading earnings", () => api.restaurantEarnings(token, r.id));
     if (earningsResult) setEarnings(earningsResult);
   }, [token, run]);
@@ -242,12 +243,17 @@ export function RestaurantProfileScreen() {
           </View>
         </View>
         <View style={styles.openToggleRow}>
-          <Text style={styles.openToggleLabel}>{isOpen ? "Open" : "Closed"}</Text>
+          <Text style={styles.openToggleLabel}>{isOpen ? "🟢  Open" : "🔴  Closed"}</Text>
           <Switch
             value={isOpen}
-            onValueChange={value => {
+            onValueChange={async value => {
               setIsOpen(value);
-              Alert.alert("Coming soon", "Coming soon — contact support to update hours");
+              try {
+                await api.toggleRestaurantActive(token, value);
+              } catch {
+                setIsOpen(!value);
+                Alert.alert("Error", "Could not update restaurant status. Please try again.");
+              }
             }}
             trackColor={{ false: "#3a3a3a", true: "#34C75940" }}
             thumbColor={isOpen ? "#34C759" : "#8E8E93"}

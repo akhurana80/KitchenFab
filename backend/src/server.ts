@@ -5,6 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { config } from "./config";
 import { db, query } from "./db";
+import { emitOrderUpdate } from "./realtime";
 import { authRoutes } from "./routes/auth.routes";
 import { orderRoutes } from "./routes/order.routes";
 import { paymentRoutes } from "./routes/payment.routes";
@@ -146,6 +147,7 @@ setInterval(async () => {
          values ($1, 'cancelled', null, 'Auto-cancelled: no-show after 45 minutes')`,
         [order.id]
       );
+      emitOrderUpdate(order.id, { id: order.id, status: "cancelled" });
       sendPushToUser(
         order.customer_id,
         "Order Cancelled — Deposit Forfeited",
@@ -175,6 +177,7 @@ setInterval(async () => {
     );
     for (const o of noConfirm.rows) {
       await query(`insert into order_status_history (order_id, status, changed_by, note) values ($1, 'cancelled', null, 'Auto-cancelled: no table confirmation in 15 min')`, [o.id]);
+      emitOrderUpdate(o.id, { id: o.id, status: "cancelled" });
       sendPushToUser(o.customer_id, "Table Request Expired", "The restaurant didn't confirm in time. No charge made.", { orderId: o.id, type: "dine_in_expired" }).catch(() => {});
     }
 
@@ -189,6 +192,7 @@ setInterval(async () => {
     );
     for (const o of noShow.rows) {
       await query(`insert into order_status_history (order_id, status, changed_by, note) values ($1, 'cancelled', null, 'Auto-cancelled: dine-in no-show after 3 hours')`, [o.id]);
+      emitOrderUpdate(o.id, { id: o.id, status: "cancelled" });
       sendPushToUser(o.customer_id, "No-Show — Deposit Partially Forfeited", "You didn't arrive within 3 hours. 50% of your deposit is refunded; 50% goes to the restaurant.", { orderId: o.id, type: "dine_in_no_show" }).catch(() => {});
     }
 
@@ -202,6 +206,7 @@ setInterval(async () => {
       // Mark completed and notify — actual charge attempt happens via payment service
       await query(`update orders set status = 'completed', updated_at = now() where id = $1`, [o.id]);
       await query(`insert into order_status_history (order_id, status, changed_by, note) values ($1, 'completed', null, 'Auto-charged: bill unpaid after 15 minutes')`, [o.id]);
+      emitOrderUpdate(o.id, { id: o.id, status: "completed" });
       sendPushToUser(o.customer_id, "Bill Auto-Charged", "Your remaining balance was automatically charged.", { orderId: o.id, type: "dine_in_auto_charged" }).catch(() => {});
     }
 

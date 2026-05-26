@@ -269,7 +269,11 @@ export class ApiClient {
   }
 
   async myRestaurants(token: string) {
-    return this.get<Array<{ id: string; name: string; approval_status: string; onboarding_status: string }>>("/api/v1/restaurants/mine", { token });
+    return this.get<Array<{ id: string; name: string; approval_status: string; onboarding_status: string; is_active: boolean }>>("/api/v1/restaurants/mine", { token });
+  }
+
+  async toggleRestaurantActive(token: string, isActive: boolean) {
+    return this.patch<{ isActive: boolean }>("/api/v1/restaurants/mine/active", { isActive }, { token });
   }
 
   async getRestaurantMenu(token: string, restaurantId: string) {

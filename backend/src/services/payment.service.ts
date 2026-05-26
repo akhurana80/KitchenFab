@@ -230,3 +230,17 @@ export async function verifyPhonePeTransaction(transactionId: string) {
 function sha256(value: string) {
   return crypto.createHash("sha256").update(value).digest("hex");
 }
+
+export function verifyPaytmWebhook(body: Record<string, string>): boolean {
+  if (!config.paytm.merchantKey) return true; // not configured, skip
+  const checksum = body.CHECKSUMHASH;
+  if (!checksum) return false;
+  const params = Object.fromEntries(Object.entries(body).filter(([k]) => k !== "CHECKSUMHASH"));
+  const sortedValues = Object.keys(params).sort().map(k => params[k] ?? "").join("|");
+  const expected = sha256(sortedValues + "|" + config.paytm.merchantKey);
+  try {
+    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(checksum.toLowerCase()));
+  } catch {
+    return false;
+  }
+}
