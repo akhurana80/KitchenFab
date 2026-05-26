@@ -15,7 +15,7 @@ import { formatCurrency, TEAL, useOperation } from "../../utils";
 import { MenuItemSkeleton } from "../../components/Skeleton";
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
-type MenuItem = { menu_item_id: string; menu_item_name: string; price_paise: number; is_veg: boolean | null; cuisine_type: string | null; description: string | null };
+type MenuItem = { id: string; name: string; price_paise: number; is_veg: boolean | null; cuisine_type?: string | null; description: string | null };
 
 const SAMPLE_ITEMS = [
   { name: "Paneer Butter Masala", pricePaise: 28000, isVeg: true, cuisineType: "North Indian", description: "Creamy tomato-based paneer curry" },
@@ -47,7 +47,7 @@ export function RestaurantMenuScreen() {
       api.getRestaurantMenu(token, r.id)
     );
     if (results) {
-      setMenuItems(results as unknown as MenuItem[]);
+      setMenuItems(results);
     }
   }, [token, run]);
 
@@ -96,10 +96,10 @@ export function RestaurantMenuScreen() {
 
   function renderMenuItem(item: MenuItem, index: number) {
     return (
-      <View key={item.menu_item_id ?? index} style={styles.menuCard}>
+      <View key={item.id ?? index} style={styles.menuCard}>
         <View style={styles.menuRow}>
           <View style={[styles.vegDot, { backgroundColor: item.is_veg ? "#22c55e" : "#ef4444" }]} />
-          <Text style={styles.menuName} numberOfLines={1}>{item.menu_item_name}</Text>
+          <Text style={styles.menuName} numberOfLines={1}>{item.name}</Text>
           <Text style={styles.menuPrice}>{formatCurrency(item.price_paise)}</Text>
         </View>
         {(item.cuisine_type || item.description) && (

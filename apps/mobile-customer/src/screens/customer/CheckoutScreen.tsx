@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import * as Location from 'expo-location';
 import {
   KeyboardAvoidingView, Linking, Modal, Platform,
   Pressable, ScrollView, StyleSheet, Text, TextInput, View,
@@ -38,6 +39,7 @@ const DINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
   const { profile } = useAuth();
+  const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
   const isPickup = orderMode === 'pickup';
   const isDineIn = orderMode === 'dine_in';
   const [modePicker, setModePicker] = useState(false);
@@ -125,14 +127,21 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     if (items.length === 0) return;
     setLoading(true);
     try {
+      if (!isPickup && !isDineIn) {
+        const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' as const }));
+        if (status === 'granted') {
+          const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
+          if (pos) locationRef.current = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        }
+      }
       const order = await api.createOrder({
         restaurantId,
         orderType: orderMode,
         ...(isDineIn ? { partySize, ...(scheduledAt ? { scheduledAt } : {}) } : {}),
         ...(!isPickup && !isDineIn ? {
           deliveryAddress: address.trim(),
-          deliveryLat: 28.6139,
-          deliveryLng: 77.209,
+          deliveryLat: locationRef.current.lat,
+          deliveryLng: locationRef.current.lng,
         } : {}),
         items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise })),
         notes: notes.trim() || undefined,
@@ -252,17 +261,6 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             </View>
           ))}
         </View>
-
-        {/* Dine-In redirect notice */}
-        {isDineIn && (
-          <View style={styles.dineInRedirectCard}>
-            <Ionicons name="information-circle-outline" size={20} color={colors.info} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.dineInRedirectTitle}>Dine-In uses a different flow</Text>
-              <Text style={styles.dineInRedirectSub}>Go to Book a Table to request your table and select food after it's confirmed.</Text>
-            </View>
-          </View>
-        )}
 
         {/* Dine-In party size picker */}
         {isDineIn && (
@@ -579,14 +577,6 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border,
     padding: spacing.lg, gap: spacing.sm,
   },
-  dineInRedirectCard: {
-    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md,
-    backgroundColor: colors.infoFaded, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.info,
-    padding: spacing.md,
-  },
-  dineInRedirectTitle: { fontSize: 13, fontWeight: '800', color: colors.info },
-  dineInRedirectSub: { fontSize: 12, color: colors.textSub, lineHeight: 17, marginTop: 2 },
   sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   cartLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
