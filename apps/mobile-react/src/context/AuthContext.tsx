@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import * as SecureStore from "expo-secure-store";
+import * as Notifications from "expo-notifications";
+import { Platform } from "react-native";
 import { api } from "../api";
 import { Role } from "../types";
 
@@ -26,6 +28,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await SecureStore.setItemAsync("amberkitchen.token", nextToken);
     if (nextRefreshToken) {
       await SecureStore.setItemAsync("amberkitchen.refresh_token", nextRefreshToken);
+    }
+    // Register push token so backend can notify restaurant/driver of new orders
+    try {
+      const { status } = await Notifications.requestPermissionsAsync();
+      if (status === "granted") {
+        const pushToken = await Notifications.getExpoPushTokenAsync();
+        await api.registerDeviceToken(nextToken, pushToken.data).catch(() => {});
+      }
+    } catch {
+      // non-fatal — app works without push
+    }
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("orders", {
+        name: "New Orders",
+        importance: Notifications.AndroidImportance.MAX,
+        sound: "default",
+        vibrationPattern: [0, 250, 250, 250],
+      }).catch(() => {});
     }
   }, []);
 

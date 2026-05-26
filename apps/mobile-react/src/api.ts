@@ -325,20 +325,20 @@ export class ApiClient {
   }
 
   async decideRestaurantOrder(token: string, orderId: string, decision: "accepted" | "cancelled") {
-    return this.patch(`/api/v1/restaurants/orders/${orderId}/decision`, { decision }, { token });
+    return this.patch(`/api/v1/restaurants/orders/${orderId}/decision`, { decision }, { token, idempotencyKey: `decide-${orderId}-${decision}` });
   }
 
   async tableConfirm(token: string, orderId: string) {
-    return this.post(`/api/v1/orders/${orderId}/table-confirm`, {}, { token });
+    return this.post(`/api/v1/orders/${orderId}/table-confirm`, {}, { token, idempotencyKey: `table-confirm-${orderId}` });
   }
 
   async tableDecline(token: string, orderId: string) {
-    return this.post(`/api/v1/orders/${orderId}/table-decline`, {}, { token });
+    return this.post(`/api/v1/orders/${orderId}/table-decline`, {}, { token, idempotencyKey: `table-decline-${orderId}` });
   }
 
   async sendBill(token: string, orderId: string, extraAmountPaise = 0) {
     return this.post<{ status: string; finalBillPaise: number; depositPaise: number; remainingPaise: number; orderId: string }>(
-      `/api/v1/orders/${orderId}/send-bill`, { extraAmountPaise }, { token }
+      `/api/v1/orders/${orderId}/send-bill`, { extraAmountPaise }, { token, idempotencyKey: `send-bill-${orderId}` }
     );
   }
 

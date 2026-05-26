@@ -268,9 +268,6 @@ export function LoginScreen() {
           </>
         )}
 
-        <Text style={styles.hint}>
-          Demo: 9999000002 · Restaurant  ·  9999000003 · Driver  ·  9999000004 · Admin
-        </Text>
       </ScrollView>
     </KeyboardAvoidingView>
   );

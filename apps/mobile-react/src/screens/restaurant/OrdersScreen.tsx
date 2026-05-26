@@ -111,9 +111,12 @@ export function RestaurantOrdersScreen() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    const id = setInterval(() => setTick(t => t + 1), 30000);
+    const id = setInterval(() => {
+      setTick(t => t + 1);
+      void load();
+    }, 30000);
     return () => clearInterval(id);
-  }, []);
+  }, [load]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
