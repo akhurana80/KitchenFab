@@ -127,6 +127,41 @@ server.listen(config.port, () => {
   console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", port: config.port, message: "listening" }));
 });
 
+// Auto-cancel orders restaurant didn't accept within 10 minutes — runs every 2 minutes
+setInterval(async () => {
+  try {
+    const cancelled = await query<{ id: string; customer_id: string }>(
+      `update orders
+       set status = 'cancelled',
+           cancellation_reason = 'Restaurant did not accept in time',
+           cancelled_at = now(),
+           updated_at = now()
+       where status = 'created'
+         and auto_cancel_at <= now()
+       returning id, customer_id`
+    );
+    for (const order of cancelled.rows) {
+      await query(
+        `insert into order_status_history (order_id, status, changed_by, note)
+         values ($1, 'cancelled', null, 'Auto-cancelled: restaurant did not accept in time')`,
+        [order.id]
+      );
+      emitOrderUpdate(order.id, { id: order.id, status: "cancelled" });
+      sendPushToUser(
+        order.customer_id,
+        "Order Cancelled",
+        "The restaurant couldn't accept your order in time. You won't be charged.",
+        { orderId: order.id, type: "auto_cancelled" }
+      ).catch(() => {});
+    }
+    if (cancelled.rows.length > 0) {
+      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: "auto_cancel_cron", count: cancelled.rows.length }));
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "auto_cancel_cron_error", error: String(err) }));
+  }
+}, 2 * 60 * 1000);
+
 // Forfeit no-show pickup deposits every 5 minutes
 setInterval(async () => {
   try {
