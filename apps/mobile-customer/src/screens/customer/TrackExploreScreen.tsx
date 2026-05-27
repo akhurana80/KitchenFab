@@ -18,7 +18,12 @@ import type { TrackExploreStackParamList } from '../../navigation/types';
 
 export type TrackExploreScreenProps = NativeStackScreenProps<TrackExploreStackParamList, 'TrackExplore'>;
 
-const TERMINAL = new Set(['delivered', 'cancelled', 'picked_up', 'completed']);
+// picked_up is terminal for pickup/dine-in but active for delivery (driver still en route)
+function isTerminal(status: string, orderType?: string) {
+  if (['delivered', 'cancelled', 'completed'].includes(status)) return true;
+  if (status === 'picked_up' && orderType !== 'delivery') return true;
+  return false;
+}
 
 function formatCurrency(p: number) { return `₹${Math.round(p / 100)}`; }
 function formatDate(iso?: string) {
@@ -55,7 +60,7 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
   const [reordering, setReordering] = useState<string | null>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  const activeOrder = orders.find(o => !TERMINAL.has(o.status.toLowerCase())) ?? null;
+  const activeOrder = orders.find(o => !isTerminal(o.status.toLowerCase(), o.order_type)) ?? null;
   const hasActive = !!activeOrder;
 
   // Pulse animation for the live tracking dot
@@ -262,7 +267,7 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
                 </View>
                 <View style={s.orderCardBottom}>
                   <Text style={s.orderTotal}>{formatCurrency(order.total_paise)}</Text>
-                  {TERMINAL.has(order.status.toLowerCase()) && (
+                  {isTerminal(order.status.toLowerCase(), order.order_type) && (
                     <Pressable
                       style={[s.reorderBtn, reordering === order.id && { opacity: 0.6 }]}
                       onPress={() => reorder(order.id)}

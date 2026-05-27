@@ -42,8 +42,11 @@ function titleCase(s: string) {
   return s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-function isActive(status: string) {
-  return !['delivered', 'cancelled', 'picked_up', 'completed'].includes(status.toLowerCase());
+function isActive(status: string, orderType?: string) {
+  const terminal = ['delivered', 'cancelled', 'completed'];
+  // picked_up is terminal for pickup/dine-in (customer collected), but active for delivery (driver en route)
+  if (!orderType || orderType !== 'delivery') terminal.push('picked_up');
+  return !terminal.includes(status.toLowerCase());
 }
 
 function isPickupOrder(order: OrderDetail) {
@@ -56,7 +59,7 @@ function isDineInOrder(order: OrderDetail) {
 
 const STATUS_STEPS = [
   { key: 'pending',          label: 'Placed',     icon: 'document-text-outline'   },
-  { key: 'confirmed',        label: 'Confirmed',  icon: 'checkmark-circle-outline' },
+  { key: 'confirmed',        label: 'Accepted',   icon: 'checkmark-circle-outline' },
   { key: 'preparing',        label: 'Preparing',  icon: 'flame-outline'            },
   { key: 'picked_up',        label: 'Picked Up',  icon: 'bicycle-outline'          },
   { key: 'out_for_delivery', label: 'En Route',   icon: 'car-outline'              },
@@ -64,9 +67,15 @@ const STATUS_STEPS = [
 ] as const;
 
 function statusIndex(status: string) {
-  const normalized = status.toLowerCase() === 'created' ? 'pending' : status.toLowerCase();
-  const idx = STATUS_STEPS.findIndex(s => s.key === normalized);
-  return idx >= 0 ? idx : 0;
+  const s = status.toLowerCase();
+  if (s === 'created')            return 0; // Placed
+  if (s === 'accepted')           return 1; // Confirmed
+  if (s === 'preparing')          return 2; // Preparing
+  if (s === 'ready')              return 2; // Preparing done, waiting for driver
+  if (s === 'picked_up')          return 3; // Picked Up
+  if (s === 'out_for_delivery')   return 4; // En Route
+  if (s === 'delivered')          return 5; // Delivered
+  return 0;
 }
 
 export default function OrderDetailScreen({ route, navigation }: OrderDetailScreenProps) {
@@ -108,7 +117,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   }, [load]);
 
   useEffect(() => {
-    if (!order || !isActive(order.status)) return;
+    if (!order || !isActive(order.status, order.order_type)) return;
     pollingRef.current = setInterval(load, 30000);
     return () => { if (pollingRef.current) clearInterval(pollingRef.current); };
   }, [order?.status, load]);
@@ -363,7 +372,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   }
 
   const currentStep = statusIndex(order.status);
-  const active = isActive(order.status);
+  const active = isActive(order.status, order.order_type);
 
   return (
     <ScrollView
@@ -612,7 +621,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
             ? <DineInProgressCard status={order.status} />
             : isPickupOrder(order)
               ? <PickupProgressBar status={order.status} />
-              : <OrderProgressBar currentStep={currentStep} />
+              : <OrderProgressBar currentStep={currentStep} status={order.status} />
           }
         </View>
       )}
@@ -913,7 +922,7 @@ function DineInProgressCard({ status }: { status: string }) {
 
 // ─── Premium horizontal progress bar ────────────────────────────────────────
 
-function OrderProgressBar({ currentStep }: { currentStep: number }) {
+function OrderProgressBar({ currentStep, status }: { currentStep: number; status?: string }) {
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const isDelivered = currentStep === STATUS_STEPS.length - 1;
   const pct = Math.round((currentStep / (STATUS_STEPS.length - 1)) * 100);
@@ -989,7 +998,13 @@ function OrderProgressBar({ currentStep }: { currentStep: number }) {
       <View style={pb.callout}>
         <View style={[pb.calloutDot, isDelivered && { backgroundColor: colors.success }]} />
         <Text style={pb.calloutText}>
-          {isDelivered ? 'Your order has been delivered' : STATUS_STEPS[currentStep].label}
+          {isDelivered
+            ? 'Your order has been delivered'
+            : status === 'ready'
+              ? 'Food is ready — driver heading to pick up'
+              : status === 'accepted'
+                ? 'Restaurant accepted your order'
+                : STATUS_STEPS[currentStep].label}
         </Text>
       </View>
     </View>

@@ -94,7 +94,7 @@ export function DriverOrdersScreen() {
   const [incentivesLimit, setIncentivesLimit] = useState(5);
   const [selectedIncentive, setSelectedIncentive] = useState<Incentive | null>(null);
 
-  const activeOrder = myOrders.find(o => ["accepted", "picked_up", "out_for_delivery"].includes(o.status));
+  const activeOrder = myOrders.find(o => ["accepted", "ready", "picked_up", "out_for_delivery"].includes(o.status));
   const available = availableOrders
     .filter(o => ["accepted", "ready"].includes(o.status))
     .sort((a, b) => (b.total_paise * 0.1 + 2500) - (a.total_paise * 0.1 + 2500));
@@ -209,7 +209,7 @@ export function DriverOrdersScreen() {
             onPress={() => shareLocation(activeOrder.id)}>
             <Text style={[styles.btnText, { color: TEXT2 }]}>📍  Share Location</Text>
           </Pressable>
-          {activeOrder.status === "accepted" && (
+          {(activeOrder.status === "accepted" || activeOrder.status === "ready") && (
             <Pressable style={[styles.btn, { backgroundColor: AMBER + "20", borderWidth: 1, borderColor: AMBER + "60" }]}
               onPress={() => markPickedUp(activeOrder.id)}>
               <Text style={[styles.btnText, { color: AMBER }]}>Picked Up ✓</Text>
