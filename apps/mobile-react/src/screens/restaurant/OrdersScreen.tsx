@@ -274,8 +274,17 @@ export function RestaurantOrdersScreen() {
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             {needsNow && <PulsingDot color={accent} />}
-            <Text style={styles.orderId}>#{shortId}</Text>
-            <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
+            <View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={styles.orderId}>#{shortId}</Text>
+                <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
+              </View>
+              {(item.customer_name || item.customer_phone) && (
+                <Text style={styles.customerNameInline} numberOfLines={1}>
+                  👤 {item.customer_name ?? item.customer_phone}
+                </Text>
+              )}
+            </View>
           </View>
           <View style={styles.cardHeaderRight}>
             {timeLabel ? (
@@ -519,11 +528,12 @@ const styles = StyleSheet.create({
   sectionLabel: { color: TEXT3, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 10, marginTop: 4 },
   card: { backgroundColor: CARD, borderRadius: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: BORDER, overflow: "hidden" },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  cardHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
+  cardHeaderLeft: { flexDirection: "row", alignItems: "flex-start", gap: 8, flex: 1 },
   cardHeaderRight: { alignItems: "flex-end", gap: 2 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   orderId: { color: TEXT, fontSize: 15, fontWeight: "800" },
   orderType: { color: TEXT2, fontSize: 12 },
+  customerNameInline: { color: TEXT2, fontSize: 12, marginTop: 2 },
   amount: { color: TEXT, fontSize: 16, fontWeight: "800" },
   timeLabel: { color: TEXT2, fontSize: 11 },
   timeUrgent: { color: AMBER },

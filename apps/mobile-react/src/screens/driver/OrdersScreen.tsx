@@ -175,7 +175,10 @@ export function DriverOrdersScreen() {
         <View style={styles.activeHeader}>
           <View style={styles.activeHeaderLeft}>
             <PulsingDot color={GREEN} />
-            <Text style={styles.activeTitle}>Active Delivery</Text>
+            <View>
+              <Text style={styles.activeTitle}>Active Delivery</Text>
+              <Text style={styles.activeOrderId}>#{activeOrder.id.slice(-6).toUpperCase()}</Text>
+            </View>
           </View>
           <Text style={styles.activeAmount}>{formatCurrency(activeOrder.total_paise)}</Text>
         </View>
@@ -238,6 +241,7 @@ export function DriverOrdersScreen() {
     const BASE_PAISE = 2500;
     const commission = Math.round(item.total_paise * 0.1);
     const estimatedEarning = BASE_PAISE + commission;
+    const shortId = item.id.slice(-6).toUpperCase();
     return (
       <View style={styles.availableCard}>
         <View style={styles.availableHeader}>
@@ -245,12 +249,15 @@ export function DriverOrdersScreen() {
             <View style={styles.newBadge}>
               <Text style={styles.newBadgeText}>NEW</Text>
             </View>
-            <Text style={styles.availableRestaurant} numberOfLines={1}>{item.restaurant_name}</Text>
+            <View>
+              <Text style={styles.availableRestaurant} numberOfLines={1}>{item.restaurant_name}</Text>
+              <Text style={styles.availableOrderId}>#{shortId}</Text>
+            </View>
           </View>
           <Text style={styles.availableEarning}>+{formatCurrency(estimatedEarning)}</Text>
         </View>
         <Text style={styles.availableBreakdown}>₹25 base + 10% of order</Text>
-        <Text style={styles.availableAddress} numberOfLines={1}>→ {item.delivery_address}</Text>
+        <Text style={styles.availableAddress} numberOfLines={2}>📍 {item.delivery_address}</Text>
         <Pressable style={styles.acceptBtn} onPress={() => acceptOrder(item.id)}>
           <Text style={styles.acceptBtnText}>Accept Delivery</Text>
         </Pressable>
@@ -473,8 +480,9 @@ const styles = StyleSheet.create({
 
   card: { backgroundColor: CARD, borderRadius: 14, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: BORDER },
   activeHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
-  activeHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+  activeHeaderLeft: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   activeTitle: { color: GREEN, fontSize: 13, fontWeight: "700", letterSpacing: 0.5 },
+  activeOrderId: { color: TEXT2, fontSize: 11, marginTop: 2 },
   activeAmount: { color: TEXT, fontSize: 17, fontWeight: "800" },
 
   progressRow: { flexDirection: "row", alignItems: "center", marginBottom: 16 },
@@ -503,7 +511,8 @@ const styles = StyleSheet.create({
   availableCard: { backgroundColor: CARD, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: BORDER },
   availableHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
   availableHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  availableRestaurant: { color: TEXT, fontSize: 15, fontWeight: "600", flex: 1 },
+  availableRestaurant: { color: TEXT, fontSize: 15, fontWeight: "600" },
+  availableOrderId: { color: TEXT2, fontSize: 11, marginTop: 2 },
   availableEarning: { color: GREEN, fontSize: 15, fontWeight: "800" },
   availableBreakdown: { color: TEXT3, fontSize: 11, marginBottom: 6 },
   availableAddress: { color: TEXT2, fontSize: 12, marginBottom: 12 },

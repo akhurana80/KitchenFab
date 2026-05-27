@@ -33,8 +33,9 @@ const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: s
   { key: 'razorpay', label: 'Razorpay',         icon: '💳', sub: 'Card / Net banking'          },
 ];
 
-const PICKUP_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod');
-const DINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
+const DELIVERY_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cop');
+const PICKUP_PAYMENT_METHODS   = PAYMENT_METHODS.filter(m => m.key !== 'cod');
+const DINEIN_PAYMENT_METHODS   = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
@@ -73,7 +74,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
-  const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : PAYMENT_METHODS;
+  const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
   const dateSlots = useMemo(() => {
     const slots = [{ key: 'asap', label: 'Today', sub: 'ASAP' }];
