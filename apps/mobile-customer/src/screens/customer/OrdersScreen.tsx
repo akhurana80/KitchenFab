@@ -67,6 +67,8 @@ export default function OrdersScreen({ navigation }: TrackExploreScreenProps) {
   useEffect(() => {
     setLoading(true);
     load().finally(() => setLoading(false));
+    const interval = setInterval(() => { void load(); }, 30000);
+    return () => clearInterval(interval);
   }, [load]);
 
   const onRefresh = useCallback(() => {

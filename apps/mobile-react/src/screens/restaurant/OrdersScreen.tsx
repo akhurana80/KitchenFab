@@ -71,6 +71,7 @@ function statusAccent(status: string): string {
   const map: Record<string, string> = {
     pending: AMBER,
     created: AMBER,
+    on_the_way: AMBER,
     table_requested: BLUE,
     accepted: GREEN,
     preparing: PURPLE,
@@ -248,7 +249,7 @@ export function RestaurantOrdersScreen() {
   }
 
   const needsAction = orders.filter(o =>
-    ["pending", "created", "table_requested", "dine_in_arrived"].includes(o.status)
+    ["pending", "created", "on_the_way", "table_requested", "dine_in_arrived"].includes(o.status)
   );
   const inProgress = orders.filter(o =>
     ["accepted", "preparing", "ready"].includes(o.status)
@@ -258,7 +259,7 @@ export function RestaurantOrdersScreen() {
 
   function renderOrder({ item }: { item: Order }) {
     const shortId = item.id.slice(-6).toUpperCase();
-    const isPending = item.status === "pending" || item.status === "created";
+    const isPending = item.status === "pending" || item.status === "created" || item.status === "on_the_way";
     const isTableRequested = item.status === "table_requested";
     const isArrived = item.status === "dine_in_arrived";
     const isDineIn = item.order_type === "dine_in";

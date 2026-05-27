@@ -416,7 +416,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
       {/* Pickup action buttons */}
       {isPickupOrder(order) && (
         <>
-          {['created', 'accepted'].includes(order.status) && (
+          {order.status === 'accepted' && (
             <Pressable
               style={[styles.pickupActionBtn, styles.onMyWayBtn, pickupLoading && { opacity: 0.6 }]}
               onPress={handleOnMyWay}
@@ -771,7 +771,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
 
 const PICKUP_STEPS = [
   { key: 'created',   label: 'Placed',    icon: 'document-text-outline'    },
-  { key: 'confirmed', label: 'Confirmed', icon: 'checkmark-circle-outline' },
+  { key: 'confirmed', label: 'Accepted',  icon: 'checkmark-circle-outline' },
   { key: 'preparing', label: 'Preparing', icon: 'flame-outline'            },
   { key: 'ready',     label: 'Ready',     icon: 'bag-check-outline'        },
   { key: 'picked_up', label: 'Collected', icon: 'checkmark-done-outline'   },

@@ -102,12 +102,10 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
     load().finally(() => setLoading(false));
   }, [load]);
 
-  // Poll when there's an active order
   useEffect(() => {
-    if (!hasActive) return;
     const interval = setInterval(load, 30000);
     return () => clearInterval(interval);
-  }, [hasActive, load]);
+  }, [load]);
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
