@@ -311,7 +311,8 @@ orderRoutes.get("/:id", async (req, res, next) => {
       query(
         `select o.*, d.phone as driver_phone, d.name as driver_name,
                 r.name as restaurant_name,
-                c.name as customer_name, c.phone as customer_phone
+                coalesce(c.name, nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), '')) as customer_name,
+                c.phone as customer_phone
          from orders o
          left join users d on d.id = o.driver_id
          left join users c on c.id = o.customer_id
