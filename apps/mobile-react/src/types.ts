@@ -51,6 +51,9 @@ export type OrderSummary = {
   estimated_delivery_at: string | null;
   driver_phone: string | null;
   driver_name: string | null;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  table_number?: string | null;
   restaurant_id?: string;
   customer_id?: string;
   party_size?: number | null;

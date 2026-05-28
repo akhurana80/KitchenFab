@@ -309,13 +309,16 @@ orderRoutes.get("/:id", async (req, res, next) => {
   try {
     const [order, items, history] = await Promise.all([
       query(
-        `select o.*, d.phone as driver_phone, d.name as driver_name, r.name as restaurant_name
+        `select o.*, d.phone as driver_phone, d.name as driver_name,
+                r.name as restaurant_name,
+                c.name as customer_name, c.phone as customer_phone
          from orders o
          left join users d on d.id = o.driver_id
+         left join users c on c.id = o.customer_id
          left join restaurants r on r.id = o.restaurant_id
          where o.id = $1
-           and (customer_id = $2 or driver_id = $2 or $3::text in ('admin', 'super_admin', 'delivery_admin')
-             or restaurant_id in (select id from restaurants where owner_id = $2))`,
+           and (o.customer_id = $2 or o.driver_id = $2 or $3::text in ('admin', 'super_admin', 'delivery_admin')
+             or o.restaurant_id in (select id from restaurants where owner_id = $2))`,
         [req.params.id, req.user!.id, req.user!.role]
       ),
       query("select * from order_items where order_id = $1 order by id", [req.params.id]),

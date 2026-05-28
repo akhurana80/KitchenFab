@@ -41,9 +41,10 @@ const STATUS_COLORS: Record<string, string> = {
 };
 
 const ORDER_TYPE_META: Record<string, { icon: string; label: string; color: string }> = {
-  delivery: { icon: "🛵", label: "Delivery", color: AMBER },
-  pickup:   { icon: "🥡", label: "Pickup",   color: GREEN },
-  dine_in:  { icon: "🍽️", label: "Dine-In",  color: PURPLE },
+  delivery:      { icon: "🛵", label: "Delivery",  color: AMBER },
+  pickup:        { icon: "🥡", label: "Pickup",    color: GREEN },
+  dine_in:       { icon: "🍽️", label: "Dine-In",   color: PURPLE },
+  quick_dine_in: { icon: "⚡", label: "Dine Now",  color: AMBER },
 };
 
 type Props = {
@@ -87,11 +88,19 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
 
           {/* Header */}
           <View style={styles.header}>
-            <View>
-              <Text style={styles.orderId}>{displayId}</Text>
+            <View style={{ flex: 1 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <Text style={styles.orderId}>{displayId}</Text>
+                {order?.customer_name && order?.order_type !== "delivery" && (
+                  <View style={styles.customerNamePill}>
+                    <Text style={styles.customerNamePillText}>👤 {order.customer_name}</Text>
+                  </View>
+                )}
+              </View>
               {typeMeta && (
                 <Text style={styles.orderTypeLine}>
                   {typeMeta.icon} {typeMeta.label}
+                  {order?.table_number ? ` · Table ${order.table_number}` : ""}
                   {order?.party_size ? ` · ${order.party_size} guests` : ""}
                   {order?.scheduled_at
                     ? ` · ${new Date(order.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}`
@@ -207,6 +216,33 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
                 </View>
               )}
 
+              {/* Customer info — for in-person orders */}
+              {order.order_type !== "delivery" && (order.customer_name || order.customer_phone || order.table_number) && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionLabel}>CUSTOMER</Text>
+                  <View style={styles.card}>
+                    {order.customer_name && (
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Name</Text>
+                        <Text style={styles.infoValue}>{order.customer_name}</Text>
+                      </View>
+                    )}
+                    {order.customer_phone && (
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Phone</Text>
+                        <Text style={styles.infoValue}>{order.customer_phone}</Text>
+                      </View>
+                    )}
+                    {order.table_number && (
+                      <View style={styles.infoRow}>
+                        <Text style={styles.infoLabel}>Table</Text>
+                        <Text style={[styles.infoValue, { color: AMBER, fontWeight: "800" }]}>{order.table_number}</Text>
+                      </View>
+                    )}
+                  </View>
+                </View>
+              )}
+
               {/* Delivery info */}
               {order.delivery_address && order.order_type === "delivery" && (
                 <View style={styles.section}>
@@ -276,6 +312,12 @@ const styles = StyleSheet.create({
   },
   orderId: { color: TEXT, fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
   orderTypeLine: { color: TEXT2, fontSize: 13, marginTop: 3 },
+  customerNamePill: {
+    backgroundColor: BLUE + "20", borderRadius: 8,
+    paddingHorizontal: 8, paddingVertical: 3,
+    borderWidth: 1, borderColor: BLUE + "50",
+  },
+  customerNamePillText: { color: BLUE, fontSize: 12, fontWeight: "700" },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
   statusPill: {
     borderRadius: 8,
