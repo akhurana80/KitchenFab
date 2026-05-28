@@ -124,7 +124,7 @@ async function upsertUser(input: {
   );
 
   if (existing.rows[0]) {
-    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; role: typeof input.role }>(
+    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role }>(
       `update users
        set phone = coalesce($2, phone),
            email = coalesce($3, email),
@@ -133,17 +133,17 @@ async function upsertUser(input: {
            role = $6,
            updated_at = now()
        where id = $1
-       returning id, phone, email, name, role`,
+       returning id, phone, email, name, first_name, role`,
       [existing.rows[0].id, input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, input.role]
     );
 
     return result.rows[0];
   }
 
-  const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; role: typeof input.role }>(
+  const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role }>(
     `insert into users (phone, email, name, google_id, role, referral_code)
      values ($1, $2, $3, $4, $5, upper(substring(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
-     returning id, phone, email, name, role`,
+     returning id, phone, email, name, first_name, role`,
     [input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, input.role]
   );
 

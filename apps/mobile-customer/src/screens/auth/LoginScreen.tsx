@@ -64,7 +64,8 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const res = await api.verifyOtp(phoneClean, otp.trim());
-      if (!res.user.name) {
+      const hasName = !!(res.user.name || res.user.first_name);
+      if (!hasName) {
         setPendingToken(res.token);
         setStep('name');
       } else {
@@ -132,7 +133,7 @@ export default function LoginScreen() {
             {step === 'name' ? (
               <>
                 <TextInput
-                  style={styles.phoneInput}
+                  style={styles.nameInput}
                   value={firstName}
                   onChangeText={setFirstName}
                   placeholder="Your first name"
@@ -277,6 +278,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   validationHint: { fontSize: 12, color: colors.error, marginTop: -spacing.sm },
+  nameInput: {
+    backgroundColor: colors.card,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: Platform.OS === 'ios' ? spacing.md : spacing.sm,
+    fontSize: 16,
+    color: colors.text,
+    fontWeight: '600',
+  },
 
   otpInput: {
     backgroundColor: colors.card,
