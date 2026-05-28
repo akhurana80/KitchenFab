@@ -5,6 +5,7 @@ import { config } from "../config";
 import { query } from "../db";
 import { emitOrderUpdate } from "../realtime";
 import { searchDelhiNcrRestaurants } from "../services/google-places.service";
+import { sendPushToUser } from "../services/push.service";
 
 export const restaurantRoutes = Router();
 
@@ -532,6 +533,45 @@ restaurantRoutes.patch("/orders/:orderId/update-prep", async (req, res, next) =>
     emitOrderUpdate(req.params.orderId, { id: req.params.orderId, estimated_delivery_at: result.rows[0].estimated_delivery_at });
     res.json({ estimatedDeliveryAt: result.rows[0].estimated_delivery_at });
   } catch (error) { next(error); }
+});
+
+restaurantRoutes.post("/orders/:orderId/serve", async (req, res, next) => {
+  try {
+    const result = await query(
+      `update orders
+       set status = 'completed', updated_at = now()
+       where id = $1
+         and order_type = 'quick_dine_in'
+         and status in ('preparing', 'ready', 'accepted')
+         and restaurant_id in (select id from restaurants where owner_id = $2)
+       returning id, status, customer_id, total_paise`,
+      [req.params.orderId, req.user!.id]
+    );
+
+    if (!result.rows[0]) {
+      return res.status(404).json({ error: "Quick dine-in order not found or already completed" });
+    }
+
+    await query(
+      `insert into order_status_history (order_id, status, changed_by, note)
+       values ($1, 'completed', $2, 'Restaurant marked order served')`,
+      [req.params.orderId, req.user!.id]
+    );
+
+    emitOrderUpdate(req.params.orderId, { id: req.params.orderId, status: "completed" });
+
+    const { customer_id, total_paise } = result.rows[0];
+    sendPushToUser(
+      customer_id,
+      "Your food has arrived! 🍽️",
+      `Enjoy your meal! Payment of ₹${Math.round(Number(total_paise) / 100)} has been charged.`,
+      { orderId: req.params.orderId, type: "quick_dine_in_served" }
+    ).catch(() => {});
+
+    res.json({ status: "completed", orderId: req.params.orderId });
+  } catch (error) {
+    next(error);
+  }
 });
 
 restaurantRoutes.get("/:restaurantId/earnings", async (req, res, next) => {

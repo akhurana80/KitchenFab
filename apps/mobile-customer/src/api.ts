@@ -82,7 +82,7 @@ class ApiClient {
   // Orders
   createOrder(body: {
     restaurantId: string;
-    orderType?: 'delivery' | 'pickup' | 'dine_in';
+    orderType?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
     partySize?: number;
     scheduledAt?: string;
     deliveryAddress?: string;
@@ -136,6 +136,11 @@ class ApiClient {
   dineInPayBill(id: string) {
     return this.post<{ status: string; remainingPaise: number; orderId: string }>(
       `/api/v1/orders/${id}/pay-bill`, {}
+    );
+  }
+  setOrderTable(orderId: string, tableNumber: string) {
+    return this.patch<{ tableNumber: string; orderId: string }>(
+      `/api/v1/orders/${orderId}/table`, { tableNumber }
     );
   }
 
@@ -257,7 +262,7 @@ export type OrderCreated = {
 export type OrderSummary = {
   id: string;
   status: string;
-  order_type?: 'delivery' | 'pickup' | 'dine_in';
+  order_type?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
   total_paise: number;
   restaurant_id?: string;
   restaurant_name?: string;
@@ -268,7 +273,8 @@ export type OrderSummary = {
 };
 
 export type OrderDetail = OrderSummary & {
-  order_type?: 'delivery' | 'pickup' | 'dine_in';
+  order_type?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+  table_number?: string | null;
   delivery_address?: string;
   delivery_lat?: number;
   delivery_lng?: number;

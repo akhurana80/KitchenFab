@@ -22,8 +22,8 @@ type CartState = {
   totalItems: number;
   totalPaise: number;
   appliedCoupon: string;
-  orderMode: 'delivery' | 'pickup' | 'dine_in';
-  setOrderMode: (mode: 'delivery' | 'pickup' | 'dine_in') => void;
+  orderMode: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+  setOrderMode: (mode: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in') => void;
   addItem: (item: Omit<CartLine, 'quantity'>) => void;
   removeItem: (menuItemId: string) => void;
   getQty: (menuItemId: string) => number;
@@ -37,7 +37,7 @@ const CartContext = createContext<CartState | null>(null);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState('');
-  const [orderMode, setOrderMode] = useState<'delivery' | 'pickup' | 'dine_in'>('delivery');
+  const [orderMode, setOrderMode] = useState<'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in'>('delivery');
   const [hydrated, setHydrated] = useState(false);
 
   // Always-current ref so addItem never has a stale closure

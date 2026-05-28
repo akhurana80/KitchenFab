@@ -389,6 +389,13 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               <Text style={styles.dineInBadgeText}>🍽️ Dine-In</Text>
             </View>
           )}
+          {order.order_type === 'quick_dine_in' && (
+            <View style={[styles.dineInBadge, { backgroundColor: 'rgba(217,119,6,0.15)', borderColor: 'rgba(217,119,6,0.4)' }]}>
+              <Text style={[styles.dineInBadgeText, { color: '#d97706' }]}>
+                ⚡ Quick Dine-In{order.table_number ? ` · T${order.table_number}` : ''}
+              </Text>
+            </View>
+          )}
         </View>
         <Text style={styles.orderStatus}>{titleCase(order.status === 'on_the_way' ? 'On My Way' : order.status)}</Text>
         {isDineInOrder(order) ? (
