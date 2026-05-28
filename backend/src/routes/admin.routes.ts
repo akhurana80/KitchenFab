@@ -75,7 +75,9 @@ adminRoutes.get("/orders", requireRole("admin", "super_admin"), async (req, res,
     const [countResult, dataResult] = await Promise.all([
       query(`select count(*) ${baseQuery}`, params),
       query(
-        `select o.*, r.name as restaurant_name, u.phone as customer_phone, d.phone as driver_phone
+        `select o.*, r.name as restaurant_name,
+                coalesce(u.name, nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')), '')) as customer_name,
+                u.phone as customer_phone, d.phone as driver_phone
          ${baseQuery}
          order by o.created_at desc
          limit $${params.length + 1} offset $${params.length + 2}`,

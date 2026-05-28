@@ -20,7 +20,7 @@ import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 import { formatCurrency, orderStatusColor, timeAgo, titleCase, useOperation } from "../../utils";
 import { AdminTabParamList } from "../../navigation/types";
 
-type Order  = { id: string; status: string; order_type: string; total_paise: number; restaurant_name: string; created_at?: string };
+type Order  = { id: string; status: string; order_type: string; total_paise: number; restaurant_name: string; customer_name?: string | null; customer_phone?: string | null; created_at?: string };
 type Payout = { id: string; amount_paise: number; method: string; status: string; phone: string | null; role: string; created_at?: string };
 
 // All statuses across all order types (delivery / pickup / dine_in)
@@ -229,7 +229,14 @@ export function AdminOrdersScreen() {
 
           {/* Mid row: restaurant + amount */}
           <View style={styles.orderMidRow}>
-            <Text style={styles.restaurantName} numberOfLines={1}>{item.restaurant_name}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.restaurantName} numberOfLines={1}>{item.restaurant_name}</Text>
+              {(item.customer_name || item.customer_phone) && (
+                <Text style={styles.customerName} numberOfLines={1}>
+                  👤 {item.customer_name ?? item.customer_phone}
+                </Text>
+              )}
+            </View>
             <Text style={styles.orderAmount}>{formatCurrency(item.total_paise)}</Text>
           </View>
 
@@ -585,7 +592,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
-  restaurantName: { color: "#8E8E93", fontSize: 13, flex: 1, marginRight: 8 },
+  restaurantName: { color: "#8E8E93", fontSize: 13, marginRight: 8 },
+  customerName:   { color: "#FFFFFF", fontSize: 13, fontWeight: "700", marginTop: 2 },
   orderAmount:    { color: "#34C759", fontSize: 14, fontWeight: "800" },
 
   orderBadgeRow: { flexDirection: "row", gap: 6, alignItems: "center" },
