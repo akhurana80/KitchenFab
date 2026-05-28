@@ -413,7 +413,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               Awaiting confirmation by {formatTime(new Date(new Date(order.created_at).getTime() + 15 * 60 * 1000).toISOString())}
             </Text>
           ) : null
-        ) : order.estimated_delivery_at ? (
+        ) : order.order_type !== 'quick_dine_in' && order.estimated_delivery_at ? (
           <Text style={styles.orderDate}>
             {`Est. ${isPickupOrder(order) ? 'ready' : 'delivery'}: ${formatTime(order.estimated_delivery_at)}`}
           </Text>
@@ -588,7 +588,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
       )}
 
       {/* ETA card — delivery orders only */}
-      {active && eta && !isPickupOrder(order) && !isDineInOrder(order) && (
+      {active && eta && !isPickupOrder(order) && !isDineInOrder(order) && order.order_type !== 'quick_dine_in' && (
         <View style={styles.etaCard}>
           <View style={styles.etaLeft}>
             <Text style={styles.etaMinutes}>{eta.predictedEtaMinutes}</Text>
@@ -604,7 +604,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
       )}
 
       {/* Live map link — when driver is assigned and coordinates are valid */}
-      {active && eta && !isPickupOrder(order) && !isDineInOrder(order) &&
+      {active && eta && !isPickupOrder(order) && !isDineInOrder(order) && order.order_type !== 'quick_dine_in' &&
        eta.route.origin.lat !== 0 && eta.route.origin.lng !== 0 && (
         <Pressable
           style={styles.mapLinkBtn}
