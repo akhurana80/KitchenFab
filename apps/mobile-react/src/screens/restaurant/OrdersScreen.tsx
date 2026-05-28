@@ -314,27 +314,11 @@ export function RestaurantOrdersScreen() {
           <View style={styles.cardHeaderLeft}>
             {needsNow && <PulsingDot color={accent} />}
             <View style={{ flex: 1 }}>
-              {item.order_type !== "delivery" ? (
-                <>
-                  <Text style={styles.customerName} numberOfLines={1}>
-                    👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
-                  </Text>
-                  <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
-                  <Text style={styles.orderIdSub}>#{shortId}</Text>
-                </>
-              ) : (
-                <>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                    <Text style={styles.orderId}>#{shortId}</Text>
-                    <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
-                  </View>
-                  {(item.customer_name || item.customer_phone) && (
-                    <Text style={styles.customerNameInline} numberOfLines={1}>
-                      👤 {item.customer_name ?? item.customer_phone}
-                    </Text>
-                  )}
-                </>
-              )}
+              <Text style={styles.customerName} numberOfLines={1}>
+                👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
+              </Text>
+              <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
+              <Text style={styles.orderIdSub}>#{shortId}</Text>
             </View>
           </View>
           <View style={styles.cardHeaderRight}>
