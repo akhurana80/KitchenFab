@@ -361,6 +361,12 @@ export class ApiClient {
     );
   }
 
+  async serveAndCharge(token: string, orderId: string) {
+    return this.post<{ status: string; orderId: string }>(
+      `/api/v1/restaurants/orders/${orderId}/serve`, {}, { token }
+    );
+  }
+
   async restaurantEarnings(token: string, restaurantId: string) {
     return this.get<{ orders: string; gross_paise: string; estimated_payout_paise: string }>(`/api/v1/restaurants/${restaurantId}/earnings`, { token });
   }

@@ -16,6 +16,7 @@ export type HomeStackParamList = {
   DineIn: undefined;
   RestaurantDetail: { restaurantId: string; restaurantName: string; editOrderId?: string };
   Checkout: undefined;
+  QuickDineInTable: { orderId: string; totalPaise: number };
 };
 
 export type TrackExploreStackParamList = {
@@ -33,6 +34,7 @@ export type MainTabParamList = {
 export type HomeScreenProps = NativeStackScreenProps<HomeStackParamList, 'Home'>;
 export type RestaurantDetailScreenProps = NativeStackScreenProps<HomeStackParamList, 'RestaurantDetail'>;
 export type CheckoutScreenProps = NativeStackScreenProps<HomeStackParamList, 'Checkout'>;
+export type QuickDineInTableScreenProps = NativeStackScreenProps<HomeStackParamList, 'QuickDineInTable'>;
 export type TrackExploreScreenProps = NativeStackScreenProps<TrackExploreStackParamList, 'TrackExplore'>;
 export type OrderDetailScreenProps = NativeStackScreenProps<TrackExploreStackParamList, 'OrderDetail'>;
 export type ProfileScreenProps = BottomTabScreenProps<MainTabParamList, 'ProfileTab'>;

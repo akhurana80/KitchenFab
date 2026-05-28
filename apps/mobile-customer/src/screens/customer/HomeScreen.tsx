@@ -18,6 +18,7 @@ import { colors, radius, spacing, typography } from '../../theme';
 import type { HomeScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
+import QuickDineInInfoModal from '../../components/QuickDineInInfoModal';
 
 const CUISINE_CATEGORIES = [
   { label: 'All',          emoji: '🍽️' },
@@ -71,6 +72,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [cartSheetVisible, setCartSheetVisible] = useState(false);
   const [pickupModalVisible, setPickupModalVisible] = useState(false);
   const [dineInModalVisible, setDineInModalVisible] = useState(false);
+  const [quickDineInModalVisible, setQuickDineInModalVisible] = useState(false);
   const cartScaleAnim = useRef(new Animated.Value(0)).current;
   const prevItemCount = useRef(0);
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
@@ -321,6 +323,35 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           </Pressable>
         </View>
 
+        {/* Quick Dine-In strip */}
+        <Pressable
+          style={[styles.quickDineInStrip, orderMode === 'quick_dine_in' && styles.quickDineInStripActive]}
+          onPress={() => {
+            if (orderMode !== 'quick_dine_in') {
+              setQuickDineInModalVisible(true);
+            } else {
+              setOrderMode('delivery');
+            }
+          }}
+        >
+          <View style={styles.quickDineInLeft}>
+            <View style={styles.quickDineInIconWrap}>
+              <Text style={styles.quickDineInIcon}>⚡</Text>
+            </View>
+            <View>
+              <Text style={styles.quickDineInLabel}>
+                Quick Dine-In
+                {orderMode === 'quick_dine_in' && <Text style={styles.quickDineInActive}> · Active</Text>}
+              </Text>
+              <Text style={styles.quickDineInSub}>Walk in, order, food comes to your table</Text>
+            </View>
+          </View>
+          {orderMode === 'quick_dine_in'
+            ? <Ionicons name="checkmark-circle" size={22} color="#d97706" />
+            : <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          }
+        </Pressable>
+
         {/* Offers hero banners — shown right below mode selector */}
         <SharedOfferBanners
           offers={offers}
@@ -473,6 +504,16 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           navigation.navigate('DineIn');
         }}
         onDismiss={() => { setDineInModalVisible(false); }}
+      />
+
+      {/* Quick Dine-In info modal */}
+      <QuickDineInInfoModal
+        visible={quickDineInModalVisible}
+        onConfirm={() => {
+          setOrderMode('quick_dine_in');
+          setQuickDineInModalVisible(false);
+        }}
+        onDismiss={() => { setQuickDineInModalVisible(false); }}
       />
 
       {/* Offer detail modal */}
@@ -797,6 +838,27 @@ const styles = StyleSheet.create({
   modeIconWrapDineIn: { backgroundColor: colors.info },
   modeLabelDineIn: { color: colors.info },
   modeSubDineIn: { color: colors.info },
+
+  quickDineInStrip: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderRadius: radius.xl, padding: spacing.md,
+    borderWidth: 1.5, borderColor: colors.border,
+  },
+  quickDineInStripActive: {
+    borderColor: '#d97706',
+    backgroundColor: 'rgba(217,119,6,0.08)',
+  },
+  quickDineInLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  quickDineInIconWrap: {
+    width: 40, height: 40, borderRadius: 20,
+    backgroundColor: 'rgba(217,119,6,0.15)',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  quickDineInIcon: { fontSize: 20 },
+  quickDineInLabel: { fontSize: 14, fontWeight: '800', color: colors.text },
+  quickDineInActive: { color: '#d97706' },
+  quickDineInSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
   searchRow: {
     flexDirection: 'row',

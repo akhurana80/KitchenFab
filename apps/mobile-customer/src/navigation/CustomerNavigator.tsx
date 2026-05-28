@@ -10,6 +10,7 @@ import HomeScreen from '../screens/customer/HomeScreen';
 import DineInScreen from '../screens/customer/DineInScreen';
 import RestaurantDetailScreen from '../screens/customer/RestaurantDetailScreen';
 import CheckoutScreen from '../screens/customer/CheckoutScreen';
+import QuickDineInTableScreen from '../screens/customer/QuickDineInTableScreen';
 import RewardsScreen from '../screens/customer/RewardsScreen';
 import TrackExploreScreen from '../screens/customer/TrackExploreScreen';
 import OrderDetailScreen from '../screens/customer/OrderDetailScreen';
@@ -37,6 +38,7 @@ function HomeStackNavigator() {
       <HomeStack.Screen name="RestaurantDetail" component={RestaurantDetailScreen}
         options={({ route }) => ({ title: route.params.restaurantName })} />
       <HomeStack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
+      <HomeStack.Screen name="QuickDineInTable" component={QuickDineInTableScreen} options={{ title: 'Set Table', headerShown: false }} />
     </HomeStack.Navigator>
   );
 }

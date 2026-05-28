@@ -54,6 +54,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   }, []);
   const isPickup = orderMode === 'pickup';
   const isDineIn = orderMode === 'dine_in';
+  const isQuickDineIn = orderMode === 'quick_dine_in';
   const [modePicker, setModePicker] = useState(false);
   const [pickupInfoVisible, setPickupInfoVisible] = useState(false);
   const [dineInInfoVisible, setDineInInfoVisible] = useState(false);
@@ -69,12 +70,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   );
   const [loading, setLoading] = useState(false);
 
-  const deliveryFee = (isPickup || isDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
+  const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
-  const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
+  const availablePaymentMethods = (isDineIn || isQuickDineIn) ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
   const dateSlots = useMemo(() => {
     const slots = [{ key: 'asap', label: 'Today', sub: 'ASAP' }];
@@ -132,7 +133,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   }
 
   async function placeOrder() {
-    if (!isPickup && !isDineIn && !address.trim()) {
+    if (!isPickup && !isDineIn && !isQuickDineIn && !address.trim()) {
       showToast({ message: 'Enter your delivery address', type: 'error' });
       return;
     }
@@ -143,7 +144,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     if (items.length === 0) return;
     setLoading(true);
     try {
-      if (!isPickup && !isDineIn) {
+      if (!isPickup && !isDineIn && !isQuickDineIn) {
         const { status } = await Location.requestForegroundPermissionsAsync().catch(() => ({ status: 'denied' as const }));
         if (status === 'granted') {
           const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
@@ -154,7 +155,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         restaurantId,
         orderType: orderMode,
         ...(isDineIn ? { partySize, ...(scheduledAt ? { scheduledAt } : {}) } : {}),
-        ...(!isPickup && !isDineIn ? {
+        ...(!isPickup && !isDineIn && !isQuickDineIn ? {
           deliveryAddress: address.trim(),
           deliveryLat: locationRef.current.lat,
           deliveryLng: locationRef.current.lng,
@@ -165,7 +166,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      if (!isPickup && !isDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop') {
+      if (!isPickup && !isDineIn && !isQuickDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop') {
         try {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
@@ -208,6 +209,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
       clear();
       successFeedback();
+
+      if (isQuickDineIn) {
+        navigation.replace('QuickDineInTable', { orderId: order.id, totalPaise: order.totalPaise });
+        return;
+      }
+
       const msg = isDineIn
         ? 'Table requested! Restaurant will confirm within 15 min.'
         : isPickup

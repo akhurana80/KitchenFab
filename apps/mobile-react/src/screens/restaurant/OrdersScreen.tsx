@@ -37,9 +37,10 @@ type Order = {
   status: string;
   total_paise: number;
   created_at?: string;
-  order_type?: "delivery" | "pickup" | "dine_in";
+  order_type?: "delivery" | "pickup" | "dine_in" | "quick_dine_in";
   party_size?: number;
   scheduled_at?: string;
+  table_number?: string | null;
   customer_name?: string | null;
   customer_phone?: string | null;
   driver_name?: string | null;
@@ -56,6 +57,10 @@ function elapsedLabel(created_at?: string): { label: string; urgent: boolean; cr
 }
 
 function orderTypeLabel(order: Order): string {
+  if (order.order_type === "quick_dine_in") {
+    const table = order.table_number ? ` · Table ${order.table_number}` : " · Table TBD";
+    return `⚡  Quick Dine-In${table}`;
+  }
   if (order.order_type === "dine_in") {
     const party = order.party_size ? ` · ${order.party_size}p` : "";
     const time = order.scheduled_at
@@ -123,6 +128,8 @@ function PulsingDot({ color }: { color: string }) {
   return <Animated.View style={[styles.dot, { backgroundColor: color, opacity: anim }]} />;
 }
 
+type Tab = "all" | "dine_in" | "delivery";
+
 export function RestaurantOrdersScreen() {
   const { token } = useAuth();
   const { loading, run } = useOperation();
@@ -131,6 +138,7 @@ export function RestaurantOrdersScreen() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [tick, setTick] = useState(0);
+  const [activeTab, setActiveTab] = useState<Tab>("all");
   const [billExtras, setBillExtras] = useState<Record<string, string>>({});
   const [billNotes, setBillNotes] = useState<Record<string, string>>({});
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
@@ -248,10 +256,36 @@ export function RestaurantOrdersScreen() {
     ]);
   }
 
-  const needsAction = orders.filter(o =>
+  async function serveAndCharge(orderId: string, shortId: string, totalPaise: number) {
+    Alert.alert(
+      "Serve & Charge",
+      `Mark order #${shortId} as served and charge ₹${Math.round(totalPaise / 100)} to the customer?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Serve & Charge",
+          onPress: async () => {
+            await run("Charging", async () => {
+              await api.serveAndCharge(token, orderId);
+              Toast.show({ type: "success", text1: "Order served & charged!", position: "bottom" });
+              await load();
+            });
+          },
+        },
+      ]
+    );
+  }
+
+  const tabFiltered = orders.filter(o => {
+    if (activeTab === "dine_in") return o.order_type === "dine_in" || o.order_type === "quick_dine_in";
+    if (activeTab === "delivery") return o.order_type === "delivery" || o.order_type === "pickup";
+    return true;
+  });
+
+  const needsAction = tabFiltered.filter(o =>
     ["pending", "created", "on_the_way", "table_requested", "dine_in_arrived"].includes(o.status)
   );
-  const inProgress = orders.filter(o =>
+  const inProgress = tabFiltered.filter(o =>
     ["accepted", "preparing", "ready"].includes(o.status)
   );
 
@@ -259,13 +293,15 @@ export function RestaurantOrdersScreen() {
 
   function renderOrder({ item }: { item: Order }) {
     const shortId = item.id.slice(-6).toUpperCase();
-    const isPending = item.status === "pending" || item.status === "created" || item.status === "on_the_way";
+    const isQuickDineIn = item.order_type === "quick_dine_in";
+    const isPending = (item.status === "pending" || item.status === "created" || item.status === "on_the_way") && !isQuickDineIn;
+    const isQuickPending = isQuickDineIn && item.status === "created";
     const isTableRequested = item.status === "table_requested";
     const isArrived = item.status === "dine_in_arrived";
     const isDineIn = item.order_type === "dine_in";
     const { label: timeLabel, urgent, critical } = elapsedLabel(item.created_at);
     const accent = statusAccent(item.status);
-    const needsNow = isPending || isTableRequested || isArrived;
+    const needsNow = isPending || isQuickPending || isTableRequested || isArrived;
 
     return (
       <Pressable
@@ -344,6 +380,14 @@ export function RestaurantOrdersScreen() {
         </View>
 
         {/* Action zone */}
+        {isQuickPending && (
+          <View style={styles.actionRow}>
+            <Pressable style={[styles.btn, { backgroundColor: "#FF9F0A", flex: 1 }]} onPress={() => accept(item.id)}>
+              <Text style={styles.btnText}>⚡  Start Preparing</Text>
+            </Pressable>
+          </View>
+        )}
+
         {isPending && (
           <View style={styles.actionRow}>
             <Pressable style={[styles.btn, styles.btnAccept]} onPress={() => accept(item.id)}>
@@ -421,8 +465,8 @@ export function RestaurantOrdersScreen() {
           </Pressable>
         )}
 
-        {/* Mark Ready button for preparing orders */}
-        {item.status === "preparing" && (
+        {/* Mark Ready button for preparing orders (non-quick dine-in) */}
+        {item.status === "preparing" && !isQuickDineIn && (
           <Pressable
             style={[styles.btn, { backgroundColor: PURPLE + "20", borderWidth: 1, borderColor: PURPLE + "60", marginTop: 10 }]}
             onPress={async () => {
@@ -433,6 +477,16 @@ export function RestaurantOrdersScreen() {
             }}
           >
             <Text style={[styles.btnText, { color: PURPLE }]}>✓  Mark Ready</Text>
+          </Pressable>
+        )}
+
+        {/* Serve & Charge for quick dine-in orders */}
+        {isQuickDineIn && ["accepted", "preparing", "ready"].includes(item.status) && (
+          <Pressable
+            style={[styles.btn, { backgroundColor: "#FF9F0A", marginTop: 10 }]}
+            onPress={() => serveAndCharge(item.id, shortId, item.total_paise)}
+          >
+            <Text style={styles.btnText}>⚡  Serve & Charge</Text>
           </Pressable>
         )}
 
@@ -480,6 +534,7 @@ export function RestaurantOrdersScreen() {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       ListHeaderComponent={
+        <>
         <View style={styles.header}>
           <View>
             <Text style={styles.restaurantName}>{restaurant.name}</Text>
@@ -492,6 +547,20 @@ export function RestaurantOrdersScreen() {
             </View>
           )}
         </View>
+
+        {/* Tabs */}
+        <View style={styles.tabRow}>
+          {([["all", "All"], ["dine_in", "⚡ Dine-In"], ["delivery", "Delivery & Pickup"]] as const).map(([tab, label]) => (
+            <Pressable
+              key={tab}
+              style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]}
+              onPress={() => setActiveTab(tab)}
+            >
+              <Text style={[styles.tabBtnText, activeTab === tab && styles.tabBtnTextActive]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        </>
       }
       data={[
         ...needsAction,
@@ -567,4 +636,12 @@ const styles = StyleSheet.create({
   extrasRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   extrasLabel: { color: TEXT2, fontSize: 13 },
   extrasInput: { backgroundColor: CARD, color: TEXT, borderWidth: 1, borderColor: BORDER, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, minWidth: 80, textAlign: "right" },
+  tabRow: { flexDirection: "row", gap: 6, marginBottom: 16 },
+  tabBtn: {
+    flex: 1, borderRadius: 10, paddingVertical: 9, alignItems: "center",
+    backgroundColor: CARD, borderWidth: 1, borderColor: BORDER,
+  },
+  tabBtnActive: { backgroundColor: AMBER + "20", borderColor: AMBER + "60" },
+  tabBtnText: { color: TEXT2, fontSize: 11, fontWeight: "700" },
+  tabBtnTextActive: { color: AMBER },
 });

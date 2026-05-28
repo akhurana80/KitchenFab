@@ -53,11 +53,11 @@ function itemUnitPricePaise(item: OrderItemInput) {
   return item.pricePaise + item.modifiers.reduce((sum, modifier) => sum + modifier.pricePaise, 0);
 }
 
-async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" = "delivery"): Promise<PricingBreakdown | { error: string }> {
+async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery"): Promise<PricingBreakdown | { error: string }> {
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
   const taxPaise = Math.round(subtotalPaise * 0.05);
   const platformFeePaise = subtotalPaise >= 19900 ? 900 : 0;
-  const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in") ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
+  const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in" || orderType === "quick_dine_in") ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
   const normalizedCoupon = couponCode?.trim().toUpperCase() || null;
   let discountPaise = 0;
 
@@ -112,7 +112,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
   try {
     const body = z.object({
       restaurantId: z.string().uuid(),
-      orderType: z.enum(["delivery", "pickup", "dine_in"]).default("delivery"),
+      orderType: z.enum(["delivery", "pickup", "dine_in", "quick_dine_in"]).default("delivery"),
       partySize: z.number().int().min(1).max(20).optional(),
       scheduledAt: z.string().datetime().optional(),
       deliveryAddress: z.string().min(5).optional(),
@@ -130,6 +130,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
     }
     if (body.orderType !== "dine_in" && body.items.length === 0) {
       return res.status(400).json({ error: "At least one item is required" });
+    }
+    if (body.orderType === "quick_dine_in" && body.items.length === 0) {
+      return res.status(400).json({ error: "At least one item is required for quick dine-in" });
     }
 
     const idempotencyKey = req.header("idempotency-key");
@@ -150,6 +153,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
     }
 
     const isDineIn = body.orderType === "dine_in";
+    const isQuickDineIn = body.orderType === "quick_dine_in";
     const initialStatus = isDineIn ? "table_requested" : "created";
 
     const result = await transaction(async client => {
@@ -192,16 +196,16 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       await client.query(
         `insert into order_status_history (order_id, status, changed_by, note)
          values ($1, $2::order_status, $3, $4)`,
-        [order.rows[0].id, initialStatus, req.user!.id, isDineIn ? "Dine-in table requested" : "Order placed"]
+        [order.rows[0].id, initialStatus, req.user!.id, isDineIn ? "Dine-in table requested" : isQuickDineIn ? "Quick dine-in order placed" : "Order placed"]
       );
 
-      // Notify restaurant of dine-in table request
-      if (isDineIn) {
-        const restaurant = await client.query<{ owner_id: string; name: string }>(
-          "select owner_id, name from restaurants where id = $1",
-          [body.restaurantId]
-        );
-        if (restaurant.rows[0]?.owner_id) {
+      // Notify restaurant of new order
+      const restaurant = await client.query<{ owner_id: string; name: string }>(
+        "select owner_id, name from restaurants where id = $1",
+        [body.restaurantId]
+      );
+      if (restaurant.rows[0]?.owner_id) {
+        if (isDineIn) {
           const slotLabel = body.scheduledAt
             ? new Date(body.scheduledAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
             : "ASAP";
@@ -210,6 +214,13 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
             "New Dine-In Request!",
             `Party of ${body.partySize} — arrival ${slotLabel}. Confirm or decline within 15 min.`,
             { orderId: order.rows[0].id, type: "dine_in_table_request" }
+          ).catch(() => {});
+        } else if (isQuickDineIn) {
+          sendPushToUser(
+            restaurant.rows[0].owner_id,
+            "⚡ Quick Dine-In Order!",
+            `New quick order placed — prepare and serve at table.`,
+            { orderId: order.rows[0].id, type: "quick_dine_in_new" }
           ).catch(() => {});
         }
       }
@@ -329,6 +340,34 @@ orderRoutes.get("/:id", async (req, res, next) => {
     }
 
     res.json({ ...order.rows[0], items: items.rows, history: history.rows, orders_ahead: ordersAhead });
+  } catch (error) {
+    next(error);
+  }
+});
+
+orderRoutes.patch("/:id/table", requireRole("customer"), async (req, res, next) => {
+  try {
+    const { tableNumber } = z.object({
+      tableNumber: z.string().min(1).max(20)
+    }).parse(req.body);
+
+    const result = await query(
+      `update orders
+       set table_number = $1, updated_at = now()
+       where id = $2
+         and customer_id = $3
+         and order_type = 'quick_dine_in'
+         and status in ('created', 'preparing', 'ready')
+       returning id, table_number, status`,
+      [tableNumber, req.params.id, req.user!.id]
+    );
+
+    if (!result.rows[0]) {
+      return res.status(404).json({ error: "Order not found or table cannot be set" });
+    }
+
+    emitOrderUpdate(routeParam(req.params.id), { id: routeParam(req.params.id), table_number: tableNumber });
+    res.json({ tableNumber, orderId: routeParam(req.params.id) });
   } catch (error) {
     next(error);
   }
