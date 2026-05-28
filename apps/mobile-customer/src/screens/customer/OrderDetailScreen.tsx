@@ -884,7 +884,9 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
   const isServed = status === 'completed';
   const pct = Math.round((idx / (DINE_NOW_STEPS.length - 1)) * 100);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const flashAnim = useRef(new Animated.Value(1)).current;
   const AMBER_DINE = '#d97706';
+  const BLUE_SERVED = colors.info;
 
   useEffect(() => {
     if (isServed) { pulseAnim.setValue(1); return; }
@@ -897,6 +899,18 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
     loop.start();
     return () => loop.stop();
   }, [idx, isServed, pulseAnim]);
+
+  useEffect(() => {
+    if (!isServed) { flashAnim.setValue(1); return; }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(flashAnim, { toValue: 0.2, duration: 600, useNativeDriver: true }),
+        Animated.timing(flashAnim, { toValue: 1,   duration: 600, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [isServed, flashAnim]);
 
   return (
     <View>
@@ -941,19 +955,28 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
           );
         })}
       </View>
-      <View style={[pb.callout, isServed && { borderTopColor: AMBER_DINE + '40', backgroundColor: AMBER_DINE + '0A', borderRadius: 10, padding: 10, marginTop: 12 }]}>
-        <View style={[pb.calloutDot, { backgroundColor: isServed ? AMBER_DINE : AMBER_DINE }]} />
-        <View style={{ flex: 1 }}>
-          <Text style={[pb.calloutText, isServed && { color: AMBER_DINE, fontSize: 15 }]}>
-            {isServed ? '🍽️  Enjoy your meal!' : DINE_NOW_STEPS[idx].label}
-          </Text>
-          {isServed && (
-            <Text style={{ fontSize: 12, color: colors.textSub, marginTop: 3 }}>
-              Your order has been served and payment charged. Sit back and savour it!
+      {isServed ? (
+        <Animated.View style={[{
+          flexDirection: 'row', alignItems: 'center', gap: 10,
+          marginTop: 14, borderRadius: 12, padding: 14,
+          backgroundColor: colors.infoFaded,
+          borderWidth: 1.5, borderColor: BLUE_SERVED,
+          opacity: flashAnim,
+        }]}>
+          <Text style={{ fontSize: 24 }}>🍽️</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: '900', color: BLUE_SERVED }}>Enjoy your meal!</Text>
+            <Text style={{ fontSize: 12, color: colors.textSub, marginTop: 2 }}>
+              Served & charged · sit back and savour it!
             </Text>
-          )}
+          </View>
+        </Animated.View>
+      ) : (
+        <View style={pb.callout}>
+          <View style={[pb.calloutDot, { backgroundColor: AMBER_DINE }]} />
+          <Text style={pb.calloutText}>{DINE_NOW_STEPS[idx].label}</Text>
         </View>
-      </View>
+      )}
     </View>
   );
 }
