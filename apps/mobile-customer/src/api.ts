@@ -46,7 +46,7 @@ class ApiClient {
     return this.post<{ sent: boolean; devCode?: string }>('/api/v1/auth/otp/request', { phone });
   }
   verifyOtp(phone: string, code: string) {
-    return this.post<{ token: string; user: { id: string; role: string } }>(
+    return this.post<{ token: string; user: { id: string; role: string; name?: string | null } }>(
       '/api/v1/auth/otp/verify', { phone, code, role: 'customer' }
     );
   }

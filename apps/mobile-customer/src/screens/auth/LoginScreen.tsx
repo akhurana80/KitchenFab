@@ -13,9 +13,11 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const [phone, setPhone] = useState('');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp'>('phone');
+  const [step, setStep] = useState<'phone' | 'otp' | 'name'>('phone');
   const [loading, setLoading] = useState(false);
   const [resendIn, setResendIn] = useState(0);
+  const [pendingToken, setPendingToken] = useState('');
+  const [firstName, setFirstName] = useState('');
   const resendTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const phoneClean = phone.trim().replace(/\s/g, '');
@@ -62,9 +64,32 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const res = await api.verifyOtp(phoneClean, otp.trim());
-      await login(res.token);
+      if (!res.user.name) {
+        setPendingToken(res.token);
+        setStep('name');
+      } else {
+        await login(res.token);
+      }
     } catch (e) {
       showToast({ message: e instanceof Error ? e.message : 'Invalid OTP', type: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function saveName() {
+    const name = firstName.trim();
+    if (!name) {
+      showToast({ message: 'Enter your name to continue', type: 'error' });
+      return;
+    }
+    setLoading(true);
+    try {
+      api.setToken(pendingToken);
+      await api.updateProfile({ first_name: name });
+      await login(pendingToken);
+    } catch {
+      await login(pendingToken);
     } finally {
       setLoading(false);
     }
@@ -94,15 +119,38 @@ export default function LoginScreen() {
           {/* Card */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>
-              {step === 'phone' ? 'Sign in' : 'Enter OTP'}
+              {step === 'phone' ? 'Sign in' : step === 'otp' ? 'Enter OTP' : 'What\'s your name?'}
             </Text>
             <Text style={styles.cardSub}>
               {step === 'phone'
                 ? 'Enter your phone number to continue'
-                : `Code sent to +91 ${phone}`}
+                : step === 'otp'
+                  ? `Code sent to +91 ${phone}`
+                  : 'So restaurants know who to serve 👋'}
             </Text>
 
-            {step === 'phone' ? (
+            {step === 'name' ? (
+              <>
+                <TextInput
+                  style={styles.phoneInput}
+                  value={firstName}
+                  onChangeText={setFirstName}
+                  placeholder="Your first name"
+                  placeholderTextColor={colors.textMuted}
+                  autoFocus
+                  autoCapitalize="words"
+                  returnKeyType="done"
+                  onSubmitEditing={saveName}
+                />
+                <Pressable
+                  style={[styles.btn, (!firstName.trim() || loading) && styles.btnDisabled]}
+                  onPress={saveName}
+                  disabled={!firstName.trim() || loading}
+                >
+                  <Text style={styles.btnText}>{loading ? 'Saving…' : 'Continue'}</Text>
+                </Pressable>
+              </>
+            ) : step === 'phone' ? (
               <>
                 <View style={styles.phoneRow}>
                   <View style={styles.countryCode}>
