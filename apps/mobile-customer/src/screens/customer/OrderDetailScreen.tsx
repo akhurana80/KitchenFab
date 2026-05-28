@@ -624,11 +624,13 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
       {/* Progress tracker */}
       {order.status !== 'cancelled' && (
         <View style={styles.progressCard}>
-          {isDineInOrder(order)
-            ? <DineInProgressCard status={order.status} />
-            : isPickupOrder(order)
-              ? <PickupProgressBar status={order.status} />
-              : <OrderProgressBar currentStep={currentStep} status={order.status} />
+          {order.order_type === 'quick_dine_in'
+            ? <QuickDineInProgressBar status={order.status} tableNumber={order.table_number ?? undefined} />
+            : isDineInOrder(order)
+              ? <DineInProgressCard status={order.status} />
+              : isPickupOrder(order)
+                ? <PickupProgressBar status={order.status} />
+                : <OrderProgressBar currentStep={currentStep} status={order.status} />
           }
         </View>
       )}
@@ -855,6 +857,102 @@ function PickupProgressBar({ status }: { status: string }) {
         <Text style={pb.calloutText}>
           {isDone ? 'Order collected — enjoy your meal!' : PICKUP_STEPS[idx].label}
         </Text>
+      </View>
+    </View>
+  );
+}
+
+// ─── Quick Dine-Now progress bar ─────────────────────────────────────────────
+
+const DINE_NOW_STEPS = [
+  { key: 'created',   label: 'Placed',     icon: 'document-text-outline'    },
+  { key: 'accepted',  label: 'Accepted',   icon: 'checkmark-circle-outline' },
+  { key: 'preparing', label: 'Preparing',  icon: 'flame-outline'            },
+  { key: 'served',    label: 'Served',     icon: 'restaurant-outline'       },
+] as const;
+
+function quickDineInStepIndex(status: string): number {
+  const s = status.toLowerCase();
+  if (s === 'completed') return 3;
+  if (s === 'ready' || s === 'preparing') return 2;
+  if (s === 'accepted') return 1;
+  return 0;
+}
+
+function QuickDineInProgressBar({ status, tableNumber }: { status: string; tableNumber?: string }) {
+  const idx = quickDineInStepIndex(status);
+  const isServed = status === 'completed';
+  const pct = Math.round((idx / (DINE_NOW_STEPS.length - 1)) * 100);
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  const AMBER_DINE = '#d97706';
+
+  useEffect(() => {
+    if (isServed) { pulseAnim.setValue(1); return; }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, { toValue: 2.4, duration: 1100, useNativeDriver: true }),
+        Animated.timing(pulseAnim, { toValue: 1,   duration: 1100, useNativeDriver: true }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [idx, isServed, pulseAnim]);
+
+  return (
+    <View>
+      <View style={pb.header}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Text style={[pb.title, { color: AMBER_DINE }]}>⚡ DINE NOW</Text>
+          {tableNumber ? <Text style={[pb.title, { color: colors.textSub }]}>· TABLE {tableNumber}</Text> : null}
+        </View>
+        <View style={[pb.pctBadge, { borderColor: AMBER_DINE, backgroundColor: AMBER_DINE + '15' }]}>
+          <Text style={[pb.pctText, { color: AMBER_DINE }]}>{pct}%</Text>
+        </View>
+      </View>
+      <View style={pb.stepsRow}>
+        {DINE_NOW_STEPS.map((step, i) => {
+          const isStepDone = i < idx;
+          const isCurrent = i === idx;
+          return (
+            <View key={step.key} style={pb.stepItem}>
+              <View style={pb.trackRow}>
+                <View style={[pb.connector, i === 0 && pb.invisible, i <= idx && { backgroundColor: AMBER_DINE }]} />
+                <View style={pb.dotWrapper}>
+                  {isCurrent && !isServed && (
+                    <Animated.View style={[pb.pulseRing, { transform: [{ scale: pulseAnim }], backgroundColor: AMBER_DINE + '30' }]} />
+                  )}
+                  <View style={[pb.dot,
+                    isStepDone && { backgroundColor: AMBER_DINE, borderColor: AMBER_DINE },
+                    isCurrent && { borderColor: AMBER_DINE, borderWidth: 2.5, backgroundColor: colors.bg,
+                      shadowColor: AMBER_DINE, shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+                  ]}>
+                    {isStepDone
+                      ? <Ionicons name="checkmark" size={12} color="#fff" />
+                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? AMBER_DINE : colors.textMuted} />
+                    }
+                  </View>
+                </View>
+                <View style={[pb.connector, i === DINE_NOW_STEPS.length - 1 && pb.invisible, i < idx && { backgroundColor: AMBER_DINE }]} />
+              </View>
+              <Text style={[pb.stepLabel, (isStepDone || isCurrent) && pb.stepLabelActive]} numberOfLines={2}>
+                {step.label}
+              </Text>
+            </View>
+          );
+        })}
+      </View>
+      <View style={[pb.callout, isServed && { borderTopColor: AMBER_DINE + '40', backgroundColor: AMBER_DINE + '0A', borderRadius: 10, padding: 10, marginTop: 12 }]}>
+        <View style={[pb.calloutDot, { backgroundColor: isServed ? AMBER_DINE : AMBER_DINE }]} />
+        <View style={{ flex: 1 }}>
+          <Text style={[pb.calloutText, isServed && { color: AMBER_DINE, fontSize: 15 }]}>
+            {isServed ? '🍽️  Enjoy your meal!' : DINE_NOW_STEPS[idx].label}
+          </Text>
+          {isServed && (
+            <Text style={{ fontSize: 12, color: colors.textSub, marginTop: 3 }}>
+              Your order has been served and payment charged. Sit back and savour it!
+            </Text>
+          )}
+        </View>
       </View>
     </View>
   );
