@@ -313,15 +313,27 @@ export function RestaurantOrdersScreen() {
         <View style={styles.cardHeader}>
           <View style={styles.cardHeaderLeft}>
             {needsNow && <PulsingDot color={accent} />}
-            <View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={styles.orderId}>#{shortId}</Text>
-                <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
-              </View>
-              {(item.customer_name || item.customer_phone) && (
-                <Text style={styles.customerNameInline} numberOfLines={1}>
-                  👤 {item.customer_name ?? item.customer_phone}
-                </Text>
+            <View style={{ flex: 1 }}>
+              {item.order_type !== "delivery" ? (
+                <>
+                  <Text style={styles.customerName} numberOfLines={1}>
+                    👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
+                  </Text>
+                  <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
+                  <Text style={styles.orderIdSub}>#{shortId}</Text>
+                </>
+              ) : (
+                <>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <Text style={styles.orderId}>#{shortId}</Text>
+                    <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
+                  </View>
+                  {(item.customer_name || item.customer_phone) && (
+                    <Text style={styles.customerNameInline} numberOfLines={1}>
+                      👤 {item.customer_name ?? item.customer_phone}
+                    </Text>
+                  )}
+                </>
               )}
             </View>
           </View>
@@ -604,7 +616,9 @@ const styles = StyleSheet.create({
   cardHeaderRight: { alignItems: "flex-end", gap: 2 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   orderId: { color: TEXT, fontSize: 15, fontWeight: "800" },
-  orderType: { color: TEXT2, fontSize: 12 },
+  orderIdSub: { color: TEXT3, fontSize: 11, marginTop: 2 },
+  orderType: { color: TEXT2, fontSize: 12, marginTop: 1 },
+  customerName: { color: TEXT, fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
   customerNameInline: { color: TEXT2, fontSize: 12, marginTop: 2 },
   amount: { color: TEXT, fontSize: 16, fontWeight: "800" },
   timeLabel: { color: TEXT2, fontSize: 11 },
