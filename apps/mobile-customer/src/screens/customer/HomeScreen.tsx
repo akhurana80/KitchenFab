@@ -73,6 +73,18 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [pickupModalVisible, setPickupModalVisible] = useState(false);
   const [dineInModalVisible, setDineInModalVisible] = useState(false);
   const [quickDineInModalVisible, setQuickDineInModalVisible] = useState(false);
+  const quickDineInPulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (orderMode === 'quick_dine_in') { quickDineInPulse.setValue(0); return; }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(quickDineInPulse, { toValue: 1, duration: 900, useNativeDriver: false }),
+        Animated.timing(quickDineInPulse, { toValue: 0, duration: 900, useNativeDriver: false }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [orderMode, quickDineInPulse]);
   const cartScaleAnim = useRef(new Animated.Value(0)).current;
   const prevItemCount = useRef(0);
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
@@ -324,33 +336,42 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         </View>
 
         {/* Quick Dine-In strip */}
-        <Pressable
-          style={[styles.quickDineInStrip, orderMode === 'quick_dine_in' && styles.quickDineInStripActive]}
-          onPress={() => {
-            if (orderMode !== 'quick_dine_in') {
-              setQuickDineInModalVisible(true);
-            } else {
-              setOrderMode('delivery');
+        <Animated.View style={[
+          styles.quickDineInStrip,
+          orderMode === 'quick_dine_in' && styles.quickDineInStripActive,
+          orderMode !== 'quick_dine_in' && {
+            borderColor: quickDineInPulse.interpolate({ inputRange: [0, 1], outputRange: [colors.info + '60', colors.info] }),
+            shadowOpacity: quickDineInPulse.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] }),
+          },
+        ]}>
+          <Pressable
+            style={styles.quickDineInInner}
+            onPress={() => {
+              if (orderMode !== 'quick_dine_in') {
+                setQuickDineInModalVisible(true);
+              } else {
+                setOrderMode('delivery');
+              }
+            }}
+          >
+            <View style={styles.quickDineInLeft}>
+              <View style={styles.quickDineInIconWrap}>
+                <Text style={styles.quickDineInIcon}>⚡</Text>
+              </View>
+              <View>
+                <Text style={styles.quickDineInLabel}>
+                  Dine Now
+                  {orderMode === 'quick_dine_in' && <Text style={styles.quickDineInActive}> · Active</Text>}
+                </Text>
+                <Text style={styles.quickDineInSub}>Walk in · order · food comes to your table</Text>
+              </View>
+            </View>
+            {orderMode === 'quick_dine_in'
+              ? <Ionicons name="checkmark-circle" size={22} color="#d97706" />
+              : <Ionicons name="chevron-forward" size={18} color={colors.info} />
             }
-          }}
-        >
-          <View style={styles.quickDineInLeft}>
-            <View style={styles.quickDineInIconWrap}>
-              <Text style={styles.quickDineInIcon}>⚡</Text>
-            </View>
-            <View>
-              <Text style={styles.quickDineInLabel}>
-                Quick Dine-In
-                {orderMode === 'quick_dine_in' && <Text style={styles.quickDineInActive}> · Active</Text>}
-              </Text>
-              <Text style={styles.quickDineInSub}>Walk in, order, food comes to your table</Text>
-            </View>
-          </View>
-          {orderMode === 'quick_dine_in'
-            ? <Ionicons name="checkmark-circle" size={22} color="#d97706" />
-            : <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          }
-        </Pressable>
+          </Pressable>
+        </Animated.View>
 
         {/* Offers hero banners — shown right below mode selector */}
         <SharedOfferBanners
@@ -840,10 +861,16 @@ const styles = StyleSheet.create({
   modeSubDineIn: { color: colors.info },
 
   quickDineInStrip: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: colors.surface,
-    borderRadius: radius.xl, padding: spacing.md,
-    borderWidth: 1.5, borderColor: colors.border,
+    borderRadius: radius.xl,
+    borderWidth: 1.5, borderColor: colors.info + '60',
+    shadowColor: colors.info,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 8, elevation: 4,
+  },
+  quickDineInInner: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    padding: spacing.md,
   },
   quickDineInStripActive: {
     borderColor: '#d97706',
@@ -852,11 +879,11 @@ const styles = StyleSheet.create({
   quickDineInLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   quickDineInIconWrap: {
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: 'rgba(217,119,6,0.15)',
+    backgroundColor: colors.infoFaded,
     alignItems: 'center', justifyContent: 'center',
   },
   quickDineInIcon: { fontSize: 20 },
-  quickDineInLabel: { fontSize: 14, fontWeight: '800', color: colors.text },
+  quickDineInLabel: { fontSize: 14, fontWeight: '800', color: colors.info },
   quickDineInActive: { color: '#d97706' },
   quickDineInSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
 

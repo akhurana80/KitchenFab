@@ -59,7 +59,7 @@ function elapsedLabel(created_at?: string): { label: string; urgent: boolean; cr
 function orderTypeLabel(order: Order): string {
   if (order.order_type === "quick_dine_in") {
     const table = order.table_number ? ` · Table ${order.table_number}` : " · Table TBD";
-    return `⚡  Quick Dine-In${table}`;
+    return `⚡  Dine Now${table}`;
   }
   if (order.order_type === "dine_in") {
     const party = order.party_size ? ` · ${order.party_size}p` : "";
@@ -128,7 +128,7 @@ function PulsingDot({ color }: { color: string }) {
   return <Animated.View style={[styles.dot, { backgroundColor: color, opacity: anim }]} />;
 }
 
-type Tab = "all" | "dine_in" | "delivery";
+type Tab = "all" | "dine_in" | "quick_dine_in" | "delivery" | "pickup";
 
 export function RestaurantOrdersScreen() {
   const { token } = useAuth();
@@ -277,8 +277,10 @@ export function RestaurantOrdersScreen() {
   }
 
   const tabFiltered = orders.filter(o => {
-    if (activeTab === "dine_in") return o.order_type === "dine_in" || o.order_type === "quick_dine_in";
-    if (activeTab === "delivery") return o.order_type === "delivery" || o.order_type === "pickup";
+    if (activeTab === "dine_in")       return o.order_type === "dine_in";
+    if (activeTab === "quick_dine_in") return o.order_type === "quick_dine_in";
+    if (activeTab === "delivery")      return o.order_type === "delivery";
+    if (activeTab === "pickup")        return o.order_type === "pickup";
     return true;
   });
 
@@ -440,8 +442,8 @@ export function RestaurantOrdersScreen() {
           </View>
         )}
 
-        {/* Update ETA button for accepted/preparing orders */}
-        {(item.status === "accepted" || item.status === "preparing") && (
+        {/* Update ETA button — not needed for quick dine-in (customer is at the table) */}
+        {(item.status === "accepted" || item.status === "preparing") && item.order_type !== "quick_dine_in" && (
           <Pressable
             style={[styles.btn, { backgroundColor: AMBER + "18", borderWidth: 1, borderColor: AMBER + "50", marginTop: 8 }]}
             onPress={() => updateEta(item.id)}
@@ -550,7 +552,7 @@ export function RestaurantOrdersScreen() {
 
         {/* Tabs */}
         <View style={styles.tabRow}>
-          {([["all", "All"], ["dine_in", "⚡ Dine-In"], ["delivery", "Delivery & Pickup"]] as const).map(([tab, label]) => (
+          {([["all", "All"], ["dine_in", "Dine-In"], ["quick_dine_in", "⚡ Dine Now"], ["delivery", "Delivery"], ["pickup", "Pickup"]] as const).map(([tab, label]) => (
             <Pressable
               key={tab}
               style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]}
