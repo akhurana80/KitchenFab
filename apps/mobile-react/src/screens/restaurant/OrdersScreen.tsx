@@ -128,7 +128,29 @@ function PulsingDot({ color }: { color: string }) {
   return <Animated.View style={[styles.dot, { backgroundColor: color, opacity: anim }]} />;
 }
 
-type Tab = "all" | "dine_in" | "quick_dine_in" | "delivery" | "pickup";
+type Tab = "all" | "dine_in" | "quick_dine_in" | "delivery" | "pickup" | "history";
+
+type HistoryOrder = {
+  id: string; status: string; total_paise: number;
+  order_type?: "delivery" | "pickup" | "dine_in" | "quick_dine_in";
+  party_size?: number; scheduled_at?: string; created_at?: string;
+  table_number?: string | null;
+  customer_name?: string | null; customer_phone?: string | null;
+};
+
+function statusLabel(status: string): string {
+  const map: Record<string, string> = {
+    picked_up: "Picked Up", delivered: "Delivered",
+    completed: "Completed", cancelled: "Cancelled",
+  };
+  return map[status] ?? status.replace(/_/g, " ");
+}
+
+function statusColorHistory(status: string): string {
+  if (status === "cancelled") return RED;
+  if (status === "delivered" || status === "picked_up" || status === "completed") return GREEN;
+  return TEXT2;
+}
 
 export function RestaurantOrdersScreen() {
   const { token } = useAuth();
@@ -136,9 +158,14 @@ export function RestaurantOrdersScreen() {
 
   const [restaurant, setRestaurant] = useState<Restaurant | null | undefined>(undefined);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [historyOrders, setHistoryOrders] = useState<HistoryOrder[]>([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [tick, setTick] = useState(0);
   const [activeTab, setActiveTab] = useState<Tab>("all");
+  const [historyTypeFilter, setHistoryTypeFilter] = useState<"all" | "dine_in" | "quick_dine_in" | "delivery" | "pickup">("all");
   const [billExtras, setBillExtras] = useState<Record<string, string>>({});
   const [billNotes, setBillNotes] = useState<Record<string, string>>({});
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
@@ -152,7 +179,27 @@ export function RestaurantOrdersScreen() {
     if (result) setOrders(result);
   }, [token, run]);
 
+  const loadHistory = useCallback(async (restaurantId: string, page: number, reset = false) => {
+    setHistoryLoading(true);
+    try {
+      const result = await api.restaurantOrdersHistory(token, restaurantId, page);
+      if (result) {
+        setHistoryOrders(prev => reset ? result.items : [...prev, ...result.items]);
+        setHistoryTotal(result.total);
+        setHistoryPage(result.page);
+      }
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [token]);
+
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (activeTab === "history" && restaurant?.id && historyOrders.length === 0) {
+      void loadHistory(restaurant.id, 1, true);
+    }
+  }, [activeTab, restaurant?.id, loadHistory, historyOrders.length]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -165,8 +212,11 @@ export function RestaurantOrdersScreen() {
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await load();
+    if (activeTab === "history" && restaurant?.id) {
+      await loadHistory(restaurant.id, 1, true);
+    }
     setRefreshing(false);
-  }, [load]);
+  }, [load, activeTab, restaurant?.id, loadHistory]);
 
   async function accept(orderId: string) {
     await run("Accepting", async () => {
@@ -281,6 +331,15 @@ export function RestaurantOrdersScreen() {
     if (activeTab === "quick_dine_in") return o.order_type === "quick_dine_in";
     if (activeTab === "delivery")      return o.order_type === "delivery";
     if (activeTab === "pickup")        return o.order_type === "pickup";
+    if (activeTab === "history")       return false;
+    return true;
+  });
+
+  const historyFiltered = historyOrders.filter(o => {
+    if (historyTypeFilter === "dine_in")       return o.order_type === "dine_in";
+    if (historyTypeFilter === "quick_dine_in") return o.order_type === "quick_dine_in";
+    if (historyTypeFilter === "delivery")      return o.order_type === "delivery";
+    if (historyTypeFilter === "pickup")        return o.order_type === "pickup";
     return true;
   });
 
@@ -543,46 +602,135 @@ export function RestaurantOrdersScreen() {
     );
   }
 
+  const sharedHeader = (
+    <>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.restaurantName}>{restaurant.name}</Text>
+          <Text style={styles.headerSub}>Pull down to refresh</Text>
+        </View>
+        {needsAction.length > 0 && activeTab !== "history" && (
+          <View style={styles.pendingBadge}>
+            <PulsingDot color={RED} />
+            <Text style={styles.pendingBadgeText}>{needsAction.length} pending</Text>
+          </View>
+        )}
+      </View>
+
+      {/* Main type tabs */}
+      <View style={styles.tabRow}>
+        {([["all", "All"], ["dine_in", "Dine-In"], ["quick_dine_in", "⚡ Dine Now"], ["delivery", "Delivery"], ["pickup", "Pickup"], ["history", "🕒 History"]] as const).map(([tab, label]) => (
+          <Pressable
+            key={tab}
+            style={[styles.tabBtn, activeTab === tab && (tab === "history" ? styles.tabBtnHistory : styles.tabBtnActive)]}
+            onPress={() => setActiveTab(tab)}
+          >
+            <Text style={[styles.tabBtnText, activeTab === tab && (tab === "history" ? styles.tabBtnTextHistory : styles.tabBtnTextActive)]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {/* History sub-filter */}
+      {activeTab === "history" && (
+        <>
+          <View style={[styles.tabRow, { marginBottom: 12 }]}>
+            {([["all", "All"], ["dine_in", "Dine-In"], ["quick_dine_in", "⚡ Dine Now"], ["delivery", "Delivery"], ["pickup", "Pickup"]] as const).map(([tab, label]) => (
+              <Pressable
+                key={tab}
+                style={[styles.tabBtn, { paddingVertical: 6 }, historyTypeFilter === tab && styles.tabBtnActive]}
+                onPress={() => setHistoryTypeFilter(tab)}
+              >
+                <Text style={[styles.tabBtnText, { fontSize: 10 }, historyTypeFilter === tab && styles.tabBtnTextActive]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={[styles.sectionLabel, { marginBottom: 8 }]}>
+            {historyTotal} total · showing {historyFiltered.length}
+          </Text>
+        </>
+      )}
+    </>
+  );
+
   return (
     <>
     <OrderDetailSheet
       orderId={detailOrderId}
-      hint={detailOrderId ? (() => { const o = orders.find(x => x.id === detailOrderId); return o ? { order_type: o.order_type, total_paise: o.total_paise, status: o.status } : undefined; })() : undefined}
+      hint={detailOrderId ? (() => {
+        const o = orders.find(x => x.id === detailOrderId) ?? historyOrders.find(x => x.id === detailOrderId);
+        return o ? { order_type: o.order_type, total_paise: o.total_paise, status: o.status } : undefined;
+      })() : undefined}
       onClose={() => setDetailOrderId(null)}
     />
+    {activeTab === "history" ? (
+      <FlatList
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
+        ListHeaderComponent={sharedHeader}
+        data={historyFiltered}
+        keyExtractor={item => item.id}
+        renderItem={({ item }) => {
+          const shortId = item.id.slice(-6).toUpperCase();
+          const accent = statusColorHistory(item.status);
+          return (
+            <Pressable
+              style={({ pressed }) => [styles.card, { borderLeftColor: accent, borderLeftWidth: 3 }, pressed && { opacity: 0.92 }]}
+              onPress={() => setDetailOrderId(item.id)}
+            >
+              <View style={styles.cardHeader}>
+                <View style={styles.cardHeaderLeft}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.customerName} numberOfLines={1}>
+                      👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
+                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+                      <Text style={styles.orderId}>#{shortId}</Text>
+                      <Text style={styles.orderType}>{orderTypeLabel(item as Order)}</Text>
+                    </View>
+                  </View>
+                </View>
+                <View style={styles.cardHeaderRight}>
+                  {item.created_at && (
+                    <Text style={styles.timeLabel}>
+                      {new Date(item.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+                    </Text>
+                  )}
+                  <Text style={styles.amount}>₹{Math.round(item.total_paise / 100)}</Text>
+                </View>
+              </View>
+              <View style={styles.statusChipRow}>
+                <View style={[styles.statusChip, { backgroundColor: accent + "22", borderColor: accent + "55" }]}>
+                  <Text style={[styles.statusChipText, { color: accent }]}>{statusLabel(item.status).toUpperCase()}</Text>
+                </View>
+                <Text style={styles.detailsHint}>View details ›</Text>
+              </View>
+            </Pressable>
+          );
+        }}
+        onEndReached={() => {
+          if (!historyLoading && restaurant?.id && historyPage < Math.ceil(historyTotal / 50)) {
+            void loadHistory(restaurant.id, historyPage + 1);
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={historyLoading ? <Text style={[styles.sectionLabel, { textAlign: "center", marginTop: 8 }]}>Loading…</Text> : null}
+        ListEmptyComponent={
+          historyLoading ? null : (
+            <View style={styles.centered}>
+              <Text style={styles.emptyIcon}>📋</Text>
+              <Text style={styles.emptyTitle}>No history yet</Text>
+              <Text style={styles.emptySub}>Completed and cancelled orders appear here.</Text>
+            </View>
+          )
+        }
+      />
+    ) : (
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
-      ListHeaderComponent={
-        <>
-        <View style={styles.header}>
-          <View>
-            <Text style={styles.restaurantName}>{restaurant.name}</Text>
-            <Text style={styles.headerSub}>Pull down to refresh</Text>
-          </View>
-          {needsAction.length > 0 && (
-            <View style={styles.pendingBadge}>
-              <PulsingDot color={RED} />
-              <Text style={styles.pendingBadgeText}>{needsAction.length} pending</Text>
-            </View>
-          )}
-        </View>
-
-        {/* Tabs */}
-        <View style={styles.tabRow}>
-          {([["all", "All"], ["dine_in", "Dine-In"], ["quick_dine_in", "⚡ Dine Now"], ["delivery", "Delivery"], ["pickup", "Pickup"]] as const).map(([tab, label]) => (
-            <Pressable
-              key={tab}
-              style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]}
-              onPress={() => setActiveTab(tab)}
-            >
-              <Text style={[styles.tabBtnText, activeTab === tab && styles.tabBtnTextActive]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        </>
-      }
+      ListHeaderComponent={sharedHeader}
       data={[
         ...needsAction,
         ...(needsAction.length > 0 && inProgress.length > 0 ? [{ id: "__sep__", status: "__sep__", total_paise: 0 } as Order] : []),
@@ -603,6 +751,7 @@ export function RestaurantOrdersScreen() {
         </View>
       }
     />
+    )}
     </>
   );
 }
@@ -665,6 +814,8 @@ const styles = StyleSheet.create({
     backgroundColor: CARD, borderWidth: 1, borderColor: BORDER,
   },
   tabBtnActive: { backgroundColor: AMBER + "20", borderColor: AMBER + "60" },
+  tabBtnHistory: { backgroundColor: BLUE + "20", borderColor: BLUE + "60" },
   tabBtnText: { color: TEXT2, fontSize: 11, fontWeight: "700" },
   tabBtnTextActive: { color: AMBER },
+  tabBtnTextHistory: { color: BLUE },
 });

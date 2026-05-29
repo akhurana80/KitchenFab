@@ -326,15 +326,25 @@ export class ApiClient {
   async restaurantOrders(token: string, restaurantId: string) {
     return this.get<Array<{
       id: string; status: string; total_paise: number;
-      order_type?: 'delivery' | 'pickup' | 'dine_in';
-      party_size?: number;
-      scheduled_at?: string;
-      created_at?: string;
-      customer_name?: string | null;
-      customer_phone?: string | null;
-      driver_name?: string | null;
-      driver_phone?: string | null;
+      order_type?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+      party_size?: number; scheduled_at?: string; created_at?: string;
+      table_number?: string | null;
+      customer_name?: string | null; customer_phone?: string | null;
+      driver_name?: string | null; driver_phone?: string | null;
     }>>(`/api/v1/restaurants/${restaurantId}/orders`, { token });
+  }
+
+  async restaurantOrdersHistory(token: string, restaurantId: string, page = 1) {
+    return this.get<{
+      items: Array<{
+        id: string; status: string; total_paise: number;
+        order_type?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+        party_size?: number; scheduled_at?: string; created_at?: string;
+        table_number?: string | null;
+        customer_name?: string | null; customer_phone?: string | null;
+      }>;
+      total: number; page: number; limit: number; totalPages: number;
+    }>(`/api/v1/restaurants/${restaurantId}/orders?history=true&page=${page}&limit=50`, { token });
   }
 
   async decideRestaurantOrder(token: string, orderId: string, decision: "accepted" | "cancelled") {

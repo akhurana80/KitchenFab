@@ -486,20 +486,42 @@ restaurantRoutes.delete("/menu/:itemId", async (req, res, next) => {
 
 restaurantRoutes.get("/:restaurantId/orders", async (req, res, next) => {
   try {
-    const result = await query(
-      `select o.*,
+    const isHistory = req.query.history === "true";
+    const page  = Math.max(1, Number(req.query.page) || 1);
+    const limit = isHistory ? Math.min(100, Math.max(1, Number(req.query.limit) || 50)) : 100;
+    const offset = (page - 1) * limit;
+
+    const terminalStatuses = ["picked_up", "delivered", "completed", "cancelled"];
+    const activeStatuses   = ["created", "accepted", "preparing", "ready", "out_for_delivery",
+                              "on_the_way", "table_requested", "table_confirmed", "deposit_paid",
+                              "dine_in_arrived", "bill_sent", "pending"];
+
+    const whereStatuses = isHistory ? terminalStatuses : activeStatuses;
+    const placeholders  = whereStatuses.map((_, i) => `$${i + 2}`).join(", ");
+
+    const baseSelect = `select o.*,
               coalesce(c.name, nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), '')) as customer_name,
               c.phone as customer_phone,
               d.name  as driver_name,    d.phone as driver_phone
        from orders o
        left join users c on c.id = o.customer_id
        left join users d on d.id = o.driver_id
-       where o.restaurant_id = $1
-       order by o.created_at desc
-       limit 100`,
-      [req.params.restaurantId]
-    );
-    res.json(result.rows);
+       where o.restaurant_id = $1 and o.status = any(array[${placeholders}]::text[])
+       order by o.created_at desc`;
+
+    const params: unknown[] = [req.params.restaurantId, ...whereStatuses];
+
+    if (isHistory) {
+      const [countResult, dataResult] = await Promise.all([
+        query(`select count(*) from orders where restaurant_id = $1 and status = any(array[${placeholders}]::text[])`, params),
+        query(`${baseSelect} limit $${params.length + 1} offset $${params.length + 2}`, [...params, limit, offset]),
+      ]);
+      const total = Number(countResult.rows[0]?.count ?? 0);
+      res.json({ items: dataResult.rows, total, page, limit, totalPages: Math.ceil(total / limit) });
+    } else {
+      const result = await query(`${baseSelect} limit ${limit}`, params);
+      res.json(result.rows);
+    }
   } catch (error) {
     next(error);
   }
