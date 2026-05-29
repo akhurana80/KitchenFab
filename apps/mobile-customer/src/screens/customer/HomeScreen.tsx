@@ -313,7 +313,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onPress={() => { if (orderMode !== 'pickup') setPickupModalVisible(true); }}
           >
             <View style={[styles.modeIconWrap, orderMode === 'pickup' && styles.modeIconWrapPickup]}>
-              <Ionicons name="storefront" size={20} color={orderMode === 'pickup' ? '#000' : colors.textMuted} />
+              <Ionicons name={orderMode === 'pickup' ? 'walk' : 'walk-outline'} size={20} color={orderMode === 'pickup' ? '#000' : colors.textMuted} />
             </View>
             <Text style={[styles.modeLabel, orderMode === 'pickup' && styles.modeLabelPickup]}>Pickup</Text>
             <Text style={[styles.modeSub, orderMode === 'pickup' && styles.modeSubPickup]}>No fee</Text>
