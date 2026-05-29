@@ -129,7 +129,7 @@ function PulsingDot({ color }: { color: string }) {
   return <Animated.View style={[styles.dot, { backgroundColor: color, opacity: anim }]} />;
 }
 
-type Tab = "all" | "dine_in" | "quick_dine_in" | "delivery" | "pickup" | "history";
+type Tab = "dine_in" | "quick_dine_in" | "delivery" | "pickup" | "history";
 
 type HistoryOrder = {
   id: string; status: string; total_paise: number;
@@ -165,7 +165,7 @@ export function RestaurantOrdersScreen() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [tick, setTick] = useState(0);
-  const [activeTab, setActiveTab] = useState<Tab>("all");
+  const [activeTab, setActiveTab] = useState<Tab>("delivery");
   const [historyTypeFilter, setHistoryTypeFilter] = useState<"all" | "dine_in" | "quick_dine_in" | "delivery" | "pickup">("all");
   const [billExtras, setBillExtras] = useState<Record<string, string>>({});
   const [billNotes, setBillNotes] = useState<Record<string, string>>({});
@@ -621,24 +621,23 @@ export function RestaurantOrdersScreen() {
       {/* Main type tabs — icon only */}
       <View style={styles.tabRow}>
         {([
-          ["all",           "apps-outline",        "apps",           AMBER],
-          ["dine_in",       "restaurant-outline",  "restaurant",     AMBER],
-          ["quick_dine_in", "flash-outline",       "flash",          AMBER],
           ["delivery",      "bicycle-outline",     "bicycle",        AMBER],
           ["pickup",        "bag-handle-outline",  "bag-handle",     AMBER],
+          ["dine_in",       "restaurant-outline",  "restaurant",     AMBER],
+          ["quick_dine_in", "flash-outline",       "flash",          AMBER],
           ["history",       "time-outline",        "time",           BLUE],
         ] as const).map(([tab, iconOff, iconOn, activeColor]) => {
           const isActive = activeTab === tab;
           return (
             <Pressable
               key={tab}
-              style={[styles.tabBtn, isActive && { backgroundColor: activeColor + "20", borderColor: activeColor + "60" }]}
+              style={[styles.tabBtn, isActive ? { backgroundColor: activeColor + "20", borderColor: activeColor + "70" } : styles.tabBtnInactive]}
               onPress={() => setActiveTab(tab as Tab)}
             >
               <Ionicons
                 name={(isActive ? iconOn : iconOff) as any}
                 size={22}
-                color={isActive ? activeColor : TEXT3}
+                color={isActive ? activeColor : "#6B6B6B"}
               />
             </Pressable>
           );
@@ -651,22 +650,22 @@ export function RestaurantOrdersScreen() {
           <View style={[styles.tabRow, { marginBottom: 12 }]}>
             {([
               ["all",           "apps-outline",        "apps"],
-              ["dine_in",       "restaurant-outline",  "restaurant"],
-              ["quick_dine_in", "flash-outline",       "flash"],
               ["delivery",      "bicycle-outline",     "bicycle"],
               ["pickup",        "bag-handle-outline",  "bag-handle"],
+              ["dine_in",       "restaurant-outline",  "restaurant"],
+              ["quick_dine_in", "flash-outline",       "flash"],
             ] as const).map(([tab, iconOff, iconOn]) => {
               const isActive = historyTypeFilter === tab;
               return (
                 <Pressable
                   key={tab}
-                  style={[styles.tabBtn, { paddingVertical: 7 }, isActive && styles.tabBtnActive]}
+                  style={[styles.tabBtn, { paddingVertical: 7 }, isActive ? styles.tabBtnActive : styles.tabBtnInactive]}
                   onPress={() => setHistoryTypeFilter(tab as typeof historyTypeFilter)}
                 >
                   <Ionicons
                     name={(isActive ? iconOn : iconOff) as any}
                     size={18}
-                    color={isActive ? AMBER : TEXT3}
+                    color={isActive ? AMBER : "#6B6B6B"}
                   />
                 </Pressable>
               );
@@ -839,7 +838,8 @@ const styles = StyleSheet.create({
   tabRow: { flexDirection: "row", gap: 6, marginBottom: 16 },
   tabBtn: {
     flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: "center", justifyContent: "center",
-    backgroundColor: CARD, borderWidth: 1, borderColor: BORDER,
+    borderWidth: 1,
   },
-  tabBtnActive: { backgroundColor: AMBER + "20", borderColor: AMBER + "60" },
+  tabBtnInactive: { backgroundColor: "#1C1C1C", borderColor: "#3A3A3A" },
+  tabBtnActive: { backgroundColor: AMBER + "20", borderColor: AMBER + "70" },
 });
