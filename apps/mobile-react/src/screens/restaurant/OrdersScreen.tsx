@@ -453,7 +453,7 @@ export function RestaurantOrdersScreen() {
         )}
 
         {/* Update ETA button — not needed for quick dine-in (customer is at the table) */}
-        {(item.status === "accepted" || item.status === "preparing") && item.order_type !== "quick_dine_in" && (
+        {(item.status === "accepted" || item.status === "preparing") && item.order_type !== "quick_dine_in" && item.order_type !== "pickup" && (
           <Pressable
             style={[styles.btn, { backgroundColor: AMBER + "18", borderWidth: 1, borderColor: AMBER + "50", marginTop: 8 }]}
             onPress={() => updateEta(item.id)}
