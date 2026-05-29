@@ -29,15 +29,15 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submittingFood, setSubmittingFood] = useState(false);
-  const [vegFilter, setVegFilter] = useState<'all' | 'veg'>('all');
+  const [vegFilter, setVegFilter] = useState<'all' | 'veg' | 'non_veg'>('all');
 
   useEffect(() => {
     SecureStore.getItemAsync('amber_veg_filter').then(v => {
-      if (v === 'veg') setVegFilter('veg');
+      if (v === 'veg' || v === 'non_veg') setVegFilter(v);
     }).catch(() => {});
   }, []);
 
-  function toggleVegFilter(next: 'all' | 'veg') {
+  function toggleVegFilter(next: 'all' | 'veg' | 'non_veg') {
     setVegFilter(next);
     SecureStore.setItemAsync('amber_veg_filter', next).catch(() => {});
   }
@@ -62,10 +62,11 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     load().finally(() => setRefreshing(false));
   }, [load]);
 
-  const filteredItems = useMemo(
-    () => vegFilter === 'veg' ? items.filter(i => i.is_veg === true) : items,
-    [items, vegFilter],
-  );
+  const filteredItems = useMemo(() => {
+    if (vegFilter === 'veg')     return items.filter(i => i.is_veg === true);
+    if (vegFilter === 'non_veg') return items.filter(i => i.is_veg === false);
+    return items;
+  }, [items, vegFilter]);
 
   const sections: Section[] = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
@@ -158,6 +159,15 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                 <View style={[styles.vegInner, { backgroundColor: colors.success }]} />
               </View>
               <Text style={[styles.filterChipText, vegFilter === 'veg' && styles.filterChipTextActive]}>Veg Only</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.filterChip, vegFilter === 'non_veg' && styles.filterChipNonVegActive]}
+              onPress={() => toggleVegFilter('non_veg')}
+            >
+              <View style={[styles.vegDot, { borderColor: colors.error, marginRight: 4 }]}>
+                <View style={[styles.vegInner, { backgroundColor: colors.error }]} />
+              </View>
+              <Text style={[styles.filterChipText, vegFilter === 'non_veg' && styles.filterChipTextNonVegActive]}>Non-Veg</Text>
             </Pressable>
           </View>
         }
@@ -356,6 +366,10 @@ const styles = StyleSheet.create({
   filterChipActive: {
     borderColor: colors.primary, backgroundColor: colors.primaryFaded,
   },
+  filterChipNonVegActive: {
+    borderColor: colors.error, backgroundColor: colors.errorFaded,
+  },
   filterChipText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
   filterChipTextActive: { color: colors.primary },
+  filterChipTextNonVegActive: { color: colors.error },
 });
