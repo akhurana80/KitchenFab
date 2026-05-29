@@ -296,14 +296,15 @@ export function RestaurantOrdersScreen() {
   function renderOrder({ item }: { item: Order }) {
     const shortId = item.id.slice(-6).toUpperCase();
     const isQuickDineIn = item.order_type === "quick_dine_in";
-    const isPending = (item.status === "pending" || item.status === "created" || item.status === "on_the_way") && !isQuickDineIn;
+    const isPending = (item.status === "pending" || item.status === "created") && !isQuickDineIn;
+    const isOnTheWay = item.status === "on_the_way" && item.order_type === "pickup";
     const isQuickPending = isQuickDineIn && item.status === "created";
     const isTableRequested = item.status === "table_requested";
     const isArrived = item.status === "dine_in_arrived";
     const isDineIn = item.order_type === "dine_in";
     const { label: timeLabel, urgent, critical } = elapsedLabel(item.created_at);
     const accent = statusAccent(item.status);
-    const needsNow = isPending || isQuickPending || isTableRequested || isArrived;
+    const needsNow = isPending || isQuickPending || isTableRequested || isArrived || isOnTheWay;
 
     return (
       <Pressable
@@ -396,6 +397,17 @@ export function RestaurantOrdersScreen() {
             <Pressable style={[styles.btn, styles.btnDecline]} onPress={() => decline(item.id, shortId)}>
               <Text style={styles.btnText}>✕  Decline</Text>
             </Pressable>
+          </View>
+        )}
+
+        {isOnTheWay && (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10,
+            backgroundColor: AMBER + "15", borderRadius: 10, padding: 10,
+            borderWidth: 1, borderColor: AMBER + "40" }}>
+            <Text style={{ fontSize: 16 }}>🚶</Text>
+            <Text style={{ color: AMBER, fontSize: 13, fontWeight: "700", flex: 1 }}>
+              Customer is on the way · deposit paid
+            </Text>
           </View>
         )}
 
