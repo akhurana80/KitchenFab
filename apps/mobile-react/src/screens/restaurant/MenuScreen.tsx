@@ -18,11 +18,11 @@ import { formatCurrency, TEAL, useOperation } from "../../utils";
 import { MenuItemSkeleton } from "../../components/Skeleton";
 
 const BG     = "#0A0A0A";
-const CARD   = "#161616";
-const BORDER = "#2C2C2C";
-const TEXT   = "#ffffff";
-const TEXT2  = "#A0A0A0";
-const TEXT3  = "#666666";
+const CARD   = "#1E1E1E";
+const BORDER = "#3A3A3A";
+const TEXT   = "#F5F5F5";
+const TEXT2  = "#BBBBBB";
+const TEXT3  = "#888888";
 const RED    = "#E23744";
 const GREEN  = "#22c55e";
 const AMBER  = "#F59E0B";
@@ -182,54 +182,52 @@ export function RestaurantMenuScreen() {
 
   function renderMenuItem(item: MenuItem, index: number) {
     const unavailable = !item.is_available;
-    const vegColor = item.is_veg === false ? "#ef4444" : item.is_veg ? GREEN : "#555";
+    const vegColor = item.is_veg === false ? "#FF6B6B" : item.is_veg ? GREEN : "#666";
     return (
       <Pressable
         key={item.id ?? index}
-        style={({ pressed }) => [
-          styles.menuCard,
-          unavailable && styles.menuCardUnavailable,
-          pressed && { opacity: 0.82 },
-        ]}
+        style={({ pressed }) => [styles.menuCard, pressed && { opacity: 0.85 }]}
         onPress={() => openEdit(item)}
       >
-        {/* Top row: veg dot · name · price · chevron */}
-        <View style={styles.menuRow}>
-          <View style={[styles.vegDot, { backgroundColor: vegColor, borderColor: vegColor + "60" }]} />
-          <Text
-            style={[styles.menuName, unavailable && styles.menuNameUnavailable]}
-            numberOfLines={1}
-          >
-            {item.name}
-          </Text>
-          <Text style={[styles.menuPrice, unavailable && { color: TEXT3 }]}>
-            {formatCurrency(item.price_paise)}
-          </Text>
-          <Text style={styles.menuChevron}>›</Text>
-        </View>
+        {/* Left veg accent strip */}
+        <View style={[styles.vegStrip, { backgroundColor: vegColor }]} />
 
-        {/* Description */}
-        {(item.cuisine_type || item.description) && (
-          <Text style={styles.menuMetaText} numberOfLines={1}>
-            {[item.cuisine_type, item.description].filter(Boolean).join("  ·  ")}
-          </Text>
-        )}
+        <View style={styles.menuCardInner}>
+          {/* Name + price row */}
+          <View style={styles.menuRow}>
+            <Text
+              style={[styles.menuName, unavailable && styles.menuNameUnavailable]}
+              numberOfLines={1}
+            >
+              {item.name}
+            </Text>
+            <Text style={[styles.menuPrice, unavailable && { color: TEXT3 }]}>
+              {formatCurrency(item.price_paise)}
+            </Text>
+            <Text style={styles.menuChevron}>›</Text>
+          </View>
 
-        {/* Availability toggle */}
-        <View style={styles.menuBottom}>
+          {/* Description */}
+          {(item.cuisine_type || item.description) && (
+            <Text style={styles.menuMetaText} numberOfLines={2}>
+              {[item.cuisine_type, item.description].filter(Boolean).join("  ·  ")}
+            </Text>
+          )}
+
+          {/* Availability toggle */}
           <Pressable
             onPress={() => handleToggleAvailable(item)}
             hitSlop={10}
             style={[
               styles.availBadge,
               item.is_available
-                ? { backgroundColor: GREEN + "18", borderColor: GREEN + "50" }
-                : { backgroundColor: "#2a2a2a", borderColor: "#3a3a3a" },
+                ? { backgroundColor: GREEN + "20", borderColor: GREEN + "60" }
+                : { backgroundColor: RED + "15", borderColor: RED + "50" },
             ]}
           >
-            <View style={[styles.availDot, { backgroundColor: item.is_available ? GREEN : TEXT3 }]} />
-            <Text style={[styles.availText, { color: item.is_available ? GREEN : TEXT2 }]}>
-              {item.is_available ? "Available" : "Unavailable"}
+            <View style={[styles.availDot, { backgroundColor: item.is_available ? GREEN : RED }]} />
+            <Text style={[styles.availText, { color: item.is_available ? GREEN : RED }]}>
+              {item.is_available ? "Available" : "Unavailable — tap to enable"}
             </Text>
           </Pressable>
         </View>
@@ -461,27 +459,30 @@ const styles = StyleSheet.create({
   menuCard: {
     backgroundColor: CARD,
     borderRadius: 12,
-    padding: 14,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: BORDER,
+    flexDirection: "row",
+    overflow: "hidden",
   },
-  menuCardUnavailable: { opacity: 0.45, borderStyle: "dashed" },
-  menuRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  vegDot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5 },
-  menuName: { flex: 1, color: TEXT, fontSize: 15, fontWeight: "700", letterSpacing: -0.2 },
-  menuNameUnavailable: { textDecorationLine: "line-through", color: TEXT2 },
-  menuPrice: { color: AMBER, fontSize: 15, fontWeight: "800" },
-  menuChevron: { color: TEXT2, fontSize: 20, marginLeft: 2 },
-  menuMetaText: { color: TEXT2, fontSize: 12, marginTop: 5, marginLeft: 21, marginBottom: 8 },
-  menuBottom: { marginLeft: 21 },
+  vegStrip: { width: 4, borderRadius: 0 },
+  menuCardInner: { flex: 1, padding: 14 },
+  menuCardUnavailable: {},
+  menuRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 5 },
+  vegDot: { width: 0 },
+  menuName: { flex: 1, color: TEXT, fontSize: 16, fontWeight: "700", letterSpacing: -0.3 },
+  menuNameUnavailable: { textDecorationLine: "line-through", color: TEXT3 },
+  menuPrice: { color: AMBER, fontSize: 16, fontWeight: "800" },
+  menuChevron: { color: TEXT3, fontSize: 20 },
+  menuMetaText: { color: TEXT2, fontSize: 13, lineHeight: 18, marginBottom: 10 },
+  menuBottom: {},
   availBadge: {
-    flexDirection: "row", alignItems: "center", gap: 5,
-    borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4,
+    flexDirection: "row", alignItems: "center", gap: 6,
+    borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5,
     borderWidth: 1, alignSelf: "flex-start",
   },
-  availDot: { width: 6, height: 6, borderRadius: 3 },
-  availText: { fontSize: 11, fontWeight: "700" },
+  availDot: { width: 7, height: 7, borderRadius: 4 },
+  availText: { fontSize: 12, fontWeight: "700" },
 
   empty: { color: TEXT3, fontSize: 14, textAlign: "center", marginVertical: 24 },
 
