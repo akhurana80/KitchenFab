@@ -166,8 +166,11 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
 
 restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) => {
   try {
+    const includeAll = req.query.all === "true";
     const result = await query(
-      `SELECT mi.id           AS menu_item_id,
+      `SELECT mi.id,
+              mi.id           AS menu_item_id,
+              mi.name,
               mi.name         AS menu_item_name,
               mi.description,
               mi.price_paise,
@@ -175,13 +178,14 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
               mi.is_veg,
               mi.cuisine_type,
               mi.rating,
+              mi.is_available,
               r.id            AS restaurant_id,
               r.name          AS restaurant_name,
               r.address       AS restaurant_address
        FROM   menu_items mi
        JOIN   restaurants r ON r.id = mi.restaurant_id
        WHERE  mi.restaurant_id = $1
-         AND  mi.is_available = true
+         ${includeAll ? "" : "AND mi.is_available = true"}
        ORDER  BY mi.created_at DESC`,
       [req.params.restaurantId]
     );
@@ -379,14 +383,6 @@ restaurantRoutes.post("/:restaurantId/menu", async (req, res, next) => {
   }
 });
 
-restaurantRoutes.get("/:restaurantId/menu", async (req, res, next) => {
-  try {
-    const result = await query("select * from menu_items where restaurant_id = $1 order by created_at desc", [req.params.restaurantId]);
-    res.json(result.rows);
-  } catch (error) {
-    next(error);
-  }
-});
 
 restaurantRoutes.post("/:restaurantId/menu/import", async (req, res, next) => {
   try {
