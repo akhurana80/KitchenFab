@@ -622,7 +622,7 @@ export function RestaurantOrdersScreen() {
       <View style={styles.tabRow}>
         {([
           ["delivery",      "bicycle-outline",     "bicycle",        "#F59E0B"],
-          ["pickup",        "bag-handle-outline",  "bag-handle",     "#22c55e"],
+          ["pickup",        "walk-outline",        "walk",           "#22c55e"],
           ["dine_in",       "restaurant-outline",  "restaurant",     "#3b82f6"],
           ["quick_dine_in", "flash-outline",       "flash",          "#3b82f6"],
           ["history",       "time-outline",        "time",           PURPLE],
@@ -651,7 +651,7 @@ export function RestaurantOrdersScreen() {
             {([
               ["all",           "apps-outline",        "apps",           "#F59E0B"],
               ["delivery",      "bicycle-outline",     "bicycle",        "#F59E0B"],
-              ["pickup",        "bag-handle-outline",  "bag-handle",     "#22c55e"],
+              ["pickup",        "walk-outline",        "walk",           "#22c55e"],
               ["dine_in",       "restaurant-outline",  "restaurant",     "#3b82f6"],
               ["quick_dine_in", "flash-outline",       "flash",          "#3b82f6"],
             ] as const).map(([tab, iconOff, iconOn, activeColor]) => {
