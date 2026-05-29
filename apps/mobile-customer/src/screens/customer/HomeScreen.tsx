@@ -330,8 +330,10 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             </View>
             <Text style={[styles.modeLabel, orderMode === 'dine_in' && styles.modeLabelDineIn]}>Dine-In</Text>
             <Text style={[styles.modeSub, orderMode === 'dine_in' && styles.modeSubDineIn]}>Sit & eat</Text>
-            {orderMode !== 'dine_in' && <View style={styles.modeNewBadge}><Text style={styles.modeNewBadgeText}>NEW</Text></View>}
-            {orderMode === 'dine_in' && <View style={[styles.modeActiveBadge, { backgroundColor: colors.info }]}><Ionicons name="checkmark" size={10} color="#fff" /></View>}
+            <View style={styles.dineInStarBadge}>
+              <Text style={styles.dineInStarText}>★</Text>
+            </View>
+            {orderMode === 'dine_in' && <View style={[styles.modeActiveBadge, { backgroundColor: colors.info, top: spacing.sm + 18, right: spacing.sm }]}><Ionicons name="checkmark" size={10} color="#fff" /></View>}
           </Pressable>
         </View>
 
@@ -851,6 +853,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     width: 18, height: 18,
     alignItems: 'center', justifyContent: 'center',
+  },
+  dineInStarBadge: {
+    position: 'absolute',
+    top: spacing.sm, right: spacing.sm,
+  },
+  dineInStarText: {
+    fontSize: 13, color: '#F59E0B', lineHeight: 16,
   },
   modeCardActiveDineIn: {
     borderColor: colors.info,
