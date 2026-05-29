@@ -790,8 +790,8 @@ function pickupStepIndex(status: string): number {
   const s = status.toLowerCase();
   if (s === 'picked_up') return 4;
   if (s === 'ready') return 3;
-  if (s === 'preparing' || s === 'accepted') return 2;
-  if (s === 'on_the_way' || s === 'confirmed') return 1;
+  if (s === 'preparing') return 2;
+  if (s === 'accepted' || s === 'on_the_way' || s === 'confirmed') return 1;
   return 0; // created, pending
 }
 
