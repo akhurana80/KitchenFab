@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Ionicons } from "@expo/vector-icons";
 import {
   Alert,
   Animated,
@@ -617,32 +618,59 @@ export function RestaurantOrdersScreen() {
         )}
       </View>
 
-      {/* Main type tabs */}
+      {/* Main type tabs — icon only */}
       <View style={styles.tabRow}>
-        {([["all", "All"], ["dine_in", "Dine-In"], ["quick_dine_in", "⚡ Dine Now"], ["delivery", "Delivery"], ["pickup", "Pickup"], ["history", "🕒 History"]] as const).map(([tab, label]) => (
-          <Pressable
-            key={tab}
-            style={[styles.tabBtn, activeTab === tab && (tab === "history" ? styles.tabBtnHistory : styles.tabBtnActive)]}
-            onPress={() => setActiveTab(tab)}
-          >
-            <Text style={[styles.tabBtnText, activeTab === tab && (tab === "history" ? styles.tabBtnTextHistory : styles.tabBtnTextActive)]}>{label}</Text>
-          </Pressable>
-        ))}
+        {([
+          ["all",           "apps-outline",        "apps",           AMBER],
+          ["dine_in",       "restaurant-outline",  "restaurant",     AMBER],
+          ["quick_dine_in", "flash-outline",       "flash",          AMBER],
+          ["delivery",      "bicycle-outline",     "bicycle",        AMBER],
+          ["pickup",        "bag-handle-outline",  "bag-handle",     AMBER],
+          ["history",       "time-outline",        "time",           BLUE],
+        ] as const).map(([tab, iconOff, iconOn, activeColor]) => {
+          const isActive = activeTab === tab;
+          return (
+            <Pressable
+              key={tab}
+              style={[styles.tabBtn, isActive && { backgroundColor: activeColor + "20", borderColor: activeColor + "60" }]}
+              onPress={() => setActiveTab(tab as Tab)}
+            >
+              <Ionicons
+                name={(isActive ? iconOn : iconOff) as any}
+                size={22}
+                color={isActive ? activeColor : TEXT3}
+              />
+            </Pressable>
+          );
+        })}
       </View>
 
-      {/* History sub-filter */}
+      {/* History sub-filter — icon only */}
       {activeTab === "history" && (
         <>
           <View style={[styles.tabRow, { marginBottom: 12 }]}>
-            {([["all", "All"], ["dine_in", "Dine-In"], ["quick_dine_in", "⚡ Dine Now"], ["delivery", "Delivery"], ["pickup", "Pickup"]] as const).map(([tab, label]) => (
-              <Pressable
-                key={tab}
-                style={[styles.tabBtn, { paddingVertical: 6 }, historyTypeFilter === tab && styles.tabBtnActive]}
-                onPress={() => setHistoryTypeFilter(tab)}
-              >
-                <Text style={[styles.tabBtnText, { fontSize: 10 }, historyTypeFilter === tab && styles.tabBtnTextActive]}>{label}</Text>
-              </Pressable>
-            ))}
+            {([
+              ["all",           "apps-outline",        "apps"],
+              ["dine_in",       "restaurant-outline",  "restaurant"],
+              ["quick_dine_in", "flash-outline",       "flash"],
+              ["delivery",      "bicycle-outline",     "bicycle"],
+              ["pickup",        "bag-handle-outline",  "bag-handle"],
+            ] as const).map(([tab, iconOff, iconOn]) => {
+              const isActive = historyTypeFilter === tab;
+              return (
+                <Pressable
+                  key={tab}
+                  style={[styles.tabBtn, { paddingVertical: 7 }, isActive && styles.tabBtnActive]}
+                  onPress={() => setHistoryTypeFilter(tab as typeof historyTypeFilter)}
+                >
+                  <Ionicons
+                    name={(isActive ? iconOn : iconOff) as any}
+                    size={18}
+                    color={isActive ? AMBER : TEXT3}
+                  />
+                </Pressable>
+              );
+            })}
           </View>
           <Text style={[styles.sectionLabel, { marginBottom: 8 }]}>
             {historyTotal} total · showing {historyFiltered.length}
@@ -810,12 +838,8 @@ const styles = StyleSheet.create({
   extrasInput: { backgroundColor: CARD, color: TEXT, borderWidth: 1, borderColor: BORDER, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, minWidth: 80, textAlign: "right" },
   tabRow: { flexDirection: "row", gap: 6, marginBottom: 16 },
   tabBtn: {
-    flex: 1, borderRadius: 10, paddingVertical: 9, alignItems: "center",
+    flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: "center", justifyContent: "center",
     backgroundColor: CARD, borderWidth: 1, borderColor: BORDER,
   },
   tabBtnActive: { backgroundColor: AMBER + "20", borderColor: AMBER + "60" },
-  tabBtnHistory: { backgroundColor: BLUE + "20", borderColor: BLUE + "60" },
-  tabBtnText: { color: TEXT2, fontSize: 11, fontWeight: "700" },
-  tabBtnTextActive: { color: AMBER },
-  tabBtnTextHistory: { color: BLUE },
 });
