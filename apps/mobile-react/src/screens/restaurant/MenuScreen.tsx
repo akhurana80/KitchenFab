@@ -227,7 +227,7 @@ export function RestaurantMenuScreen() {
           >
             <View style={[styles.availDot, { backgroundColor: item.is_available ? GREEN : RED }]} />
             <Text style={[styles.availText, { color: item.is_available ? GREEN : RED }]}>
-              {item.is_available ? "Available" : "Unavailable — tap to enable"}
+              {item.is_available ? "Available" : "Unavailable"}
             </Text>
           </Pressable>
         </View>
