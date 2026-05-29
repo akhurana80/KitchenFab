@@ -506,14 +506,14 @@ restaurantRoutes.get("/:restaurantId/orders", async (req, res, next) => {
        from orders o
        left join users c on c.id = o.customer_id
        left join users d on d.id = o.driver_id
-       where o.restaurant_id = $1 and o.status = any(array[${placeholders}]::text[])
+       where o.restaurant_id = $1 and o.status::text = any(array[${placeholders}])
        order by o.created_at desc`;
 
     const params: unknown[] = [req.params.restaurantId, ...whereStatuses];
 
     if (isHistory) {
       const [countResult, dataResult] = await Promise.all([
-        query(`select count(*) from orders where restaurant_id = $1 and status = any(array[${placeholders}]::text[])`, params),
+        query(`select count(*) from orders where restaurant_id = $1 and status::text = any(array[${placeholders}])`, params),
         query(`${baseSelect} limit $${params.length + 1} offset $${params.length + 2}`, [...params, limit, offset]),
       ]);
       const total = Number(countResult.rows[0]?.count ?? 0);

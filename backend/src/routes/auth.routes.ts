@@ -130,11 +130,10 @@ async function upsertUser(input: {
            email = coalesce($3, email),
            name = coalesce($4, name),
            google_id = coalesce($5, google_id),
-           role = $6,
            updated_at = now()
        where id = $1
        returning id, phone, email, name, first_name, role`,
-      [existing.rows[0].id, input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, input.role]
+      [existing.rows[0].id, input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null]
     );
 
     return result.rows[0];
