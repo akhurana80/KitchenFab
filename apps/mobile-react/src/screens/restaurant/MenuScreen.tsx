@@ -17,14 +17,15 @@ import { useAuth } from "../../context/AuthContext";
 import { formatCurrency, TEAL, useOperation } from "../../utils";
 import { MenuItemSkeleton } from "../../components/Skeleton";
 
-const BG     = "#0f0f0f";
-const CARD   = "#1a1a1a";
-const BORDER = "#2a2a2a";
+const BG     = "#0A0A0A";
+const CARD   = "#161616";
+const BORDER = "#2C2C2C";
 const TEXT   = "#ffffff";
-const TEXT2  = "#888888";
-const TEXT3  = "#555555";
+const TEXT2  = "#A0A0A0";
+const TEXT3  = "#666666";
 const RED    = "#E23744";
 const GREEN  = "#22c55e";
+const AMBER  = "#F59E0B";
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
 type MenuItem = { id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null };
@@ -180,31 +181,56 @@ export function RestaurantMenuScreen() {
   }
 
   function renderMenuItem(item: MenuItem, index: number) {
+    const unavailable = !item.is_available;
+    const vegColor = item.is_veg === false ? "#ef4444" : item.is_veg ? GREEN : "#555";
     return (
       <Pressable
         key={item.id ?? index}
-        style={({ pressed }) => [styles.menuCard, !item.is_available && styles.menuCardUnavailable, pressed && { opacity: 0.88 }]}
+        style={({ pressed }) => [
+          styles.menuCard,
+          unavailable && styles.menuCardUnavailable,
+          pressed && { opacity: 0.82 },
+        ]}
         onPress={() => openEdit(item)}
       >
+        {/* Top row: veg dot · name · price · chevron */}
         <View style={styles.menuRow}>
-          <View style={[styles.vegDot, { backgroundColor: item.is_veg === false ? "#ef4444" : item.is_veg ? "#22c55e" : "#555" }]} />
-          <Text style={[styles.menuName, !item.is_available && styles.menuNameUnavailable]} numberOfLines={1}>{item.name}</Text>
-          <Text style={styles.menuPrice}>{formatCurrency(item.price_paise)}</Text>
+          <View style={[styles.vegDot, { backgroundColor: vegColor, borderColor: vegColor + "60" }]} />
+          <Text
+            style={[styles.menuName, unavailable && styles.menuNameUnavailable]}
+            numberOfLines={1}
+          >
+            {item.name}
+          </Text>
+          <Text style={[styles.menuPrice, unavailable && { color: TEXT3 }]}>
+            {formatCurrency(item.price_paise)}
+          </Text>
           <Text style={styles.menuChevron}>›</Text>
         </View>
-        <View style={styles.menuMeta}>
-          {(item.cuisine_type || item.description) && (
-            <Text style={styles.menuMetaText} numberOfLines={1}>
-              {[item.cuisine_type, item.description].filter(Boolean).join(" · ")}
+
+        {/* Description */}
+        {(item.cuisine_type || item.description) && (
+          <Text style={styles.menuMetaText} numberOfLines={1}>
+            {[item.cuisine_type, item.description].filter(Boolean).join("  ·  ")}
+          </Text>
+        )}
+
+        {/* Availability toggle */}
+        <View style={styles.menuBottom}>
+          <Pressable
+            onPress={() => handleToggleAvailable(item)}
+            hitSlop={10}
+            style={[
+              styles.availBadge,
+              item.is_available
+                ? { backgroundColor: GREEN + "18", borderColor: GREEN + "50" }
+                : { backgroundColor: "#2a2a2a", borderColor: "#3a3a3a" },
+            ]}
+          >
+            <View style={[styles.availDot, { backgroundColor: item.is_available ? GREEN : TEXT3 }]} />
+            <Text style={[styles.availText, { color: item.is_available ? GREEN : TEXT2 }]}>
+              {item.is_available ? "Available" : "Unavailable"}
             </Text>
-          )}
-          <Pressable onPress={() => handleToggleAvailable(item)} hitSlop={8}>
-            <View style={[styles.availBadge, { backgroundColor: item.is_available ? GREEN + "20" : "#33333330" }]}>
-              <View style={[styles.availDot, { backgroundColor: item.is_available ? GREEN : TEXT3 }]} />
-              <Text style={[styles.availText, { color: item.is_available ? GREEN : TEXT3 }]}>
-                {item.is_available ? "Available" : "Unavailable"}
-              </Text>
-            </View>
           </Pressable>
         </View>
       </Pressable>
@@ -428,30 +454,34 @@ const styles = StyleSheet.create({
   chipTextActive: { color: TEXT, fontWeight: "600" },
   submitBtn: { backgroundColor: RED, borderRadius: 8, paddingVertical: 12, alignItems: "center" },
   submitBtnText: { color: TEXT, fontWeight: "700", fontSize: 14 },
-  sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  sectionLabel: { color: TEXT2, fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1 },
+  sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
+  sectionLabel: { color: TEXT, fontSize: 13, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
   importBtn: { color: TEAL, fontSize: 13, fontWeight: "600" },
 
   menuCard: {
     backgroundColor: CARD,
-    borderRadius: 10,
-    padding: 12,
+    borderRadius: 12,
+    padding: 14,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: BORDER,
   },
-  menuCardUnavailable: { opacity: 0.55 },
-  menuRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  vegDot: { width: 10, height: 10, borderRadius: 5 },
-  menuName: { flex: 1, color: TEXT, fontSize: 14, fontWeight: "600" },
-  menuNameUnavailable: { textDecorationLine: "line-through" },
-  menuPrice: { color: RED, fontSize: 14, fontWeight: "700" },
-  menuChevron: { color: TEXT3, fontSize: 18, marginLeft: 4 },
-  menuMeta: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 6, marginLeft: 18 },
-  menuMetaText: { color: TEXT3, fontSize: 12, flex: 1, marginRight: 8 },
-  availBadge: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3 },
+  menuCardUnavailable: { opacity: 0.45, borderStyle: "dashed" },
+  menuRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  vegDot: { width: 11, height: 11, borderRadius: 6, borderWidth: 1.5 },
+  menuName: { flex: 1, color: TEXT, fontSize: 15, fontWeight: "700", letterSpacing: -0.2 },
+  menuNameUnavailable: { textDecorationLine: "line-through", color: TEXT2 },
+  menuPrice: { color: AMBER, fontSize: 15, fontWeight: "800" },
+  menuChevron: { color: TEXT2, fontSize: 20, marginLeft: 2 },
+  menuMetaText: { color: TEXT2, fontSize: 12, marginTop: 5, marginLeft: 21, marginBottom: 8 },
+  menuBottom: { marginLeft: 21 },
+  availBadge: {
+    flexDirection: "row", alignItems: "center", gap: 5,
+    borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4,
+    borderWidth: 1, alignSelf: "flex-start",
+  },
   availDot: { width: 6, height: 6, borderRadius: 3 },
-  availText: { fontSize: 10, fontWeight: "600" },
+  availText: { fontSize: 11, fontWeight: "700" },
 
   empty: { color: TEXT3, fontSize: 14, textAlign: "center", marginVertical: 24 },
 
