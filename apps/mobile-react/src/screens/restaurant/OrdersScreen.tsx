@@ -621,11 +621,11 @@ export function RestaurantOrdersScreen() {
       {/* Main type tabs — icon only */}
       <View style={styles.tabRow}>
         {([
-          ["delivery",      "bicycle-outline",     "bicycle",        AMBER],
-          ["pickup",        "bag-handle-outline",  "bag-handle",     AMBER],
-          ["dine_in",       "restaurant-outline",  "restaurant",     AMBER],
-          ["quick_dine_in", "flash-outline",       "flash",          AMBER],
-          ["history",       "time-outline",        "time",           BLUE],
+          ["delivery",      "bicycle-outline",     "bicycle",        "#F59E0B"],
+          ["pickup",        "bag-handle-outline",  "bag-handle",     "#22c55e"],
+          ["dine_in",       "restaurant-outline",  "restaurant",     "#3b82f6"],
+          ["quick_dine_in", "flash-outline",       "flash",          "#3b82f6"],
+          ["history",       "time-outline",        "time",           PURPLE],
         ] as const).map(([tab, iconOff, iconOn, activeColor]) => {
           const isActive = activeTab === tab;
           return (
@@ -649,23 +649,24 @@ export function RestaurantOrdersScreen() {
         <>
           <View style={[styles.tabRow, { marginBottom: 12 }]}>
             {([
-              ["all",           "apps-outline",        "apps"],
-              ["delivery",      "bicycle-outline",     "bicycle"],
-              ["pickup",        "bag-handle-outline",  "bag-handle"],
-              ["dine_in",       "restaurant-outline",  "restaurant"],
-              ["quick_dine_in", "flash-outline",       "flash"],
-            ] as const).map(([tab, iconOff, iconOn]) => {
+              ["all",           "apps-outline",        "apps",           "#F59E0B"],
+              ["delivery",      "bicycle-outline",     "bicycle",        "#F59E0B"],
+              ["pickup",        "bag-handle-outline",  "bag-handle",     "#22c55e"],
+              ["dine_in",       "restaurant-outline",  "restaurant",     "#3b82f6"],
+              ["quick_dine_in", "flash-outline",       "flash",          "#3b82f6"],
+            ] as const).map(([tab, iconOff, iconOn, activeColor]) => {
               const isActive = historyTypeFilter === tab;
               return (
                 <Pressable
                   key={tab}
-                  style={[styles.tabBtn, { paddingVertical: 7 }, isActive ? styles.tabBtnActive : styles.tabBtnInactive]}
+                  style={[styles.tabBtn, { paddingVertical: 7 },
+                    isActive ? { backgroundColor: activeColor + "20", borderColor: activeColor + "70" } : styles.tabBtnInactive]}
                   onPress={() => setHistoryTypeFilter(tab as typeof historyTypeFilter)}
                 >
                   <Ionicons
                     name={(isActive ? iconOn : iconOff) as any}
                     size={18}
-                    color={isActive ? AMBER : "#6B6B6B"}
+                    color={isActive ? activeColor : "#6B6B6B"}
                   />
                 </Pressable>
               );
