@@ -450,19 +450,28 @@ export function RestaurantOrdersScreen() {
           </Pressable>
         )}
 
-        {/* Mark Preparing for accepted orders */}
-        {item.status === "accepted" && (
-          <Pressable
-            style={[styles.btn, { backgroundColor: GREEN + "20", borderWidth: 1, borderColor: GREEN + "60", marginTop: 10 }]}
-            onPress={async () => {
-              await run("Marking preparing", async () => {
-                await api.updateOrderStatus(token, item.id, "preparing");
-                await load();
-              });
-            }}
-          >
-            <Text style={[styles.btnText, { color: GREEN }]}>🍳  Start Preparing</Text>
-          </Pressable>
+        {/* Mark Preparing — for pickup, only after customer pays 50% deposit (on_the_way) */}
+        {(item.status === "accepted" || item.status === "on_the_way") && !isQuickDineIn && (
+          <>
+            {item.order_type === "pickup" && item.status === "accepted" ? (
+              <View style={[styles.btn, { backgroundColor: "#1a1a1a", borderWidth: 1, borderColor: "#333", marginTop: 10, opacity: 0.6 }]}>
+                <Text style={[styles.btnText, { color: TEXT3 }]}>🍳  Start Preparing</Text>
+                <Text style={{ color: TEXT3, fontSize: 11, marginTop: 2 }}>Waiting for customer 50% deposit</Text>
+              </View>
+            ) : (
+              <Pressable
+                style={[styles.btn, { backgroundColor: GREEN + "20", borderWidth: 1, borderColor: GREEN + "60", marginTop: 10 }]}
+                onPress={async () => {
+                  await run("Marking preparing", async () => {
+                    await api.updateOrderStatus(token, item.id, "preparing");
+                    await load();
+                  });
+                }}
+              >
+                <Text style={[styles.btnText, { color: GREEN }]}>🍳  Start Preparing</Text>
+              </Pressable>
+            )}
+          </>
         )}
 
         {/* Mark Ready button for preparing orders (non-quick dine-in) */}
