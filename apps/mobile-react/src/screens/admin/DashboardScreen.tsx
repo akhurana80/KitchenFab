@@ -235,7 +235,12 @@ function OrderFeed({ orders, counts, onPressOrder }: {
                 </View>
               </View>
               <View style={styles.feedBottom}>
-                <Text style={styles.feedRestaurant} numberOfLines={1}>{order.restaurant_name}</Text>
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text style={styles.feedRestaurant} numberOfLines={1}>{order.restaurant_name}</Text>
+                  {order.customer_name && (
+                    <Text style={styles.feedCustomer} numberOfLines={1}>{order.customer_name}</Text>
+                  )}
+                </View>
                 <View style={styles.feedRight}>
                   <Text style={styles.feedTime}>{timeStr}</Text>
                   <View style={[styles.feedChip, { backgroundColor: color + "22" }]}>
@@ -493,7 +498,8 @@ const styles = StyleSheet.create({
   feedUrgentBadge: { backgroundColor: AMBER + "22", borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
   feedAmount:      { color: TEXT, fontSize: 13, fontWeight: "700" },
   feedBottom:      { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  feedRestaurant:  { color: TEXT2, fontSize: 12, flex: 1, marginRight: 8 },
+  feedRestaurant:  { color: TEXT2, fontSize: 12 },
+  feedCustomer:    { color: TEXT3, fontSize: 11, marginTop: 2 },
   feedRight:       { flexDirection: "row", alignItems: "center", gap: 6 },
   feedTime:        { color: TEXT3, fontSize: 10 },
   feedChip:        { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
