@@ -69,6 +69,19 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     isPickup ? 'cop' : isDineIn ? 'phonepe' : 'cod'
   );
   const [loading, setLoading] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ orderId: string; isDineIn: boolean; isPickup: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!confirmation) return;
+    const t = setTimeout(() => {
+      navigation.getParent()?.navigate('TrackExploreTab', {
+        screen: 'OrderDetail',
+        params: { orderId: confirmation.orderId },
+      });
+      setConfirmation(null);
+    }, 2500);
+    return () => clearTimeout(t);
+  }, [confirmation, navigation]);
 
   const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
@@ -215,16 +228,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         return;
       }
 
-      const msg = isDineIn
-        ? 'Table requested! Restaurant will confirm within 15 min.'
-        : isPickup
-          ? 'Pickup order placed! Tap "I\'m on my way" when you leave.'
-          : (paymentMethod === 'cod' ? 'Order placed! Pay on delivery.' : 'Order placed!');
-      showToast({ message: msg, type: 'success', duration: 4000 });
-      navigation.getParent()?.navigate('TrackExploreTab', {
-        screen: 'OrderDetail',
-        params: { orderId: order.id },
-      });
+      setConfirmation({ orderId: order.id, isDineIn, isPickup });
     } catch (e) {
       showToast({ message: e instanceof Error ? e.message : 'Could not place order', type: 'error' });
     } finally {
@@ -563,6 +567,29 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           setDineInInfoVisible(false);
         }}
       />
+
+      {/* Order confirmation overlay */}
+      <Modal visible={!!confirmation} transparent animationType="fade">
+        <View style={styles.confirmOverlay}>
+          <View style={styles.confirmCard}>
+            <View style={styles.confirmIconWrap}>
+              <Ionicons name="checkmark" size={42} color="#fff" />
+            </View>
+            <Text style={styles.confirmTitle}>
+              {confirmation?.isDineIn ? 'Table Requested!' : 'Order Placed!'}
+            </Text>
+            <Text style={styles.confirmSub}>
+              {confirmation?.isDineIn
+                ? 'Restaurant will confirm your table within 15 min'
+                : confirmation?.isPickup
+                ? 'Your order is confirmed — head over when ready!'
+                : 'Your order is confirmed and on its way!'}
+            </Text>
+            <Text style={styles.confirmRestaurant}>{restaurantName}</Text>
+            <Text style={styles.confirmHint}>Taking you to order details…</Text>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -772,4 +799,26 @@ const styles = StyleSheet.create({
   emptySub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
   backBtn: { marginTop: spacing.md, borderWidth: 1.5, borderColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
   backBtnText: { color: colors.primary, fontWeight: '700', fontSize: 15 },
+
+  confirmOverlay: {
+    flex: 1, backgroundColor: 'rgba(0,0,0,0.88)',
+    alignItems: 'center', justifyContent: 'center', padding: spacing.xl,
+  },
+  confirmCard: {
+    backgroundColor: colors.card, borderRadius: radius.xl,
+    padding: spacing.xxxl, alignItems: 'center', gap: spacing.md,
+    borderWidth: 1, borderColor: colors.border,
+    width: '100%', maxWidth: 320,
+  },
+  confirmIconWrap: {
+    width: 80, height: 80, borderRadius: 40,
+    backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center',
+    marginBottom: spacing.sm,
+    shadowColor: colors.success, shadowOpacity: 0.5, shadowRadius: 16,
+    shadowOffset: { width: 0, height: 4 }, elevation: 8,
+  },
+  confirmTitle: { fontSize: 24, fontWeight: '900', color: colors.text, textAlign: 'center' },
+  confirmSub: { fontSize: 14, color: colors.textSub, textAlign: 'center', lineHeight: 22 },
+  confirmRestaurant: { fontSize: 13, fontWeight: '700', color: colors.primary, textAlign: 'center' },
+  confirmHint: { ...typography.xs, color: colors.textMuted, marginTop: spacing.sm },
 });

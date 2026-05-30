@@ -188,8 +188,8 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
           return (
             <View style={styles.menuItem}>
               {/* Veg/Non-veg indicator */}
-              <View style={[styles.vegDot, { borderColor: item.is_veg ? colors.success : colors.error }]}>
-                <View style={[styles.vegInner, { backgroundColor: item.is_veg ? colors.success : colors.error }]} />
+              <View style={[styles.vegDot, { borderColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]}>
+                <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
               </View>
 
               <View style={styles.itemInfo}>

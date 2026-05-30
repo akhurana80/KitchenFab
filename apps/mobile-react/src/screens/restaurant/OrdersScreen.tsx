@@ -11,6 +11,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  Vibration,
   View,
 } from "react-native";
 import { api } from "../../api";
@@ -171,6 +172,9 @@ export function RestaurantOrdersScreen() {
   const [billNotes, setBillNotes] = useState<Record<string, string>>({});
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
 
+  const prevActionIdsRef = useRef<Set<string>>(new Set());
+  const isInitialLoadRef = useRef(true);
+
   const load = useCallback(async () => {
     const restaurants = await run("Loading restaurant", () => api.myRestaurants(token));
     if (!restaurants || restaurants.length === 0) { setRestaurant(null); return; }
@@ -209,6 +213,22 @@ export function RestaurantOrdersScreen() {
     }, 30000);
     return () => clearInterval(id);
   }, [load]);
+
+  // Vibrate when new action-needed orders arrive from polling
+  useEffect(() => {
+    const actionIds = new Set(
+      orders
+        .filter(o => ["pending", "created", "on_the_way", "table_requested", "dine_in_arrived"].includes(o.status))
+        .map(o => o.id)
+    );
+    if (isInitialLoadRef.current) {
+      isInitialLoadRef.current = false;
+    } else {
+      const hasNew = [...actionIds].some(id => !prevActionIdsRef.current.has(id));
+      if (hasNew) Vibration.vibrate([0, 200, 100, 200]);
+    }
+    prevActionIdsRef.current = actionIds;
+  }, [orders]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
