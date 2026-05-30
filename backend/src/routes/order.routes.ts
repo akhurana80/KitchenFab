@@ -222,6 +222,20 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
             `New quick order placed — prepare and serve at table.`,
             { orderId: order.rows[0].id, type: "quick_dine_in_new" }
           ).catch(() => {});
+        } else if (body.orderType === "pickup") {
+          sendPushToUser(
+            restaurant.rows[0].owner_id,
+            "🛍️ New Pickup Order!",
+            `New pickup order received. Accept to start preparing.`,
+            { orderId: order.rows[0].id, type: "pickup_new" }
+          ).catch(() => {});
+        } else {
+          sendPushToUser(
+            restaurant.rows[0].owner_id,
+            "🛵 New Delivery Order!",
+            `New delivery order received. Accept to start preparing.`,
+            { orderId: order.rows[0].id, type: "delivery_new" }
+          ).catch(() => {});
         }
       }
 
