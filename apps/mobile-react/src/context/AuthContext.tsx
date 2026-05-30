@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import * as SecureStore from "expo-secure-store";
 import * as Notifications from "expo-notifications";
+import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { api } from "../api";
 import { Role } from "../types";
@@ -33,7 +34,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { status } = await Notifications.requestPermissionsAsync();
       if (status === "granted") {
-        const pushToken = await Notifications.getExpoPushTokenAsync();
+        const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+        const pushToken = await Notifications.getExpoPushTokenAsync({ projectId });
         await api.registerDeviceToken(nextToken, pushToken.data).catch(() => {});
       }
     } catch {

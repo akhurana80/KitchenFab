@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 import { api, UserProfile } from '../api';
 
 const TOKEN_KEY = 'amberkitchen.customer.token';
@@ -75,7 +76,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const { status } = await Notifications.requestPermissionsAsync();
       if (status === 'granted') {
-        const pushToken = await Notifications.getExpoPushTokenAsync();
+        const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+        const pushToken = await Notifications.getExpoPushTokenAsync({ projectId });
         await api.registerPushToken(pushToken.data).catch(() => {});
       }
     } catch { /* ignore push registration errors */ }
