@@ -639,6 +639,16 @@ orderRoutes.post("/:id/cancel", requireRole("customer", "restaurant", "admin", "
 
     if (result.statusCode === 200) {
       emitOrderUpdate(routeParam(req.params.id), result.body);
+      const cancelledBy = result.body.cancelled_by;
+      const customerId = result.body.customer_id;
+      if (customerId && cancelledBy !== customerId) {
+        sendPushToUser(
+          customerId,
+          "Order Cancelled",
+          result.body.cancellation_reason ?? "Your order was cancelled by the restaurant.",
+          { orderId: routeParam(req.params.id), type: "order_cancelled" }
+        ).catch(() => {});
+      }
     }
     res.status(result.statusCode).json(result.body);
   } catch (error) {
@@ -695,6 +705,24 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
       if (pts > 0) awardLoyaltyPoints(result.rows[0].customer_id, pts, "order", routeParam(req.params.id), "Delivery completed").catch(() => {});
       checkAndAwardFirstOrderReferral(result.rows[0].customer_id).catch(() => {});
     }
+
+    if (result.rows[0]?.customer_id) {
+      const custId = result.rows[0].customer_id;
+      const ordId = routeParam(req.params.id);
+      const isPickup = result.rows[0].order_type === "pickup";
+      if (body.status === "preparing") {
+        sendPushToUser(custId, "Being Prepared 👨‍🍳", "The restaurant has started preparing your order.", { orderId: ordId, type: "order_preparing" }).catch(() => {});
+      } else if (body.status === "ready") {
+        const title = isPickup ? "Ready for Pickup! 🛍️" : "Order Ready! 🎉";
+        const msg = isPickup ? "Your order is ready. Head to the restaurant to collect it." : "Your order is packed and ready. A driver will pick it up soon.";
+        sendPushToUser(custId, title, msg, { orderId: ordId, type: "order_ready" }).catch(() => {});
+      } else if (body.status === "picked_up") {
+        sendPushToUser(custId, "On the Way! 🛵", "Your order has been picked up and is heading to you.", { orderId: ordId, type: "order_picked_up" }).catch(() => {});
+      } else if (body.status === "delivered") {
+        sendPushToUser(custId, "Delivered! 🎉", "Your order has arrived. Enjoy your meal!", { orderId: ordId, type: "order_delivered" }).catch(() => {});
+      }
+    }
+
     res.json(result.rows[0]);
   } catch (error) {
     next(error);

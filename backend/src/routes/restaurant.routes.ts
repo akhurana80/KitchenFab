@@ -547,6 +547,25 @@ restaurantRoutes.patch("/orders/:orderId/decision", async (req, res, next) => {
       [req.params.orderId, body.decision, req.user!.id, `Restaurant ${body.decision} order`]
     );
     emitOrderUpdate(req.params.orderId, result.rows[0]);
+
+    if (result.rows[0]?.customer_id) {
+      if (body.decision === "accepted") {
+        sendPushToUser(
+          result.rows[0].customer_id,
+          "Order Accepted! 🎉",
+          "Your order has been accepted. Sit back while the restaurant prepares your food.",
+          { orderId: req.params.orderId, type: "order_accepted" }
+        ).catch(() => {});
+      } else {
+        sendPushToUser(
+          result.rows[0].customer_id,
+          "Order Cancelled",
+          "Unfortunately the restaurant had to cancel your order.",
+          { orderId: req.params.orderId, type: "order_cancelled" }
+        ).catch(() => {});
+      }
+    }
+
     res.json(result.rows[0]);
   } catch (error) {
     next(error);
