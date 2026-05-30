@@ -1,24 +1,4 @@
-import admin from "firebase-admin";
-import { config } from "../config";
 import { query } from "../db";
-
-let initialized = false;
-
-function ensureFirebase() {
-  if (initialized) {
-    return;
-  }
-
-  const serviceAccount = JSON.parse(config.fcmServiceAccountJson);
-  if (!serviceAccount.project_id) {
-    throw new Error("FCM_SERVICE_ACCOUNT_JSON is not configured");
-  }
-
-  admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount)
-  });
-  initialized = true;
-}
 
 export async function saveDeviceToken(userId: string, token: string, platform: string) {
   await query(
@@ -30,17 +10,32 @@ export async function saveDeviceToken(userId: string, token: string, platform: s
 }
 
 export async function sendPushToUser(userId: string, title: string, body: string, data: Record<string, string> = {}) {
-  ensureFirebase();
   const tokens = await query<{ token: string }>("select token from device_tokens where user_id = $1", [userId]);
-  if (tokens.rows.length === 0) {
-    return { sent: 0 };
-  }
+  if (tokens.rows.length === 0) return { sent: 0 };
 
-  const response = await admin.messaging().sendEachForMulticast({
-    tokens: tokens.rows.map(row => row.token),
-    notification: { title, body },
-    data
+  const expoTokens = tokens.rows.map(r => r.token).filter(t => t.startsWith("ExponentPushToken["));
+  if (expoTokens.length === 0) return { sent: 0 };
+
+  const messages = expoTokens.map(to => ({
+    to,
+    title,
+    body,
+    data,
+    sound: "default",
+    priority: "high",
+  }));
+
+  const res = await fetch("https://exp.host/--/api/v2/push/send", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Accept": "application/json",
+      "Accept-Encoding": "gzip, deflate",
+    },
+    body: JSON.stringify(messages),
   });
 
-  return { sent: response.successCount, failed: response.failureCount };
+  const result = await res.json() as { data: Array<{ status: string }> };
+  const sent = Array.isArray(result.data) ? result.data.filter(r => r.status === "ok").length : 0;
+  return { sent, total: expoTokens.length };
 }
