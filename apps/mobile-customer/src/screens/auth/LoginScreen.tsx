@@ -45,7 +45,6 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const res = await api.requestOtp(phoneClean);
-      if (__DEV__ && res.devCode) setOtp(res.devCode);
       setStep('otp');
       setResendIn(60);
       showToast({ message: 'OTP sent!', type: 'success' });

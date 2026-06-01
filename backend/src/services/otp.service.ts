@@ -21,26 +21,40 @@ export async function createOtp(phone: string) {
   );
 
   if (sms.provider === "dev") {
-    return { sent: true, devCode: code };
+    console.log(`[DEV OTP] ${phone} → ${code}`);
   }
 
   return { sent: true };
 }
 
 export async function verifyOtp(phone: string, code: string) {
-  const result = await query<{ id: string }>(
-    `select id from otp_codes
+  // Find the latest unconsumed, unexpired OTP for this phone
+  const candidate = await query<{ id: string; attempts: number }>(
+    `select id, attempts from otp_codes
      where phone = $1
        and consumed_at is null
        and expires_at > now()
-       and code_hash = crypt($2, code_hash)
      order by created_at desc
      limit 1`,
-    [phone, code]
+    [phone]
   );
 
-  const otp = result.rows[0];
-  if (!otp) {
+  const otp = candidate.rows[0];
+  if (!otp) return false;
+
+  // Lockout after 5 failed attempts
+  if (otp.attempts >= 5) {
+    await query("update otp_codes set consumed_at = now() where id = $1", [otp.id]);
+    return false;
+  }
+
+  const match = await query<{ id: string }>(
+    `select id from otp_codes where id = $1 and code_hash = crypt($2, code_hash)`,
+    [otp.id, code]
+  );
+
+  if (!match.rows[0]) {
+    await query("update otp_codes set attempts = attempts + 1 where id = $1", [otp.id]);
     return false;
   }
 

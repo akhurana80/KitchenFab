@@ -26,7 +26,7 @@ export function signRefreshToken(user: AuthUser) {
 }
 
 export function verifyRefreshToken(token: string): AuthUser {
-  return jwt.verify(token, config.jwtSecret + ":refresh") as AuthUser;
+  return jwt.verify(token, config.jwtSecret + ":refresh", { algorithms: ["HS256"] }) as AuthUser;
 }
 
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
@@ -37,7 +37,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
 
   try {
-    req.user = jwt.verify(token, config.jwtSecret) as AuthUser;
+    req.user = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] }) as AuthUser;
     return next();
   } catch {
     return res.status(401).json({ error: "Invalid token" });

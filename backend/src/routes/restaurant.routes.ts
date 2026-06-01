@@ -166,7 +166,8 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
 
 restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) => {
   try {
-    const includeAll = req.query.all === "true";
+    const includeAll = req.query.all === "true" &&
+      ["restaurant", "admin", "super_admin"].includes(req.user!.role);
     const result = await query(
       `SELECT mi.id,
               mi.id           AS menu_item_id,
@@ -357,6 +358,11 @@ restaurantRoutes.post("/:restaurantId/menu", async (req, res, next) => {
   try {
     const body = menuItemInput.parse(req.body);
 
+    if (!["admin", "super_admin"].includes(req.user!.role)) {
+      const own = await query("select id from restaurants where id = $1 and owner_id = $2", [req.params.restaurantId, req.user!.id]);
+      if (!own.rows[0]) return res.status(403).json({ error: "Forbidden" });
+    }
+
     const result = await query(
       `insert into menu_items (
          restaurant_id, name, description, price_paise, photo_url, is_veg,
@@ -389,6 +395,11 @@ restaurantRoutes.post("/:restaurantId/menu/import", async (req, res, next) => {
     const body = z.object({
       items: z.array(menuItemInput).min(1).max(100)
     }).parse(req.body);
+
+    if (!["admin", "super_admin"].includes(req.user!.role)) {
+      const own = await query("select id from restaurants where id = $1 and owner_id = $2", [req.params.restaurantId, req.user!.id]);
+      if (!own.rows[0]) return res.status(403).json({ error: "Forbidden" });
+    }
 
     const values: unknown[] = [];
     const placeholders = body.items.map((item, index) => {
@@ -451,6 +462,8 @@ restaurantRoutes.patch("/menu/:itemId", async (req, res, next) => {
            is_available = coalesce($9, is_available),
            updated_at = now()
        where id = $10
+         and (restaurant_id in (select id from restaurants where owner_id = $11)
+              or $12 in ('admin', 'super_admin'))
        returning *`,
       [
         body.name ?? null,
@@ -462,7 +475,9 @@ restaurantRoutes.patch("/menu/:itemId", async (req, res, next) => {
         body.rating ?? null,
         body.googlePlaceId ?? null,
         body.isAvailable ?? null,
-        req.params.itemId
+        req.params.itemId,
+        req.user!.id,
+        req.user!.role
       ]
     );
     res.json(result.rows[0]);
@@ -473,7 +488,12 @@ restaurantRoutes.patch("/menu/:itemId", async (req, res, next) => {
 
 restaurantRoutes.delete("/menu/:itemId", async (req, res, next) => {
   try {
-    await query("delete from menu_items where id = $1", [req.params.itemId]);
+    await query(
+      `delete from menu_items where id = $1
+         and (restaurant_id in (select id from restaurants where owner_id = $2)
+              or $3 in ('admin', 'super_admin'))`,
+      [req.params.itemId, req.user!.id, req.user!.role]
+    );
     res.json({ deleted: true });
   } catch (error) {
     next(error);
@@ -538,8 +558,10 @@ restaurantRoutes.patch("/orders/:orderId/decision", async (req, res, next) => {
            end,
            updated_at = now()
        where id = $2
+         and (restaurant_id in (select id from restaurants where owner_id = $3)
+              or $4 in ('admin', 'super_admin'))
        returning *`,
-      [body.decision, req.params.orderId]
+      [body.decision, req.params.orderId, req.user!.id, req.user!.role]
     );
     await query(
       `insert into order_status_history (order_id, status, changed_by, note)

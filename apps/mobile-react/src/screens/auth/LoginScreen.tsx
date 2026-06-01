@@ -75,9 +75,6 @@ export function LoginScreen() {
     const response = await run("Sending OTP", () => api.requestOtp(phone));
     if (response != null) {
       setOtpSent(true);
-      if (__DEV__ && typeof response === "object" && "devCode" in response && response.devCode) {
-        setOtp(String(response.devCode));
-      }
     }
   }
 

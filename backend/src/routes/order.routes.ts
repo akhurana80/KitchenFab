@@ -963,13 +963,13 @@ orderRoutes.post("/:id/pay-deposit", requireRole("customer"), async (req, res, n
       // If customer booked a time slot, no-show window = slot + 30 min (tighter)
       // If ASAP booking, keep the 3-hour window from now
       const noShowExpiresAt = order.scheduled_at
-        ? `'${order.scheduled_at}'::timestamptz + interval '30 minutes'`
+        ? `$2::timestamptz + interval '30 minutes'`
         : `now() + interval '3 hours'`;
 
       await client.query(
         `update orders set status = 'deposit_paid', deposit_paid_at = now(),
            no_show_expires_at = ${noShowExpiresAt}, updated_at = now() where id = $1`,
-        [order.id]
+        order.scheduled_at ? [order.id, order.scheduled_at] : [order.id]
       );
       await client.query(
         `insert into order_status_history (order_id, status, changed_by, note) values ($1, 'deposit_paid', $2, 'Customer paid 50% deposit')`,
