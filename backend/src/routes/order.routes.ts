@@ -1203,9 +1203,9 @@ async function recordDriverEarning(driverId: string, orderId: string, totalPaise
   const amountPaise = Math.max(3000, Math.round(totalPaise * 0.12));
   await query(
     `insert into wallet_accounts (user_id, balance_paise, total_earnings_paise)
-     values ($1, $2, $2)
-     on conflict (user_id) do nothing`,
-    [driverId, 0]
+     values ($1, 0, 0)
+     on conflict (user_id) do update set updated_at = now()`,
+    [driverId]
   );
   await query(
     `with earning as (
