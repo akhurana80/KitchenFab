@@ -491,6 +491,15 @@ export default function OnboardingScreen() {
         upiId: upiId.trim() || undefined,
         referredByCode: referral.trim() || undefined,
       });
+
+      // Run OCR and face verification (same as mobile)
+      if (aadhaarFront.url) {
+        try { await api.verifyAzureOcr(token, aadhaarFront.url); } catch { /* non-blocking */ }
+      }
+      if (selfie.url && aadhaarFront.url) {
+        try { await api.verifyAzureFace(token, selfie.url, aadhaarFront.url); } catch { /* non-blocking */ }
+      }
+
       show('Application submitted!', 'success');
       await loadApplication();
     } catch (e) {

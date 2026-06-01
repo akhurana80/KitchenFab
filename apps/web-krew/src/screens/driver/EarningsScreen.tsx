@@ -140,14 +140,18 @@ export default function EarningsScreen() {
     if (!token) return;
     setLoading(true);
     try {
-      const [wallet, earns, txns] = await Promise.all([
+      const [wallet, earns, txns, onboarding] = await Promise.all([
         api.walletSummary(token),
         api.driverEarnings(token),
         api.walletTransactions(token),
+        api.myDriverOnboarding(token).catch(() => null),
       ]);
       setWalletData(wallet);
       setEarnings(earns ?? []);
       setTransactions(txns ?? []);
+      if (onboarding?.upi_id)            setUpiId(prev => prev || onboarding.upi_id!);
+      if (onboarding?.bank_account_last4) setBankLast4(prev => prev || onboarding.bank_account_last4!);
+      if (wallet?.wallet?.balance_paise)  setAmount(prev => prev || String(Math.floor(wallet.wallet.balance_paise / 100)));
     } catch (e) {
       show(e instanceof Error ? e.message : 'Failed to load earnings', 'error');
     } finally {

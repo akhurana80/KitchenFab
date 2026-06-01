@@ -38,8 +38,9 @@ const STATUS_COLOR: Record<string, string> = {
 };
 
 function needsAction(o: RestaurantOrder): boolean {
-  if (o.status === 'pending' || o.status === 'created' || o.status === 'table_requested') return true;
-  return false;
+  return ['pending', 'created', 'table_requested', 'dine_in_arrived',
+    ...(o.order_type === 'pickup' ? ['on_the_way'] : [])
+  ].includes(o.status);
 }
 
 function orderTypeLabel(o: RestaurantOrder): string {
@@ -271,11 +272,25 @@ export default function OrdersScreen() {
     }
   }
 
+  async function handleMarkPreparing(orderId: string) {
+    if (!token) return;
+    setBusy(orderId, true);
+    try {
+      await api.updateOrderStatus(token, orderId, 'preparing');
+      updateOrder(orderId, { status: 'preparing' });
+      show('Started preparing', 'success');
+    } catch (e) {
+      show(e instanceof Error ? e.message : 'Action failed', 'error');
+    } finally {
+      setBusy(orderId, false);
+    }
+  }
+
   async function handleMarkReady(orderId: string) {
     if (!token) return;
     setBusy(orderId, true);
     try {
-      await api.updateOrderPrep(token, orderId, 0);
+      await api.updateOrderStatus(token, orderId, 'ready');
       updateOrder(orderId, { status: 'ready' });
       show('Order marked ready', 'success');
     } catch (e) {
@@ -397,6 +412,7 @@ export default function OrdersScreen() {
                     onAccept={() => handleDecide(order.id, 'accepted')}
                     onCancel={() => handleDecide(order.id, 'cancelled')}
                     onStartPreparing={() => handleStartPreparing(order.id)}
+                    onMarkPreparing={() => handleMarkPreparing(order.id)}
                     onTableConfirm={() => handleTableConfirm(order.id)}
                     onTableDecline={() => handleTableDecline(order.id)}
                     onServeAndCharge={() => setServeConfirmId(order.id)}
@@ -461,6 +477,7 @@ type CardProps = {
   onAccept: () => void;
   onCancel: () => void;
   onStartPreparing: () => void;
+  onMarkPreparing: () => void;
   onTableConfirm: () => void;
   onTableDecline: () => void;
   onServeAndCharge: () => void;
@@ -478,6 +495,7 @@ function OrderCard({
   onAccept,
   onCancel,
   onStartPreparing,
+  onMarkPreparing,
   onTableConfirm,
   onTableDecline,
   onServeAndCharge,
@@ -499,11 +517,21 @@ function OrderCard({
 
   const isPendingOrCreated   = order.status === 'pending' || order.status === 'created';
   const isTableRequested     = order.status === 'table_requested';
-  const isAcceptedOrPreparing = order.status === 'accepted' || order.status === 'preparing';
+  const isDineInArrived      = order.status === 'dine_in_arrived';
+  const isAccepted           = order.status === 'accepted';
+  const isPreparing          = order.status === 'preparing';
+  const isAcceptedOrPreparing = isAccepted || isPreparing;
+  const isOnTheWay           = order.status === 'on_the_way';
   const isReady              = order.status === 'ready';
   const isQuickDineIn        = order.order_type === 'quick_dine_in';
   const isDineInType         = order.order_type === 'dine_in';
+  const isPickup             = order.order_type === 'pickup';
   const isDelivPickup        = isDeliveryOrPickup(order);
+
+  // Pickup awaiting 50% deposit (accepted but customer hasn't paid yet)
+  const isPickupWaitingDeposit = isPickup && isAccepted;
+  // Pickup customer en route (deposit paid)
+  const isPickupOnTheWay = isPickup && isOnTheWay;
 
   const missingDriver =
     isDelivPickup &&
@@ -599,95 +627,91 @@ function OrderCard({
         </div>
       )}
 
+      {/* ── Customer is on the way (pickup) ── */}
+      {isPickupOnTheWay && (
+        <div className="mt-2 flex items-center gap-2 bg-warning/10 border border-warning/30 rounded-xl px-3 py-2">
+          <span className="text-base">🚶</span>
+          <span className="text-sm font-semibold text-warning">Customer is on the way · deposit paid</span>
+        </div>
+      )}
+
+      {/* ── dine_in_arrived notice ── */}
+      {isDineInArrived && (
+        <div className="mt-2 flex items-center gap-2 bg-info/10 border border-info/30 rounded-xl px-3 py-2">
+          <span className="text-base">🍽️</span>
+          <span className="text-sm font-semibold text-info">Guests have arrived</span>
+        </div>
+      )}
+
       {/* ── Action Buttons ── */}
       <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-border">
 
         {/* pending/created + NOT quick_dine_in: Accept + Cancel */}
         {isPendingOrCreated && !isQuickDineIn && (
           <>
-            <ActionBtn
-              label="✓ Accept"
-              className="bg-green-600 hover:bg-green-500 text-white"
-              onClick={onAccept}
-              busy={busy}
-            />
-            <ActionBtn
-              label="✗ Cancel"
-              className="bg-primary hover:bg-primary/80 text-white"
-              onClick={onCancel}
-              busy={busy}
-            />
+            <ActionBtn label="✓ Accept"  className="bg-green-600 hover:bg-green-500 text-white" onClick={onAccept}  busy={busy} />
+            <ActionBtn label="✗ Cancel"  className="bg-primary hover:bg-primary/80 text-white"  onClick={onCancel}  busy={busy} />
           </>
         )}
 
         {/* pending/created + quick_dine_in: Start Preparing */}
         {isPendingOrCreated && isQuickDineIn && (
-          <ActionBtn
-            label="⚡ Start Preparing"
-            className="bg-amber-600 hover:bg-amber-500 text-white"
-            onClick={onStartPreparing}
-            busy={busy}
-          />
+          <ActionBtn label="⚡ Start Preparing" className="bg-amber-600 hover:bg-amber-500 text-white" onClick={onStartPreparing} busy={busy} />
         )}
 
         {/* dine_in + table_requested: Confirm Table + Decline */}
         {isDineInType && isTableRequested && (
           <>
-            <ActionBtn
-              label="✓ Confirm Table"
-              className="bg-green-600 hover:bg-green-500 text-white"
-              onClick={onTableConfirm}
-              busy={busy}
-            />
-            <ActionBtn
-              label="✗ Decline"
-              className="bg-primary hover:bg-primary/80 text-white"
-              onClick={onTableDecline}
-              busy={busy}
-            />
+            <ActionBtn label="✓ Confirm Table" className="bg-green-600 hover:bg-green-500 text-white" onClick={onTableConfirm} busy={busy} />
+            <ActionBtn label="✗ Decline"       className="bg-primary hover:bg-primary/80 text-white"  onClick={onTableDecline} busy={busy} />
           </>
+        )}
+
+        {/* dine_in_arrived: Send Bill */}
+        {isDineInArrived && (
+          <ActionBtn label="💳 Send Bill" className="bg-amber-600 hover:bg-amber-500 text-white" onClick={onSendBill} busy={busy} />
+        )}
+
+        {/* Pickup + accepted (waiting for deposit): disabled Start Preparing */}
+        {isPickupWaitingDeposit && (
+          <div className="flex flex-col gap-0.5">
+            <button disabled className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-card border border-border text-muted opacity-50 cursor-not-allowed">
+              🍳 Start Preparing
+            </button>
+            <span className="text-xs text-muted">Waiting for 50% deposit</span>
+          </div>
+        )}
+
+        {/* Pickup + on_the_way, delivery/dine_in + accepted (non-quick): Start Preparing */}
+        {!isQuickDineIn && !isPickupWaitingDeposit && (isAccepted || isPickupOnTheWay) && (
+          <ActionBtn label="🍳 Start Preparing" className="bg-green-700/80 hover:bg-green-700 text-white" onClick={onMarkPreparing} busy={busy} />
+        )}
+
+        {/* preparing + non-quick-dine-in: Mark Ready */}
+        {isPreparing && !isQuickDineIn && (
+          <ActionBtn label="✓ Mark Ready" className="bg-green-600/90 hover:bg-green-600 text-white" onClick={onMarkReady} busy={busy} />
         )}
 
         {/* quick_dine_in accepted/preparing/ready: Serve & Charge */}
         {isQuickDineIn && (isAcceptedOrPreparing || isReady) && (
-          <ActionBtn
-            label="⚡ Serve & Charge"
-            className="bg-amber-600 hover:bg-amber-500 text-white"
-            onClick={onServeAndCharge}
-            busy={busy}
-          />
+          <ActionBtn label="⚡ Serve & Charge" className="bg-amber-600 hover:bg-amber-500 text-white" onClick={onServeAndCharge} busy={busy} />
         )}
 
-        {/* accepted/preparing + delivery/pickup: Mark Ready */}
-        {isAcceptedOrPreparing && isDelivPickup && (
-          <ActionBtn
-            label="✓ Mark Ready"
-            className="bg-green-600/90 hover:bg-green-600 text-white"
-            onClick={onMarkReady}
-            busy={busy}
-          />
-        )}
-
-        {/* accepted/preparing: Set Prep Time dropdown */}
-        {isAcceptedOrPreparing && (
+        {/* accepted/preparing: Set Prep Time dropdown (not for pickup waiting deposit) */}
+        {isAcceptedOrPreparing && !isPickupWaitingDeposit && (
           <div className="relative">
             <button
               disabled={busy}
               onClick={onTogglePrepDropdown}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-sub bg-card border border-border hover:border-muted hover:text-text transition-all disabled:opacity-40"
             >
-              <span>⏱️</span>
-              <span>Set Prep Time</span>
+              <span>⏱️</span><span>Set Prep Time</span>
               <span className="text-muted">{prepDropdownOpen ? '▲' : '▼'}</span>
             </button>
             {prepDropdownOpen && (
               <div className="absolute bottom-full left-0 mb-1 z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden min-w-[130px]">
                 {PREP_TIME_OPTIONS.map(min => (
-                  <button
-                    key={min}
-                    onClick={() => onSetPrepTime(min)}
-                    className="w-full text-left px-4 py-2 text-sm text-text hover:bg-card transition-colors"
-                  >
+                  <button key={min} onClick={() => onSetPrepTime(min)} className="w-full text-left px-4 py-2 text-sm text-text hover:bg-card transition-colors">
                     {min} min
                   </button>
                 ))}
@@ -696,33 +720,18 @@ function OrderCard({
           </div>
         )}
 
-        {/* Send Bill — always shown for dine_in/quick_dine_in */}
-        {isDineIn(order) && (
-          <ActionBtn
-            label="💳 Send Bill"
-            className="bg-card border border-border text-sub hover:text-text hover:border-muted"
-            onClick={onSendBill}
-            busy={busy}
-          />
+        {/* Send Bill for dine_in/quick_dine_in (not dine_in_arrived — that has dedicated button above) */}
+        {isDineIn(order) && !isDineInArrived && (
+          <ActionBtn label="💳 Send Bill" className="bg-card border border-border text-sub hover:text-text hover:border-muted" onClick={onSendBill} busy={busy} />
         )}
 
         {/* Send Bill for delivery/pickup */}
-        {isDelivPickup && (
-          <ActionBtn
-            label="💳 Send Bill"
-            className="bg-card border border-border text-sub hover:text-text hover:border-muted"
-            onClick={onSendBill}
-            busy={busy}
-          />
+        {isDelivPickup && !isDineInArrived && (
+          <ActionBtn label="💳 Send Bill" className="bg-card border border-border text-sub hover:text-text hover:border-muted" onClick={onSendBill} busy={busy} />
         )}
 
         {/* View Details — always */}
-        <ActionBtn
-          label="🔍 View Details"
-          className="bg-card border border-border text-sub hover:text-text hover:border-muted"
-          onClick={onViewDetail}
-          busy={false}
-        />
+        <ActionBtn label="🔍 View Details" className="bg-card border border-border text-sub hover:text-text hover:border-muted" onClick={onViewDetail} busy={false} />
       </div>
     </div>
   );
