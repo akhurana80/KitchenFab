@@ -32,6 +32,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     // Register push token so backend can notify restaurant/driver of new orders
     try {
+      if (Platform.OS === "android") {
+        await Notifications.setNotificationChannelAsync("orders", {
+          name: "New Orders",
+          importance: Notifications.AndroidImportance.MAX,
+          sound: "default",
+          vibrationPattern: [0, 250, 250, 250],
+        }).catch(() => {});
+      }
       const { status } = await Notifications.requestPermissionsAsync();
       if (status === "granted") {
         const projectId = Constants.expoConfig?.extra?.eas?.projectId;
@@ -40,14 +48,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // non-fatal — app works without push
-    }
-    if (Platform.OS === "android") {
-      await Notifications.setNotificationChannelAsync("orders", {
-        name: "New Orders",
-        importance: Notifications.AndroidImportance.MAX,
-        sound: "default",
-        vibrationPattern: [0, 250, 250, 250],
-      }).catch(() => {});
     }
   }, []);
 

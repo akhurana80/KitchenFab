@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
@@ -74,6 +75,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try { setProfile(await api.getProfile()); } catch { /* ignore */ }
     // Register push token after login
     try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('orders', {
+          name: 'Orders',
+          importance: Notifications.AndroidImportance.MAX,
+          sound: 'default',
+          vibrationPattern: [0, 250, 250, 250],
+        }).catch(() => {});
+      }
       const { status } = await Notifications.requestPermissionsAsync();
       if (status === 'granted') {
         const projectId = Constants.expoConfig?.extra?.eas?.projectId;
