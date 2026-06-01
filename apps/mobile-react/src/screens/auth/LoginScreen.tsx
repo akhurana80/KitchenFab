@@ -51,6 +51,7 @@ export function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [phoneError, setPhoneError] = useState<string | null>(null);
   const [showGoogle, setShowGoogle] = useState(false);
+  const [devCode, setDevCode] = useState<string | null>(null);
 
   function handlePhoneChange(raw: string) {
     const digits = digitsOnly(raw);
@@ -74,6 +75,7 @@ export function LoginScreen() {
     setPhoneError(null);
     const response = await run("Sending OTP", () => api.requestOtp(phone));
     if (response != null) {
+      if (response.devCode) setDevCode(response.devCode);
       setOtpSent(true);
     }
   }
@@ -211,8 +213,11 @@ export function LoginScreen() {
               returnKeyType="done"
               onSubmitEditing={handleVerifyOtp}
             />
-            {__DEV__ && otp.length > 0 && (
-              <Text style={styles.devHint}>Dev mode: OTP auto-filled</Text>
+            {devCode && (
+              <View style={styles.devCodeBanner}>
+                <Text style={styles.devCodeLabel}>Dev OTP  </Text>
+                <Text style={styles.devCodeValue}>{devCode}</Text>
+              </View>
             )}
           </>
         )}
@@ -335,6 +340,19 @@ const styles = StyleSheet.create({
     borderColor: "#2a2a2a",
   },
   devHint: { color: "#34C759", fontSize: 11, marginBottom: 8 },
+  devCodeBanner: {
+    backgroundColor: '#1a1000',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#d97706',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    marginBottom: 4,
+  },
+  devCodeLabel: { fontSize: 11, fontWeight: '700' as const, color: '#d97706', textTransform: 'uppercase' as const, letterSpacing: 0.5 },
+  devCodeValue: { fontSize: 22, fontWeight: '900' as const, color: '#fbbf24', letterSpacing: 6 },
 
   btn: {
     borderRadius: 12,

@@ -18,6 +18,7 @@ export default function LoginScreen() {
   const [resendIn, setResendIn] = useState(0);
   const [pendingToken, setPendingToken] = useState('');
   const [firstName, setFirstName] = useState('');
+  const [devCode, setDevCode] = useState<string | null>(null);
   const resendTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const phoneClean = phone.trim().replace(/\s/g, '');
@@ -45,6 +46,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const res = await api.requestOtp(phoneClean);
+      if (res.devCode) setDevCode(res.devCode);
       setStep('otp');
       setResendIn(60);
       showToast({ message: 'OTP sent!', type: 'success' });
@@ -174,6 +176,12 @@ export default function LoginScreen() {
               </>
             ) : (
               <>
+                {devCode && (
+                  <View style={styles.devCodeBanner}>
+                    <Text style={styles.devCodeLabel}>Dev OTP  </Text>
+                    <Text style={styles.devCodeValue}>{devCode}</Text>
+                  </View>
+                )}
                 <TextInput
                   style={styles.otpInput}
                   value={otp}
@@ -318,4 +326,18 @@ const styles = StyleSheet.create({
 
   legal: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18 },
   legalLink: { color: colors.primary, fontWeight: '600' },
+
+  devCodeBanner: {
+    backgroundColor: '#1c1400',
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: '#d97706',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  devCodeLabel: { fontSize: 11, fontWeight: '700', color: '#d97706', textTransform: 'uppercase', letterSpacing: 0.5 },
+  devCodeValue: { fontSize: 22, fontWeight: '900', color: '#fbbf24', letterSpacing: 6 },
 });

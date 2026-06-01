@@ -22,6 +22,7 @@ export async function createOtp(phone: string) {
 
   if (sms.provider === "dev") {
     console.log(`[DEV OTP] ${phone} → ${code}`);
+    return { sent: true, devCode: code };
   }
 
   return { sent: true };
