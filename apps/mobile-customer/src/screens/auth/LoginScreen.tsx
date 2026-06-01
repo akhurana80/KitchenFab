@@ -137,7 +137,7 @@ export default function LoginScreen() {
                 <TextInput
                   style={styles.nameInput}
                   value={firstName}
-                  onChangeText={setFirstName}
+                  onChangeText={t => setFirstName(t.replace(/[^a-zA-Z\s]/g, ''))}
                   placeholder="Your first name"
                   placeholderTextColor={colors.textMuted}
                   autoFocus
