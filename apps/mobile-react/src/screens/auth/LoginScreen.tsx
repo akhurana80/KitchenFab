@@ -246,27 +246,6 @@ export function LoginScreen() {
           </>
         )}
 
-        {/* Google (collapsed) */}
-        <Pressable style={styles.googleToggle} onPress={() => setShowGoogle(v => !v)}>
-          <Text style={styles.googleToggleText}>{showGoogle ? "− Hide" : "Sign in with Google ID token"}</Text>
-        </Pressable>
-        {showGoogle && (
-          <>
-            <TextInput
-              style={[styles.input, { height: 72, marginTop: 8 }]}
-              value={googleIdToken}
-              onChangeText={setGoogleIdToken}
-              placeholder="Paste Google ID token"
-              placeholderTextColor="#555"
-              multiline
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            <Pressable style={[styles.btn, styles.btnSecondary]} onPress={handleGoogleLogin}>
-              <Text style={styles.btnText}>Sign in with Google</Text>
-            </Pressable>
-          </>
-        )}
 
       </ScrollView>
     </KeyboardAvoidingView>
