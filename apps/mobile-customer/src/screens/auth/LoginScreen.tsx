@@ -139,6 +139,7 @@ export default function LoginScreen() {
                   placeholder="Your first name"
                   placeholderTextColor={colors.textMuted}
                   autoFocus
+                  keyboardType="default"
                   autoCapitalize="words"
                   returnKeyType="done"
                   onSubmitEditing={saveName}
