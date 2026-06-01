@@ -36,7 +36,7 @@ function NavItem({ to, icon, label }: { to: string; icon: string; label: string 
   return (
     <NavLink
       to={to}
-      className={({ isActive }) =>
+      className={({ isActive }: { isActive: boolean }) =>
         `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-all ${
           isActive
             ? 'bg-info/15 text-info'
