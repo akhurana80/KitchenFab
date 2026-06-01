@@ -18,7 +18,7 @@ function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
 
-type PaymentMethod = 'cod' | 'cop' | 'phonepe' | 'paytm' | 'razorpay';
+type PaymentMethod = 'cod' | 'cop' | 'coc' | 'phonepe' | 'paytm' | 'razorpay';
 
 const DELIVERY_FEE = 3900;         // ₹39 — waived on orders ≥ ₹499 (matches backend)
 const FREE_DELIVERY_THRESHOLD = 49900;
@@ -28,14 +28,16 @@ const PLATFORM_FEE_THRESHOLD = 19900;
 const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: string }[] = [
   { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives'      },
   { key: 'cop',      label: 'Cash on Pickup',   icon: '🏪', sub: 'Collect & pay at restaurant' },
+  { key: 'coc',      label: 'Cash at Counter',  icon: '🍽️', sub: 'Pay at the counter when done' },
   { key: 'phonepe',  label: 'PhonePe',          icon: '💜', sub: 'UPI / Wallet'                },
   { key: 'paytm',    label: 'Paytm',            icon: '💙', sub: 'UPI / Wallet'                },
   { key: 'razorpay', label: 'Razorpay',         icon: '💳', sub: 'Card / Net banking'          },
 ];
 
-const DELIVERY_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cop');
-const PICKUP_PAYMENT_METHODS   = PAYMENT_METHODS.filter(m => m.key !== 'cod');
-const DINEIN_PAYMENT_METHODS   = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
+const DELIVERY_PAYMENT_METHODS  = PAYMENT_METHODS.filter(m => m.key !== 'cop' && m.key !== 'coc');
+const PICKUP_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'coc');
+const DINEIN_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop' && m.key !== 'coc');
+const QUICKDINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
@@ -66,7 +68,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [coupon, setCoupon] = useState(appliedCoupon);
   const [couponApplied, setCouponApplied] = useState(!!appliedCoupon);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(
-    isPickup ? 'cop' : isDineIn ? 'phonepe' : 'cod'
+    isPickup ? 'cop' : isDineIn ? 'phonepe' : isQuickDineIn ? 'coc' : 'cod'
   );
   const [loading, setLoading] = useState(false);
   const [confirmation, setConfirmation] = useState<{ orderId: string; isDineIn: boolean; isPickup: boolean } | null>(null);
@@ -88,7 +90,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
-  const availablePaymentMethods = (isDineIn || isQuickDineIn) ? DINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
+  const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
   const dateSlots = useMemo(() => {
     const slots = [{ key: 'asap', label: 'Today', sub: 'ASAP' }];
@@ -179,7 +181,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      if (!isPickup && !isDineIn && !isQuickDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop') {
+      if (!isPickup && !isDineIn && !isQuickDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop' && paymentMethod !== 'coc') {
         try {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
           const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
@@ -466,6 +468,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               ? scheduledAt
                 ? `Book ${selectedTime} Table · Deposit after confirm`
                 : `Request Table · Deposit after confirm`
+              : isQuickDineIn ? `Place Dine Now Order · ${formatCurrency(grandTotal)}`
               : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
               : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
               : `Pay ${formatCurrency(grandTotal)}`}

@@ -616,8 +616,8 @@ restaurantRoutes.post("/orders/:orderId/serve", async (req, res, next) => {
     const { customer_id, total_paise } = result.rows[0];
     sendPushToUser(
       customer_id,
-      "Your food has arrived! 🍽️",
-      `Enjoy your meal! Payment of ₹${Math.round(Number(total_paise) / 100)} has been charged.`,
+      "Your food is being served! 🍽️",
+      `Enjoy your meal — whenever you're ready, please settle ₹${Math.round(Number(total_paise) / 100)} at the counter. Thank you!`,
       { orderId: req.params.orderId, type: "quick_dine_in_served" }
     ).catch(() => {});
 

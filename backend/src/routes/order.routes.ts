@@ -743,10 +743,10 @@ orderRoutes.post("/:id/on-my-way", requireRole("customer"), async (req, res, nex
       if (!order) return { statusCode: 404, body: { error: "Order not found" } };
       if (order.customer_id !== req.user!.id) return { statusCode: 403, body: { error: "Forbidden" } };
       if (order.order_type !== "pickup") return { statusCode: 400, body: { error: "Not a pickup order" } };
-      if (order.status !== "accepted") {
+      if (!["accepted", "preparing", "ready"].includes(order.status)) {
         const msg = order.status === "created"
           ? "Wait for the restaurant to accept your order first"
-          : "Cannot notify — order is already in progress or completed";
+          : "Cannot notify — order is already completed or picked up";
         return { statusCode: 409, body: { error: msg } };
       }
 
