@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
-  StyleSheet, Text, TextInput, View,
+  StyleSheet, Text, TextInput, View, InteractionManager,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { api } from '../../api';
@@ -19,9 +19,18 @@ export default function LoginScreen() {
   const [pendingToken, setPendingToken] = useState('');
   const [firstName, setFirstName] = useState('');
   const resendTimer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const nameInputRef = useRef<TextInput>(null);
 
   const phoneClean = phone.trim().replace(/\s/g, '');
   const phoneValid = phoneClean.length === 10;
+
+  useEffect(() => {
+    if (step !== 'name') return;
+    const task = InteractionManager.runAfterInteractions(() => {
+      setTimeout(() => nameInputRef.current?.focus(), 100);
+    });
+    return () => task.cancel();
+  }, [step]);
 
   useEffect(() => {
     if (resendIn <= 0) {
@@ -134,12 +143,12 @@ export default function LoginScreen() {
             {step === 'name' ? (
               <>
                 <TextInput
+                  ref={nameInputRef}
                   style={styles.nameInput}
                   value={firstName}
                   onChangeText={setFirstName}
                   placeholder="Your first name"
                   placeholderTextColor={colors.textMuted}
-                  autoFocus
                   keyboardType="default"
                   autoCapitalize="words"
                   returnKeyType="done"
