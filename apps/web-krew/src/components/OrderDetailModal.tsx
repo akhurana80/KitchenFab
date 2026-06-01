@@ -52,9 +52,14 @@ export default function OrderDetailModal({ orderId, onClose }: { orderId: string
             <div className="flex justify-between items-start">
               <div>
                 <p className="text-xs text-muted font-mono">#{order.id.slice(-8).toUpperCase()}</p>
-                <p className="text-2xl font-black text-text mt-1">{fmt(order.total_paise)}</p>
-                {order.final_paise && order.final_paise !== order.total_paise && (
-                  <p className="text-sm text-sub">Final: {fmt(order.final_paise)}</p>
+                <p className="text-2xl font-black text-text mt-1">
+                  {fmt(order.final_paise ?? order.total_paise)}
+                </p>
+                {order.discount_paise != null && order.discount_paise > 0 && (
+                  <p className="text-xs text-success mt-0.5">−{fmt(order.discount_paise)} discount applied</p>
+                )}
+                {order.final_paise != null && order.final_paise !== order.total_paise && (
+                  <p className="text-xs text-muted mt-0.5">Subtotal {fmt(order.total_paise)}</p>
                 )}
               </div>
               <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase ${STATUS_COLOR[order.status] ?? 'bg-card text-sub'}`}>
@@ -69,6 +74,9 @@ export default function OrderDetailModal({ orderId, onClose }: { orderId: string
                   {order.order_type === 'quick_dine_in' ? '⚡ Quick Dine-In' : order.order_type.replace(/_/g, ' ')}
                   {order.table_number ? ` · T${order.table_number}` : ''}
                   {order.party_size ? ` · ${order.party_size} guests` : ''}
+                  {order.scheduled_at
+                    ? ` · ${new Date(order.scheduled_at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
+                    : ''}
                 </span>
               </div>
             )}

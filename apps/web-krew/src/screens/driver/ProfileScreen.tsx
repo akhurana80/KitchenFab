@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
@@ -113,6 +113,25 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [onboarding, setOnboarding] = useState<DriverOnboardingApplication | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+
+  async function handleAvatarChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file || !token) return;
+    setAvatarUploading(true);
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = async () => {
+      try {
+        const asset = await api.createAzureBlobAsset(token, file.name, file.type, file.size, reader.result as string) as { url?: string };
+        await api.updateProfile(token, { avatar_url: asset.url ?? null });
+        setProfile(p => p ? { ...p, avatar_url: asset.url ?? null } : p);
+        show('Avatar updated', 'success');
+      } catch (err) { show(err instanceof Error ? err.message : 'Upload failed', 'error'); }
+      finally { setAvatarUploading(false); }
+    };
+  }
 
   useEffect(() => {
     if (!token) return;
@@ -143,12 +162,13 @@ export default function ProfileScreen() {
 
       {/* ── Profile header ─────────────────────────────────────────────────── */}
       <div className="flex flex-col items-center gap-3 pb-2">
-        <Avatar
-          name={name}
-          url={profile?.avatar_url ?? null}
-          size={80}
-          className="ring-4 ring-border"
-        />
+        <button onClick={() => avatarInputRef.current?.click()} className="relative group" title="Change avatar">
+          <Avatar name={name} url={profile?.avatar_url ?? null} size={80} className="ring-4 ring-border" />
+          <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
+            <span className="text-white text-xs font-bold">{avatarUploading ? '…' : '📷'}</span>
+          </div>
+        </button>
+        <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
         <div className="text-center">
           <h1 className="text-xl font-black text-text tracking-tight leading-tight">{name}</h1>
           {profile?.phone && (
