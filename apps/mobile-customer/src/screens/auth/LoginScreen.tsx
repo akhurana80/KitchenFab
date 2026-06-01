@@ -64,13 +64,7 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const res = await api.verifyOtp(phoneClean, otp.trim());
-      const hasName = !!(res.user.name || res.user.first_name);
-      if (!hasName) {
-        setPendingToken(res.token);
-        setStep('name');
-      } else {
-        await login(res.token);
-      }
+      await login(res.token);
     } catch (e) {
       showToast({ message: e instanceof Error ? e.message : 'Invalid OTP', type: 'error' });
     } finally {
