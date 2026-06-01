@@ -115,7 +115,7 @@ export default function LoginScreen() {
           <View style={styles.header}>
             <Text style={styles.logo}>🔥</Text>
             <Text style={styles.brand}>OG</Text>
-            <Text style={styles.tagline}>Food delivery, redefined.</Text>
+            <Text style={styles.tagline}>The original, delivered.</Text>
           </View>
 
           {/* Card */}
