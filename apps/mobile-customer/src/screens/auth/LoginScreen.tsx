@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
+  Keyboard, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -67,7 +67,8 @@ export default function LoginScreen() {
       const hasName = !!(res.user.name || res.user.first_name);
       if (!hasName) {
         setPendingToken(res.token);
-        setStep('name');
+        Keyboard.dismiss();
+        setTimeout(() => setStep('name'), 300);
       } else {
         await login(res.token);
       }
