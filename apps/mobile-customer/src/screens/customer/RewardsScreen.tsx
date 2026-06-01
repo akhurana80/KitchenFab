@@ -514,7 +514,7 @@ export default function RewardsScreen() {
 
   function shareReferral() {
     if (!referralCode) return;
-    Share.share({ message: `Use my referral code ${referralCode} on AmberKitchen and we both get bonus points! 🎉` });
+    Share.share({ message: `Use my referral code ${referralCode} on OG 🔥 and we both get bonus points! 🎉` });
   }
 
   return (

@@ -112,8 +112,8 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.logo}>🍳</Text>
-            <Text style={styles.brand}>AmberKitchen</Text>
+            <Text style={styles.logo}>🔥</Text>
+            <Text style={styles.brand}>OG</Text>
             <Text style={styles.tagline}>Food delivery, redefined.</Text>
           </View>
 

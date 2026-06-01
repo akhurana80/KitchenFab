@@ -331,7 +331,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
         </View>
 
         <View style={styles.appInfo}>
-          <Text style={styles.appName}>AmberKitchen</Text>
+          <Text style={styles.appName}>OG 🔥</Text>
           <Text style={styles.appVersion}>v1.0.0 • Customer App</Text>
         </View>
 
