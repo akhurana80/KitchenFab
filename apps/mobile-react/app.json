@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "MyKitchenOps",
+    "name": "KREW",
     "slug": "amberkitchen-mobile",
     "scheme": "amberkitchen",
     "version": "1.0.0",
@@ -19,9 +19,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.amberkitchen.mobile",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "AmberKitchen uses your location for restaurant distance, delivery ETA, and live driver tracking.",
-        "NSCameraUsageDescription": "AmberKitchen uses camera access for driver selfie verification and onboarding document capture.",
-        "NSPhotoLibraryUsageDescription": "AmberKitchen uses photo library access for driver Aadhaar and selfie uploads."
+        "NSLocationWhenInUseUsageDescription": "KREW uses your location for restaurant distance, delivery ETA, and live driver tracking.",
+        "NSCameraUsageDescription": "KREW uses camera access for driver selfie verification and onboarding document capture.",
+        "NSPhotoLibraryUsageDescription": "KREW uses photo library access for driver Aadhaar and selfie uploads."
       },
       "config": {
         "googleMapsApiKey": ""
