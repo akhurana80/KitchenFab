@@ -121,8 +121,8 @@ export function LoginScreen() {
 
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>MyKitchen</Text>
-          <View style={styles.opsBadge}><Text style={styles.opsBadgeText}>OPS</Text></View>
+          <Text style={styles.title}>KREW</Text>
+          <Text style={{ fontSize: 28 }}>⚙️</Text>
         </View>
         <Text style={styles.subtitle}>Operations platform · Staff sign-in</Text>
 
