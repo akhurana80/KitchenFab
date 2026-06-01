@@ -19,7 +19,6 @@ export default function LoginScreen() {
   const [pendingToken, setPendingToken] = useState('');
   const [firstName, setFirstName] = useState('');
   const resendTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const otpInputRef = useRef<TextInput>(null);
 
   const phoneClean = phone.trim().replace(/\s/g, '');
   const phoneValid = phoneClean.length === 10;
@@ -68,7 +67,6 @@ export default function LoginScreen() {
       const hasName = !!(res.user.name || res.user.first_name);
       if (!hasName) {
         setPendingToken(res.token);
-        otpInputRef.current?.blur();
         setStep('name');
       } else {
         await login(res.token);
@@ -185,7 +183,6 @@ export default function LoginScreen() {
             ) : (
               <>
                 <TextInput
-                  ref={otpInputRef}
                   style={styles.otpInput}
                   value={otp}
                   onChangeText={setOtp}
