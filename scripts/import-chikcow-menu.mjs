@@ -13,7 +13,7 @@
  *   2. Enter OTP from SMS, then rerun:   node scripts/import-chikcow-menu.mjs https://api.yourdomain.com 123456
  */
 
-const PHONE = "9582717179";
+const PHONE = "9111000001";
 const ROLE  = "restaurant";
 
 // All items extracted from the Chik Chow menu PDFs (pages 1 & 2).

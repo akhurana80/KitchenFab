@@ -14,7 +14,7 @@ begin
   select r.id into v_restaurant_id
   from restaurants r
   join users u on u.id = r.owner_id
-  where u.phone = '9582717179'
+  where u.phone = '9111000001'
   limit 1;
 
   if v_restaurant_id is null then
