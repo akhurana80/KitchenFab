@@ -91,6 +91,7 @@ export default function OrdersScreen() {
   const [history, setHistory] = useState<RestaurantOrder[]>([]);
   const [historyPage, setHistoryPage] = useState(1);
   const [historyTotalPages, setHistoryTotalPages] = useState(1);
+  const [historyTotal, setHistoryTotal] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
 
@@ -168,6 +169,7 @@ export default function OrdersScreen() {
       const res: HistoryPage = await api.restaurantOrdersHistory(token, restaurantId, page);
       setHistoryPage(res.page);
       setHistoryTotalPages(res.totalPages);
+      setHistoryTotal(res.total);
       setHistory(prev => append ? [...prev, ...(res.items ?? [])] : (res.items ?? []));
     } catch (e) {
       show(e instanceof Error ? e.message : 'Failed to load history', 'error');
@@ -319,7 +321,6 @@ export default function OrdersScreen() {
     : history.filter(o => o.order_type === historyTypeFilter);
 
   const visibleOrders = tabOrders().sort((a, b) => {
-    // Needs-action first, then by created_at desc
     const aNeedsAction = needsAction(a) ? 0 : 1;
     const bNeedsAction = needsAction(b) ? 0 : 1;
     if (aNeedsAction !== bNeedsAction) return aNeedsAction - bNeedsAction;
@@ -327,6 +328,9 @@ export default function OrdersScreen() {
     const bTime = b.created_at ? new Date(b.created_at).getTime() : 0;
     return bTime - aTime;
   });
+
+  const actionOrders     = visibleOrders.filter(needsAction);
+  const inProgressOrders = visibleOrders.filter(o => !needsAction(o));
 
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
@@ -415,7 +419,7 @@ export default function OrdersScreen() {
                 </button>
               ))}
               <span className="text-xs text-muted ml-1">
-                {history.length} total · showing {filteredHistory.length}
+                {historyTotal} total · showing {filteredHistory.length}
               </span>
             </div>
             <HistoryList
@@ -440,7 +444,32 @@ export default function OrdersScreen() {
               <EmptyState tab={activeTab} />
             ) : (
               <div className="space-y-3">
-                {visibleOrders.map(order => (
+                {actionOrders.map(order => (
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    busy={busyOrderIds.has(order.id)}
+                    prepDropdownOpen={prepDropdownId === order.id}
+                    onAccept={() => handleDecide(order.id, 'accepted')}
+                    onCancel={() => handleDecide(order.id, 'cancelled')}
+                    onStartPreparing={() => handleStartPreparing(order.id)}
+                    onMarkPreparing={() => handleMarkPreparing(order.id)}
+                    onTableConfirm={() => handleTableConfirm(order.id)}
+                    onTableDecline={() => handleTableDecline(order.id)}
+                    onServeAndCharge={() => setServeConfirmId(order.id)}
+                    onSetPrepTime={minutes => handleSetPrepTime(order.id, minutes)}
+                    onMarkReady={() => handleMarkReady(order.id)}
+                    onSendBill={() => setBillOrderId(order.id)}
+                    onViewDetail={() => setDetailOrderId(order.id)}
+                    onTogglePrepDropdown={() =>
+                      setPrepDropdownId(prev => prev === order.id ? null : order.id)
+                    }
+                  />
+                ))}
+                {actionOrders.length > 0 && inProgressOrders.length > 0 && (
+                  <p className="text-xs font-bold text-muted uppercase tracking-wider px-1 pt-1">In Progress</p>
+                )}
+                {inProgressOrders.map(order => (
                   <OrderCard
                     key={order.id}
                     order={order}
