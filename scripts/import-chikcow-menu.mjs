@@ -16,10 +16,10 @@
 const PHONE = "9582717179";
 const ROLE  = "restaurant";
 
-// All items extracted from the Chik Chow menu PDF.
+// All items extracted from the Chik Chow menu PDFs (pages 1 & 2).
 // Prices are in paise (₹1 = 100 paise).
 // For items with Quarter/Half/Full sizing, Half portion price is used.
-// Items where price was not legible (right column: Rice, Chinese) are excluded per owner instruction.
+// Items where price was not legible (right column of page 1: Rice, Chinese Veg/Chicken) are excluded per owner instruction.
 const MENU_ITEMS = [
   // ── TANDOORI ──────────────────────────────────────────────────────────────
   { name: "Tandoori Chicken (Half)", pricePaise: 26000, isVeg: false, cuisineType: "North Indian" },
@@ -104,6 +104,29 @@ const MENU_ITEMS = [
   { name: "Soya Tikka Roll",     pricePaise: 20000, isVeg: true,  cuisineType: "North Indian" },
   { name: "Paneer / Aloo Roll",  pricePaise: 20000, isVeg: true,  cuisineType: "North Indian" },
   { name: "Fish Tikka Roll",     pricePaise: 42000, isVeg: false, cuisineType: "North Indian" },
+
+  // ── CHOUPSEY (page 2) ─────────────────────────────────────────────────────
+  { name: "Vegetable Choupsey",         pricePaise: 31500, isVeg: true,  cuisineType: "Chinese" },
+  { name: "Vegetable Chinese Choupsey", pricePaise: 33600, isVeg: true,  cuisineType: "Chinese" },
+  { name: "Chicken American Choupsey",  pricePaise: 36800, isVeg: false, cuisineType: "Chinese" },
+  { name: "Chicken Chinese Choupsey",   pricePaise: 36800, isVeg: false, cuisineType: "Chinese" },
+  { name: "Chicken Choupsey",           pricePaise: 30000, isVeg: false, cuisineType: "Chinese" },
+
+  // ── CHINESE SOUP (page 2) — veg & non-veg variants ───────────────────────
+  { name: "Manchow Soup (Veg)",         pricePaise: 16800, isVeg: true,  cuisineType: "Chinese" },
+  { name: "Manchow Soup (Non-Veg)",     pricePaise: 20000, isVeg: false, cuisineType: "Chinese" },
+  { name: "Sweet Corn Soup (Veg)",      pricePaise: 16800, isVeg: true,  cuisineType: "Chinese" },
+  { name: "Sweet Corn Soup (Non-Veg)",  pricePaise: 20000, isVeg: false, cuisineType: "Chinese" },
+  { name: "Hot and Sour Soup (Veg)",    pricePaise: 16800, isVeg: true,  cuisineType: "Chinese" },
+  { name: "Hot and Sour Soup (Non-Veg)",pricePaise: 20000, isVeg: false, cuisineType: "Chinese" },
+  { name: "Clear Soup (Veg)",           pricePaise: 16800, isVeg: true,  cuisineType: "Chinese" },
+  { name: "Clear Soup (Non-Veg)",       pricePaise: 20000, isVeg: false, cuisineType: "Chinese" },
+  { name: "Talumein Soup (Veg)",        pricePaise: 16800, isVeg: true,  cuisineType: "Chinese" },
+  { name: "Talumein Soup (Non-Veg)",    pricePaise: 20000, isVeg: false, cuisineType: "Chinese" },
+
+  // ── THALI (page 2) ────────────────────────────────────────────────────────
+  { name: "Veg Thali",                  pricePaise: 26300, isVeg: true,  cuisineType: "North Indian" },
+  { name: "Non-Veg Thali",              pricePaise: 31500, isVeg: false, cuisineType: "North Indian" },
 ];
 
 async function post(url, body, token) {
