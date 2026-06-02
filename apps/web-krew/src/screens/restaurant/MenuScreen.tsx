@@ -223,9 +223,23 @@ export default function MenuScreen() {
     }
   }
 
-  // ── Import from Google Places ──────────────────────────────────────────────
-  function handleImport() {
-    show('Google Places import not available in web yet', 'info');
+  const SAMPLE_ITEMS = [
+    { name: 'Paneer Butter Masala', pricePaise: 28000, isVeg: true,  cuisineType: 'North Indian', description: 'Creamy tomato-based paneer curry' },
+    { name: 'Chicken Biryani',      pricePaise: 35000, isVeg: false, cuisineType: 'Mughlai',      description: 'Aromatic basmati rice with spiced chicken' },
+    { name: 'Masala Dosa',          pricePaise: 18000, isVeg: true,  cuisineType: 'South Indian', description: 'Crispy crepe with spiced potato filling' },
+  ];
+
+  // ── Import sample items ────────────────────────────────────────────────────
+  async function handleImport() {
+    if (!token || !restaurant) return;
+    try {
+      await api.importMenuItems(token, restaurant.id, SAMPLE_ITEMS);
+      const freshMenu = await api.getRestaurantMenu(token, restaurant.id);
+      setItems(freshMenu ?? []);
+      show('Sample items imported', 'success');
+    } catch (e) {
+      show(e instanceof Error ? e.message : 'Import failed', 'error');
+    }
   }
 
   function clearFilters() {

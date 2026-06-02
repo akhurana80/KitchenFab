@@ -9,7 +9,8 @@ import type { RestaurantOrder } from '../../types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
-type Tab = 'all' | 'dine_in' | 'delivery_pickup' | 'history';
+type Tab = 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in' | 'history';
+type HistoryFilter = 'all' | 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
 
 type HistoryPage = {
   items: RestaurantOrder[];
@@ -82,7 +83,8 @@ export default function OrdersScreen() {
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [orders, setOrders] = useState<RestaurantOrder[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<Tab>('all');
+  const [activeTab, setActiveTab] = useState<Tab>('delivery');
+  const [historyTypeFilter, setHistoryTypeFilter] = useState<HistoryFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
 
   // History
@@ -301,17 +303,20 @@ export default function OrdersScreen() {
   }
 
   // ── Filtered lists ───────────────────────────────────────────────────────────
-  const allOrders       = orders;
-  const dineInOrders    = orders.filter(o => isDineIn(o));
-  const deliveryOrders  = orders.filter(o => isDeliveryOrPickup(o));
-  const actionNeeded    = orders.filter(needsAction);
-
   function tabOrders(): RestaurantOrder[] {
-    if (activeTab === 'all')              return allOrders;
-    if (activeTab === 'dine_in')          return dineInOrders;
-    if (activeTab === 'delivery_pickup')  return deliveryOrders;
+    if (activeTab === 'delivery')      return orders.filter(o => o.order_type === 'delivery');
+    if (activeTab === 'pickup')        return orders.filter(o => o.order_type === 'pickup');
+    if (activeTab === 'dine_in')       return orders.filter(o => o.order_type === 'dine_in');
+    if (activeTab === 'quick_dine_in') return orders.filter(o => o.order_type === 'quick_dine_in');
     return [];
   }
+
+  const actionCountByType = (type: string) =>
+    orders.filter(o => o.order_type === type && needsAction(o)).length;
+
+  const filteredHistory = historyTypeFilter === 'all'
+    ? history
+    : history.filter(o => o.order_type === historyTypeFilter);
 
   const visibleOrders = tabOrders().sort((a, b) => {
     // Needs-action first, then by created_at desc
@@ -348,32 +353,36 @@ export default function OrdersScreen() {
         <p className="text-xs text-muted mb-4">Auto-refreshes every 15s</p>
 
         {/* ── Tab Bar ── */}
-        <div className="flex gap-1 border-b border-border">
+        <div className="flex gap-1 border-b border-border overflow-x-auto">
           {(
             [
-              { key: 'all',              label: 'All' },
-              { key: 'dine_in',          label: '⚡ Dine-In' },
-              { key: 'delivery_pickup',  label: 'Delivery & Pickup' },
-              { key: 'history',          label: 'History' },
-            ] as { key: Tab; label: string }[]
-          ).map(tab => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`relative px-4 py-2.5 text-sm font-semibold transition-all whitespace-nowrap ${
-                activeTab === tab.key
-                  ? 'text-warning border-b-2 border-warning -mb-px'
-                  : 'text-sub hover:text-text'
-              }`}
-            >
-              {tab.label}
-              {tab.key === 'all' && actionNeeded.length > 0 && (
-                <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-primary text-white text-[10px] font-black rounded-full">
-                  {actionNeeded.length}
-                </span>
-              )}
-            </button>
-          ))}
+              { key: 'delivery',      label: '🛵 Delivery',   type: 'delivery'      },
+              { key: 'pickup',        label: '🏪 Pickup',     type: 'pickup'        },
+              { key: 'dine_in',       label: '🍽️ Dine-In',   type: 'dine_in'       },
+              { key: 'quick_dine_in', label: '⚡ Quick',      type: 'quick_dine_in' },
+              { key: 'history',       label: '🕐 History',    type: null            },
+            ] as { key: Tab; label: string; type: string | null }[]
+          ).map(tab => {
+            const count = tab.type ? actionCountByType(tab.type) : 0;
+            return (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`relative px-4 py-2.5 text-sm font-semibold transition-all whitespace-nowrap flex-shrink-0 ${
+                  activeTab === tab.key
+                    ? 'text-warning border-b-2 border-warning -mb-px'
+                    : 'text-sub hover:text-text'
+                }`}
+              >
+                {tab.label}
+                {count > 0 && (
+                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-primary text-white text-[10px] font-black rounded-full">
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -382,14 +391,42 @@ export default function OrdersScreen() {
 
         {/* ── History Tab ── */}
         {activeTab === 'history' && (
-          <HistoryList
-            items={history}
-            loading={historyLoading}
-            loadingMore={historyLoadingMore}
-            hasMore={historyPage < historyTotalPages}
-            onLoadMore={() => fetchHistory(historyPage + 1, true)}
-            onViewDetail={setDetailOrderId}
-          />
+          <>
+            <div className="flex gap-1.5 mb-4 flex-wrap items-center">
+              {(
+                [
+                  { key: 'all',           label: 'All'          },
+                  { key: 'delivery',      label: '🛵 Delivery'  },
+                  { key: 'pickup',        label: '🏪 Pickup'    },
+                  { key: 'dine_in',       label: '🍽️ Dine-In'  },
+                  { key: 'quick_dine_in', label: '⚡ Quick'     },
+                ] as { key: HistoryFilter; label: string }[]
+              ).map(f => (
+                <button
+                  key={f.key}
+                  onClick={() => setHistoryTypeFilter(f.key)}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
+                    historyTypeFilter === f.key
+                      ? 'bg-warning/15 text-warning border-warning/40'
+                      : 'border-border text-sub hover:border-muted hover:text-text'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+              <span className="text-xs text-muted ml-1">
+                {history.length} total · showing {filteredHistory.length}
+              </span>
+            </div>
+            <HistoryList
+              items={filteredHistory}
+              loading={historyLoading}
+              loadingMore={historyLoadingMore}
+              hasMore={historyPage < historyTotalPages}
+              onLoadMore={() => fetchHistory(historyPage + 1, true)}
+              onViewDetail={setDetailOrderId}
+            />
+          </>
         )}
 
         {/* ── Live Order Tabs ── */}
@@ -587,14 +624,24 @@ function OrderCard({
             <span className="text-sm text-sub font-medium">{order.customer_name}</span>
           )}
           {order.customer_phone && (
-            <button
-              onClick={() => toWhatsApp(order.customer_phone!, `Hi, your order #${shortId(order.id)} update:`)}
-              className="flex items-center gap-1 text-xs text-green-400 hover:text-green-300 font-semibold transition-colors"
-              title="Open WhatsApp"
-            >
-              <span>💬</span>
-              <span>{order.customer_phone}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <a
+                href={`tel:${order.customer_phone}`}
+                className="flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 font-semibold transition-colors"
+                title="Call customer"
+              >
+                <span>📞</span>
+                <span>Call</span>
+              </a>
+              <button
+                onClick={() => toWhatsApp(order.customer_phone!, `Hi, your order #${shortId(order.id)} update:`)}
+                className="flex items-center gap-1 text-xs text-green-400 hover:text-green-300 font-semibold transition-colors"
+                title="Open WhatsApp"
+              >
+                <span>💬</span>
+                <span>{order.customer_phone}</span>
+              </button>
+            </div>
           )}
         </div>
       )}
@@ -609,14 +656,24 @@ function OrderCard({
                 <span className="text-sm text-sub font-medium">{order.driver_name}</span>
               )}
               {order.driver_phone && (
-                <button
-                  onClick={() => toWhatsApp(order.driver_phone!, `Hi, order #${shortId(order.id)} update:`)}
-                  className="flex items-center gap-1 text-xs text-green-400 hover:text-green-300 font-semibold transition-colors"
-                  title="Open WhatsApp"
-                >
-                  <span>💬</span>
-                  <span>{order.driver_phone}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <a
+                    href={`tel:${order.driver_phone}`}
+                    className="flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 font-semibold transition-colors"
+                    title="Call driver"
+                  >
+                    <span>📞</span>
+                    <span>Call</span>
+                  </a>
+                  <button
+                    onClick={() => toWhatsApp(order.driver_phone!, `Hi, order #${shortId(order.id)} update:`)}
+                    className="flex items-center gap-1 text-xs text-green-400 hover:text-green-300 font-semibold transition-colors"
+                    title="Open WhatsApp"
+                  >
+                    <span>💬</span>
+                    <span>WhatsApp</span>
+                  </button>
+                </div>
               )}
             </div>
           ) : missingDriver ? (
@@ -864,20 +921,25 @@ function HistoryList({
 
 function EmptyState({ tab }: { tab: Tab }) {
   const messages: Record<Tab, { icon: string; title: string; body: string }> = {
-    all: {
-      icon: '📋',
-      title: 'No active orders',
-      body: 'New orders will appear here automatically.',
+    delivery: {
+      icon: '🛵',
+      title: 'No delivery orders',
+      body: 'Delivery orders will appear here automatically.',
+    },
+    pickup: {
+      icon: '🏪',
+      title: 'No pickup orders',
+      body: 'Pickup orders will appear here automatically.',
     },
     dine_in: {
       icon: '🍽️',
       title: 'No dine-in orders',
-      body: 'Dine-in and quick dine-in orders will appear here.',
+      body: 'Dine-in orders will appear here automatically.',
     },
-    delivery_pickup: {
-      icon: '🛵',
-      title: 'No delivery or pickup orders',
-      body: 'Delivery and pickup orders will appear here.',
+    quick_dine_in: {
+      icon: '⚡',
+      title: 'No quick dine-in orders',
+      body: 'Quick dine-in orders will appear here automatically.',
     },
     history: {
       icon: '📋',

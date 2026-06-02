@@ -459,21 +459,37 @@ export default function ProfileScreen() {
             {restaurant.name}
           </h1>
         </div>
-        {/* Approval status badge */}
-        <span
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusBadgeClass(restaurant.approval_status)}`}
-        >
+        {/* Status badges */}
+        <div className="flex items-center gap-2 flex-wrap justify-center">
           <span
-            className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-              restaurant.approval_status === 'approved'
-                ? 'bg-success'
-                : restaurant.approval_status === 'pending'
-                ? 'bg-warning'
-                : 'bg-primary'
-            }`}
-          />
-          {statusLabel(restaurant.approval_status)}
-        </span>
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusBadgeClass(restaurant.approval_status)}`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                restaurant.approval_status === 'approved'
+                  ? 'bg-success'
+                  : restaurant.approval_status === 'pending'
+                  ? 'bg-warning'
+                  : 'bg-primary'
+              }`}
+            />
+            {statusLabel(restaurant.approval_status)}
+          </span>
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusBadgeClass(restaurant.onboarding_status)}`}
+          >
+            <span
+              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                restaurant.onboarding_status === 'approved'
+                  ? 'bg-success'
+                  : restaurant.onboarding_status === 'pending'
+                  ? 'bg-warning'
+                  : 'bg-primary'
+              }`}
+            />
+            {statusLabel(restaurant.onboarding_status)} (onboarding)
+          </span>
+        </div>
       </div>
 
       {/* ── Open / Closed toggle ──────────────────────────────────────────── */}
