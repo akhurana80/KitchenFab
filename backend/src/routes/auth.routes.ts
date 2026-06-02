@@ -21,7 +21,7 @@ authRoutes.post("/otp/verify", async (req, res, next) => {
     const body = z.object({
       phone: z.string().min(8),
       code: z.string().length(6),
-      role: z.enum(["customer", "driver"]).default("customer")
+      role: z.enum(["customer", "driver", "restaurant", "admin", "super_admin", "delivery_admin"]).default("customer")
     }).parse(req.body);
 
     const valid = await verifyOtp(body.phone, body.code);
@@ -139,11 +139,14 @@ async function upsertUser(input: {
     return result.rows[0];
   }
 
+  // New self-registered users can only be customer or driver — staff roles are assigned by admins
+  const safeRole: UserRole = ["customer", "driver"].includes(input.role) ? input.role : "customer";
+
   const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role }>(
     `insert into users (phone, email, name, google_id, role, referral_code)
      values ($1, $2, $3, $4, $5, upper(substring(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
      returning id, phone, email, name, first_name, role`,
-    [input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, input.role]
+    [input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, safeRole]
   );
 
   return result.rows[0];
