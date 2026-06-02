@@ -1,123 +1,215 @@
-# Cloud Kitchen System
+# Kitchen — Food Delivery Platform
 
-## Architecture
-- Microservices (auth, order, payment, dispatch, wallet, analytics)
-- Frontend apps (customer, driver, admin, restaurant)
+A full-stack multi-role food delivery platform for restaurants, drivers, customers, and platform admins. Built with Node.js + PostgreSQL on the backend and three separate frontend apps.
 
-## Goals
-- Scalable food delivery system
-- Micro-zone optimization
-- Real-time tracking
+---
 
-## Instructions for Codex
-- Keep services independent
-- Use TypeScript
-- Maintain Docker compatibility
-- Optimize performance and cost
+## Apps at a Glance
 
-## Added Platform Code
-- Node.js TypeScript backend in `backend/`
-- PostgreSQL schema in `database/schema.sql`
-- OTP and Google authentication API routes
-- Real OTP login through Azure Communication Services and Google Sign-In in the Angular UI
-- Production OTP SMS delivery through Azure Communication Services
-- PhonePe and Paytm payment adapter routes
-- Razorpay payment adapter route alongside PhonePe and Paytm
-- Live order tracking with Socket.IO
-- Google Maps-ready live tracking panel in Angular
-- Push notification plumbing through Firebase Cloud Messaging
-- Angular web push registration with Firebase Cloud Messaging device tokens
-- Angular UI in `apps/angular-ui/`
-- Admin dashboard with platform metrics and recent orders
-- Delivery partner app with available orders, order acceptance, status updates, and live location sharing
-- Driver onboarding system with signup, Aadhaar upload or document URLs, OCR verification status, selfie face-match status, background check, Bank/UPI setup, referrals, and admin approval
-- Place order, edit order before restaurant confirmation, rules-based cancellation, status history, and refund request handling
-- Customer order lifecycle: place order, edit before confirmation, cancel by rules, live tracking, status updates, and refunds
-- Auto-cancel for unaccepted restaurant orders, partial refunds, estimated delivery time, driver contact, and reorder support
-- Role-based access control (RBAC) for customer, driver, restaurant, admin, super admin, and delivery admin roles
-- Super Admin module for restaurant approvals, all orders, user management, Paytm/PhonePe reports, and analytics
-- Restaurant approval system with pending, approved, and rejected states
-- Restaurant Admin module for menu management, order accept/reject, and earnings
-- Menu management with item photos, veg/non-veg flags, cuisine metadata, ratings, and bulk import
-- Customer offers, restaurant ratings/reviews, and support ticket APIs
-- Restaurant onboarding with business details, contact information, compliance IDs, bank reference, and Super Admin approval
-- Separate restaurant panel login in `apps/restaurant-panel/` for restaurant onboarding and operations
-- Google Places API integration for real Delhi NCR and Ghaziabad restaurants with rating filter, names, addresses, photos, and lat/lng
-- Restaurant/menu search by keyword, cuisine, veg/non-veg, minimum rating, max price, distance, and price sorting
-- Trending restaurant ranking with recent order demand, ratings, nearby distance, and delivery ETA predictions
-- AI demand prediction jobs with zone/cuisine/hour forecasts and job history
-- Zone management, SLA settings, campaign management, AI creative tracking, and driver incentives
-- Driver load balancing with capacity scoring and best-driver assignment
-- Wallet system with driver earnings, transaction history, payout requests, and admin payout processing
-- Delivery Admin module for driver assignment and live order tracking
-- Live tracking dashboard for delivery admins with last known driver coordinates and realtime order tracking
-- Real Google Maps route navigation with pickup/dropoff routing, route drawing, and external navigation links
-- ETA loop that records prediction events as live route estimates are refreshed
-- Azure integration event tracking for WhatsApp, email, blob storage, OCR, face verification, Mapbox/OpenStreetMap routing, and missed-call OTP fallback
-- Launch-readiness hardening: request IDs, CORS allow-list, in-memory rate limits, audit logs, DB-backed health checks, webhook signature verification, migration runner, CI workflow, Azure deploy workflow, backup script, and load-test script
-- Azure Container Apps deployment script
-- Versioned `/api/v1` routes while keeping existing `/api` compatibility
-- Idempotent order creation to prevent duplicate orders during payment or network retries
-- Payment webhook replay protection for Paytm, PhonePe, and Razorpay callback processing
-- Migration folder, development seed data, smoke test, operations worker, Dockerfiles, OpenAPI contract, and launch/security runbooks
-- React Native mobile app in `apps/mobile-react/` for iPhone and Android with customer, driver, restaurant, admin, live tracking, payments, wallet, push notification, and operations flows
-- Flutter mobile app in `apps/flutter-mobile/` for iPhone and Android with matching web feature coverage and a full feature demo mode
+| App | Stack | Roles | Path |
+|-----|-------|-------|------|
+| **KREW Mobile** | React Native + Expo 54 | Restaurant, Driver, Customer, Admin | `apps/mobile-react/` |
+| **KREW Web** | React 18 + Vite + Tailwind | Restaurant, Driver, Admin | `apps/web-krew/` |
+| **Flutter Mobile** | Flutter (Dart) | All roles (demo mode) | `apps/flutter-mobile/` |
+| **Angular UI** *(legacy)* | Angular | Admin, Customer | `apps/angular-ui/` |
+| **Backend API** | Node.js + TypeScript + PostgreSQL | — | `backend/` |
 
-## Local Run
-1. Copy `backend/.env.example` to `backend/.env` and fill provider credentials.
-2. Add your Google Maps browser key, Google web client ID, and Firebase web push config to `apps/angular-ui/src/environments/environment.ts`.
-3. Add the same Firebase web config to `apps/angular-ui/src/firebase-messaging-sw.js`.
-4. Start PostgreSQL and backend dependencies:
-   ```bash
-   docker compose -f infra/docker-compose.yml up --build
-   ```
-5. Apply database setup:
-   ```bash
-   npm run db:migrate
-   npm run db:seed
-   ```
-6. Run the Angular UI:
-   ```bash
-   npm install
-   npm run ui:start
-   ```
-7. Run launch-readiness checks:
-   ```bash
-   npm --workspace backend run build
-   npm --workspace apps/angular-ui exec -- tsc -p tsconfig.app.json --noEmit
-   npm run test:smoke
-   npm run test:load
-   npm run db:backup
-   ```
+---
 
-## Launch Docs
-- API contract: `docs/openapi.yaml`
-- Launch runbook: `docs/launch-runbook.md`
-- Security checklist: `docs/security-checklist.md`
-- iOS/Android mobile app: `docs/mobile-app.md`
-- Flutter iOS/Android demo: `docs/flutter-mobile-demo.md`
-- Web/mobile/Flutter parity: `docs/app-feature-parity.md`
+## KREW Mobile (`apps/mobile-react/`)
 
-## Mobile App
+React Native Expo 54 app for **iPhone and Android**. Handles restaurant operations, driver deliveries, customer ordering, and admin oversight.
+
+**Tech:** React Native 0.81 · React 19 · Expo SDK 54 · React Navigation · Socket.io · Expo SecureStore · Firebase Push Notifications
+
+### Restaurant Role
+- **Orders** — 5-tab order board (Delivery / Pickup / Dine-in / Quick Dine-in / History); per-tab action badges; live 15s polling; accept/decline/status-update flow; "In Progress" section separator; customer & driver contact chips with WhatsApp + Call; bill sending with extra charges; prep-time ETA; table confirmation; vibration alerts for new orders
+- **Menu** — Add / edit / delete items; name, price, description, cuisine type, veg/non-veg flag, availability toggle; bulk import via `api.importMenuItems`; bottom-sheet edit modal
+- **Profile** — Restaurant onboarding form (name, address, phone, FSSAI, GST, bank last-4); approval + onboarding status badges; open/closed toggle; earnings summary (orders, gross revenue, estimated payout); avatar picker
+
+### Driver Role
+- **Orders** — Available order list with accept flow; multi-step delivery tracker (Accepted → Picked Up → En Route → Delivered); wallet summary strip; incentive cards with target progress; pulsing dot for active step
+- **Earnings** — Wallet balance; transaction history with credit/debit labels; earnings breakdown
+- **Onboarding** — Aadhaar front/back upload with OCR verification; selfie with face-match; bank account + UPI ID; referral code; multi-step upload progress
+- **Profile** — Driver info, vehicle details, approval status, logout
+
+### Customer Role
+- Home, restaurant discovery, cart, checkout, live order tracking (Google Maps), order history, reorder, push notifications
+
+### Admin / Super Admin / Delivery Admin Roles
+- Dashboard with platform KPIs and order pipeline
+- Global order management, user management, driver approval
+- Restaurant registry and approval workflows
+- Fleet management and driver assignment
+
+---
+
+## KREW Web (`apps/web-krew/`)
+
+Browser-based operations dashboard — same feature set as KREW Mobile for restaurant and driver roles. Built with Vite for fast refresh and Tailwind for the shared dark-theme design system.
+
+**Tech:** React 18.3 · TypeScript · Vite 5.4 · React Router 6 · Tailwind CSS 3.4 · Socket.io-client
+
+### Restaurant Role
+- **Orders** — 5-tab board (Delivery / Pickup / Dine-in / Quick Dine-in / History); action badges; `historyTotal` from server; history type-filter bar; "In Progress" separator; customer + driver call/WhatsApp links; 15s polling
+- **Menu** — Full CRUD; veg/non-veg toggle; cuisine type; availability badge; bulk import sample items
+- **Profile** — Onboarding form with phone/FSSAI/GST/bank validation matching mobile exactly; approval + onboarding status badges; open/closed toggle; earnings card; avatar upload
+
+### Driver Role
+- Orders, Earnings, Onboarding, Profile — feature-for-feature match with mobile app
+
+### Admin / Super Admin / Delivery Admin Roles
+- Dashboard, Users, Orders, Restaurants, Operations (super admin), Fleet (delivery admin), Profile
+
+### Run locally
 ```bash
-npm install
-npm run mobile:start
-npm run mobile:ios
-npm run mobile:android
+cp apps/web-krew/.env.example apps/web-krew/.env
+# Set VITE_API_BASE_URL=http://localhost:8080
+cd apps/web-krew && npm install && npm run dev
 ```
 
-Use `apps/mobile-react/.env.example` to configure the backend URL for simulator, emulator, real device, or Azure.
+---
 
-## Flutter Mobile App
+## Flutter Mobile (`apps/flutter-mobile/`)
+
+Flutter app for **iPhone and Android** with full feature parity and a built-in **Demo tab** that walks through all customer, driver, restaurant, admin, analytics, wallet, payment, tracking, Azure, and marketplace flows without a live backend.
+
 ```bash
 npm run flutter:pub-get
-npm run flutter:ios
-npm run flutter:android
+npm run flutter:ios      # requires iOS Simulator
+npm run flutter:android  # requires Android emulator
 ```
 
-Flutter SDK is required locally. The Flutter app includes a Demo tab that walks through all customer, driver, restaurant, admin, analytics, wallet, payment, tracking, Azure, and marketplace features.
+---
 
-## App Parity Check
+## Backend API (`backend/`)
+
+Node.js + TypeScript REST API with Socket.IO for real-time events.
+
+**Key features:**
+- OTP login (Azure Communication Services SMS) + Google Sign-In
+- Role-based JWT auth (customer, driver, restaurant, admin, super_admin, delivery_admin)
+- PhonePe, Paytm, Razorpay payment adapters with webhook replay protection
+- Idempotent order creation; rules-based cancellation; partial refunds
+- Driver load balancing and best-driver assignment
+- Wallet system: earnings, transactions, payout requests, admin processing
+- AI demand prediction jobs (zone / cuisine / hour forecasts)
+- Google Places API integration for Delhi NCR / Ghaziabad restaurants
+- Restaurant + menu search: keyword, cuisine, veg/non-veg, rating, price, distance
+- Trending restaurant ranking (demand, ratings, distance, ETA)
+- Push notifications via Firebase Cloud Messaging
+- Azure Blob Storage for document / avatar uploads
+- Azure OCR + face verification for driver onboarding
+- Versioned `/api/v1` routes; CORS allow-list; rate limiting; audit logs; health checks
+
+---
+
+## Database (`database/`)
+
+PostgreSQL. Schema and numbered migrations in `database/migrations/`.
+
 ```bash
-npm run check:app-parity
+npm run db:migrate   # run all pending migrations
+npm run db:seed      # load development seed data
+npm run db:backup    # pg_dump to timestamped file
 ```
+
+---
+
+## Design System
+
+All apps share the same dark-theme tokens:
+
+| Token | Value |
+|-------|-------|
+| Background | `#0A0A0A` |
+| Surface / Card | `#141414` |
+| Border | `#1E1E1E` / `#2A2A2A` |
+| Primary (red) | `#FF3B30` |
+| Success (green) | `#34C759` |
+| Warning (amber) | `#FF9F0A` |
+| Info (blue) | `#0A84FF` |
+| Accent (purple) | `#BF5AF2` |
+
+---
+
+## Local Development
+
+### 1. Backend
+```bash
+cp backend/.env.example backend/.env
+# Fill in DATABASE_URL, JWT_SECRET, provider credentials
+docker compose -f infra/docker-compose.yml up --build
+npm run db:migrate
+npm run db:seed
+npm run backend:dev
+```
+
+### 2. KREW Web
+```bash
+cp apps/web-krew/.env.example apps/web-krew/.env
+# Set VITE_API_BASE_URL=http://localhost:8080
+cd apps/web-krew && npm install && npm run dev
+```
+
+### 3. KREW Mobile (React Native)
+```bash
+cp apps/mobile-react/.env.example apps/mobile-react/.env
+# Set EXPO_PUBLIC_API_BASE_URL=http://localhost:8080
+npm run mobile:start    # Expo dev server
+npm run mobile:ios      # iOS Simulator
+npm run mobile:android  # Android Emulator
+```
+
+### 4. Angular UI (legacy)
+```bash
+npm run ui:start
+```
+
+---
+
+## All NPM Scripts
+
+```bash
+npm run backend:dev          # Start backend in watch mode
+npm run backend:build        # TypeScript compile
+npm run backend:worker       # Run background jobs worker
+npm run ui:start             # Angular UI dev server
+npm run mobile:start         # KREW Mobile — Expo dev server
+npm run mobile:ios           # KREW Mobile — iOS Simulator
+npm run mobile:android       # KREW Mobile — Android Emulator
+npm run flutter:ios          # Flutter — iOS Simulator
+npm run flutter:android      # Flutter — Android Emulator
+npm run db:migrate           # Apply pending DB migrations
+npm run db:seed              # Seed dev data
+npm run db:backup            # Postgres backup
+npm run test:smoke           # Backend smoke tests
+npm run test:load            # Load test (k6)
+npm run check:app-parity     # Mobile vs web feature parity report
+```
+
+---
+
+## Deployment
+
+CI/CD via GitHub Actions → Azure Container Apps (backend) + Azure Static Web Apps (Angular UI).
+
+Workflows in `.github/workflows/`:
+- `ci.yml` — build + type-check on every push to main
+- `azure-deploy.yml` — deploy backend Docker image + Angular static site on push to main
+- `flutter-android-apk.yml` — build Flutter Android APK
+
+Environment secrets required: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_CONTAINER_REGISTRY`, `DATABASE_URL`, `JWT_SECRET`, payment provider keys.
+
+---
+
+## Docs
+
+| Doc | Path |
+|-----|------|
+| API contract (OpenAPI) | `docs/openapi.yaml` |
+| Launch runbook | `docs/launch-runbook.md` |
+| Security checklist | `docs/security-checklist.md` |
+| Mobile app guide | `docs/mobile-app.md` |
+| Flutter demo guide | `docs/flutter-mobile-demo.md` |
+| App feature parity | `docs/app-feature-parity.md` |
