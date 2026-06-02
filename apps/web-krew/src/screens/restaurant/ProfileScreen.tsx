@@ -122,8 +122,19 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
     if (!form.name.trim())        { show('Restaurant name is required', 'error'); return; }
     if (!form.address.trim())     { show('Address is required', 'error'); return; }
     if (!form.contactName.trim()) { show('Contact name is required', 'error'); return; }
-    if (!form.contactPhone.trim()){ show('Contact phone is required', 'error'); return; }
+    const phoneDigits = form.contactPhone.replace(/\D/g, '');
+    if (!phoneDigits)              { show('Contact phone is required', 'error'); return; }
+    if (phoneDigits.length !== 10) { show('Enter a valid 10-digit phone number', 'error'); return; }
     if (!form.cuisineType.trim()) { show('Cuisine type is required', 'error'); return; }
+    if (form.fssaiLicense.trim() && form.fssaiLicense.trim().length !== 14) {
+      show('FSSAI license must be 14 digits', 'error'); return;
+    }
+    if (form.gstNumber.trim() && form.gstNumber.trim().length !== 15) {
+      show('GST number must be 15 characters', 'error'); return;
+    }
+    if (form.bankAccountLast4.trim() && form.bankAccountLast4.trim().length !== 4) {
+      show('Bank account last 4 must be exactly 4 digits', 'error'); return;
+    }
 
     setSubmitting(true);
     try {
@@ -131,7 +142,7 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
         name: form.name.trim(),
         address: form.address.trim(),
         contactName: form.contactName.trim(),
-        contactPhone: form.contactPhone.trim(),
+        contactPhone: phoneDigits,
         cuisineType: form.cuisineType.trim(),
         ...(form.fssaiLicense.trim() ? { fssaiLicense: form.fssaiLicense.trim() } : {}),
         ...(form.gstNumber.trim() ? { gstNumber: form.gstNumber.trim() } : {}),
