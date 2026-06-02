@@ -2,851 +2,1110 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
-<title>Kitchen Platform — User Help Guide</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Kitchen Platform — Investment Overview</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 
-  :root {
-    --red:    #E8372A;
-    --red-lt: #FDF1F0;
-    --red-md: #FDDAD8;
-    --amber:  #F59E0B;
-    --green:  #16A34A;
-    --blue:   #2563EB;
-    --purple: #7C3AED;
-    --ink:    #111827;
-    --ink2:   #374151;
-    --ink3:   #6B7280;
-    --rule:   #E5E7EB;
-    --bg:     #F9FAFB;
-    --white:  #FFFFFF;
-  }
+:root {
+  --ink:      #0A0F1E;
+  --ink2:     #1E2640;
+  --ink3:     #4B5268;
+  --ink4:     #8A91A8;
+  --rule:     #E4E7F0;
+  --bg:       #F7F8FC;
+  --white:    #FFFFFF;
+  --red:      #E03528;
+  --red-dark: #B02117;
+  --red-lt:   #FEF1F0;
+  --amber:    #D97706;
+  --amber-lt: #FFFBEB;
+  --green:    #0D9448;
+  --green-lt: #F0FDF4;
+  --blue:     #1D4ED8;
+  --blue-lt:  #EFF6FF;
+  --purple:   #6D28D9;
+}
 
-  * { margin:0; padding:0; box-sizing:border-box; }
+*{margin:0;padding:0;box-sizing:border-box;}
 
-  body {
-    font-family: 'Inter', -apple-system, sans-serif;
-    color: var(--ink);
-    background: var(--white);
-    font-size: 10.5pt;
-    line-height: 1.65;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
+body{
+  font-family:'Inter',system-ui,sans-serif;
+  color:var(--ink);
+  background:var(--white);
+  font-size:10pt;
+  line-height:1.6;
+  -webkit-print-color-adjust:exact;
+  print-color-adjust:exact;
+}
 
-  /* ── PAGE BREAKS ── */
-  .page-break { page-break-after: always; break-after: page; }
-  .no-break   { page-break-inside: avoid; break-inside: avoid; }
+/* ── PRINT ── */
+@page{size:A4;margin:0;}
+@page:first{margin:0;}
+.pb{page-break-after:always;break-after:page;}
+.nob{page-break-inside:avoid;break-inside:avoid;}
 
-  /* ── COVER ── */
-  .cover {
-    height: 100vh; min-height: 800px;
-    display: flex; flex-direction: column;
-    background: linear-gradient(150deg, #1a0505 0%, #3d0e0e 40%, #1a0505 100%);
-    color: white;
-    padding: 80px 72px;
-    position: relative;
-    overflow: hidden;
-  }
-  .cover::before {
-    content:'';
-    position:absolute; top:-100px; right:-100px;
-    width:600px; height:600px;
-    background: radial-gradient(circle, rgba(232,55,42,0.25) 0%, transparent 70%);
-    border-radius:50%;
-  }
-  .cover::after {
-    content:'';
-    position:absolute; bottom:-80px; left:-80px;
-    width:400px; height:400px;
-    background: radial-gradient(circle, rgba(245,158,11,0.12) 0%, transparent 70%);
-    border-radius:50%;
-  }
-  .cover-badge {
-    display:inline-block;
-    background: rgba(232,55,42,0.9);
-    color:#fff; font-size:8pt; font-weight:700;
-    letter-spacing:2px; text-transform:uppercase;
-    padding:5px 14px; border-radius:20px; margin-bottom:48px;
-  }
-  .cover h1 { font-size:52pt; font-weight:900; line-height:1.05; letter-spacing:-2px; margin-bottom:16px; }
-  .cover h1 span { color:#F59E0B; }
-  .cover-sub { font-size:15pt; color:rgba(255,255,255,0.7); font-weight:300; margin-bottom:56px; max-width:480px; line-height:1.5; }
-  .cover-roles { display:flex; gap:16px; flex-wrap:wrap; margin-bottom:auto; }
-  .cover-role {
-    background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15);
-    border-radius:10px; padding:14px 20px;
-    display:flex; align-items:center; gap:10px;
-  }
-  .cover-role-emoji { font-size:22pt; }
-  .cover-role-text { }
-  .cover-role-title { font-size:11pt; font-weight:700; color:#fff; }
-  .cover-role-desc  { font-size:8.5pt; color:rgba(255,255,255,0.55); }
-  .cover-footer {
-    margin-top:64px; padding-top:24px; border-top:1px solid rgba(255,255,255,0.1);
-    display:flex; justify-content:space-between; align-items:flex-end;
-  }
-  .cover-footer-left { font-size:8.5pt; color:rgba(255,255,255,0.4); }
-  .cover-footer-right { font-size:8.5pt; color:rgba(255,255,255,0.4); text-align:right; }
+/* ══════════════════════════════════════
+   COVER
+══════════════════════════════════════ */
+.cover{
+  width:100%;height:100vh;min-height:792px;
+  background:#060C1F;
+  position:relative;overflow:hidden;
+  display:flex;flex-direction:column;
+  padding:64px 72px;
+  color:#fff;
+}
 
-  /* ── TOC ── */
-  .toc { padding: 72px; }
-  .toc h2 { font-size:24pt; font-weight:800; margin-bottom:40px; letter-spacing:-0.5px; }
-  .toc-section { margin-bottom:32px; }
-  .toc-section-title {
-    font-size:9pt; font-weight:700; text-transform:uppercase; letter-spacing:1.5px;
-    color:var(--ink3); margin-bottom:10px; padding-bottom:6px;
-    border-bottom:1px solid var(--rule);
-  }
-  .toc-item {
-    display:flex; align-items:center; justify-content:space-between;
-    padding:6px 0; border-bottom:1px dotted #E5E7EB;
-  }
-  .toc-item-left { display:flex; align-items:center; gap:10px; }
-  .toc-emoji { font-size:13pt; width:24px; text-align:center; }
-  .toc-label { font-size:10.5pt; font-weight:500; color:var(--ink); }
-  .toc-page  { font-size:9pt; color:var(--ink3); }
+/* Grid lines */
+.cover-grid{
+  position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+  background-size:48px 48px;
+}
 
-  /* ── SECTION HEADER ── */
-  .section-header {
-    padding: 56px 72px 40px;
-    border-bottom: 3px solid var(--rule);
-    margin-bottom: 0;
-  }
-  .section-eyebrow {
-    font-size:8pt; font-weight:700; text-transform:uppercase; letter-spacing:2px;
-    margin-bottom:10px;
-  }
-  .section-header h2 { font-size:28pt; font-weight:900; letter-spacing:-1px; margin-bottom:10px; }
-  .section-header p  { font-size:11pt; color:var(--ink2); max-width:560px; line-height:1.6; }
+/* Glow orbs */
+.orb1{position:absolute;top:-120px;right:-80px;width:560px;height:560px;border-radius:50%;background:radial-gradient(circle,rgba(224,53,40,0.22) 0%,transparent 65%);}
+.orb2{position:absolute;bottom:-100px;left:200px;width:480px;height:480px;border-radius:50%;background:radial-gradient(circle,rgba(29,78,216,0.14) 0%,transparent 65%);}
+.orb3{position:absolute;top:40%;left:-60px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(109,40,217,0.1) 0%,transparent 65%);}
 
-  /* ── CONTENT AREA ── */
-  .content { padding: 40px 72px; }
+.cover-content{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;}
 
-  /* ── TOPIC BLOCK ── */
-  .topic { margin-bottom:36px; }
-  .topic-title {
-    font-size:14pt; font-weight:800; margin-bottom:14px;
-    display:flex; align-items:center; gap:10px;
-  }
-  .topic-title-emoji { font-size:16pt; }
-  .topic p { font-size:10.5pt; color:var(--ink2); margin-bottom:12px; line-height:1.65; }
+.cover-eyebrow{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(224,53,40,0.18);border:1px solid rgba(224,53,40,0.4);
+  color:rgba(255,255,255,0.9);font-size:8pt;font-weight:600;letter-spacing:2px;text-transform:uppercase;
+  padding:5px 14px;border-radius:4px;margin-bottom:44px;width:fit-content;
+}
+.cover-eyebrow span{display:inline-block;width:6px;height:6px;background:#E03528;border-radius:50%;}
 
-  /* ── FEATURE LIST ── */
-  .feature-list { list-style:none; margin-bottom:14px; }
-  .feature-list li {
-    display:flex; gap:10px; padding:5px 0;
-    font-size:10pt; color:var(--ink2); align-items:flex-start;
-    border-bottom:1px solid #F3F4F6;
-  }
-  .feature-list li:last-child { border-bottom:none; }
-  .feature-list li::before { content:'→'; color:var(--red); font-weight:700; flex-shrink:0; margin-top:1px; }
+.cover-headline{font-size:54pt;font-weight:800;line-height:0.95;letter-spacing:-2.5px;margin-bottom:20px;}
+.cover-headline em{font-style:normal;color:#E03528;}
 
-  /* ── INFO CARDS ── */
-  .card-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:24px; }
-  .card-grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:24px; }
-  .card {
-    background:var(--bg); border:1px solid var(--rule); border-radius:10px;
-    padding:16px; page-break-inside:avoid;
-  }
-  .card-icon  { font-size:20pt; margin-bottom:8px; }
-  .card-title { font-size:10pt; font-weight:700; margin-bottom:4px; color:var(--ink); }
-  .card-body  { font-size:9.5pt; color:var(--ink2); line-height:1.55; }
+.cover-sub{font-size:13pt;color:rgba(255,255,255,0.55);font-weight:300;line-height:1.55;max-width:520px;margin-bottom:48px;}
 
-  /* ── TIER TABLE ── */
-  .tier-table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:9.5pt; }
-  .tier-table th {
-    background:var(--ink); color:#fff; padding:8px 12px; text-align:left;
-    font-size:8.5pt; font-weight:700; text-transform:uppercase; letter-spacing:0.5px;
-  }
-  .tier-table th:first-child { border-radius:6px 0 0 0; }
-  .tier-table th:last-child  { border-radius:0 6px 0 0; }
-  .tier-table td { padding:9px 12px; border-bottom:1px solid var(--rule); vertical-align:top; }
-  .tier-table tr:last-child td { border-bottom:none; }
-  .tier-table tr:nth-child(even) td { background:#FAFAFA; }
-  .tier-bronze  { color:#92400E; font-weight:700; }
-  .tier-silver  { color:#6B7280; font-weight:700; }
-  .tier-gold    { color:#B45309; font-weight:700; }
-  .tier-plat    { color:#0891B2; font-weight:700; }
+/* Stats row */
+.cover-stats{display:flex;gap:0;margin-bottom:auto;}
+.cover-stat{
+  padding:20px 28px;border-left:1px solid rgba(255,255,255,0.08);
+  display:flex;flex-direction:column;gap:4px;
+}
+.cover-stat:first-child{padding-left:0;border-left:none;}
+.cover-stat-val{font-size:26pt;font-weight:800;color:#fff;letter-spacing:-1px;}
+.cover-stat-val span{font-size:16pt;color:#E03528;}
+.cover-stat-lbl{font-size:8pt;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:1.2px;font-weight:500;}
 
-  /* ── REDEEM TABLE ── */
-  .redeem-table { width:100%; border-collapse:collapse; margin-bottom:24px; font-size:9.5pt; }
-  .redeem-table th {
-    background:#F3F4F6; color:var(--ink); padding:8px 12px;
-    text-align:left; font-size:8.5pt; font-weight:700; border-bottom:2px solid var(--rule);
-  }
-  .redeem-table td { padding:8px 12px; border-bottom:1px solid var(--rule); }
-  .redeem-table tr:last-child td { border-bottom:none; }
-  .pts-badge {
-    display:inline-block; background:var(--red-lt); color:var(--red);
-    font-weight:700; font-size:8.5pt; padding:2px 8px; border-radius:20px;
-  }
+/* Role pills */
+.cover-roles{display:flex;gap:10px;flex-wrap:wrap;margin-top:40px;}
+.cover-role{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);
+  border-radius:40px;padding:8px 16px;
+}
+.cover-role em{font-style:normal;font-size:13pt;}
+.cover-role span{font-size:9pt;font-weight:600;color:rgba(255,255,255,0.8);}
 
-  /* ── PROCESS STEPS ── */
-  .steps { counter-reset:step; margin-bottom:24px; }
-  .step {
-    display:flex; gap:14px; margin-bottom:14px; align-items:flex-start;
-    page-break-inside:avoid;
-  }
-  .step-num {
-    counter-increment:step;
-    min-width:28px; height:28px; border-radius:50%;
-    background:var(--red); color:#fff;
-    font-size:9pt; font-weight:800;
-    display:flex; align-items:center; justify-content:center;
-    flex-shrink:0; margin-top:2px;
-  }
-  .step-content { flex:1; }
-  .step-title { font-size:10.5pt; font-weight:700; margin-bottom:3px; }
-  .step-desc  { font-size:9.5pt; color:var(--ink2); line-height:1.55; }
+.cover-footer{
+  position:relative;z-index:2;
+  display:flex;justify-content:space-between;align-items:flex-end;
+  padding-top:24px;border-top:1px solid rgba(255,255,255,0.07);
+  margin-top:40px;
+}
+.cover-footer-l{font-size:8pt;color:rgba(255,255,255,0.25);line-height:1.8;}
+.cover-footer-r{font-size:8pt;color:rgba(255,255,255,0.25);text-align:right;line-height:1.8;}
 
-  /* ── STATUS FLOW ── */
-  .status-flow { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:20px; align-items:center; }
-  .status-chip {
-    background:var(--bg); border:1px solid var(--rule); border-radius:20px;
-    padding:4px 12px; font-size:8.5pt; font-weight:600; color:var(--ink2);
-  }
-  .status-arrow { color:var(--red); font-weight:700; font-size:10pt; }
+/* ══════════════════════════════════════
+   SECTION DIVIDER PAGE
+══════════════════════════════════════ */
+.divider-page{
+  width:100%;height:100vh;min-height:792px;
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+}
+.divider-page.red  {background:#E03528;}
+.divider-page.navy {background:#0A1628;}
+.divider-page.dark {background:#0F172A;}
 
-  /* ── HIGHLIGHT BOX ── */
-  .highlight {
-    border-left:3px solid var(--red); background:var(--red-lt);
-    padding:12px 16px; border-radius:0 8px 8px 0;
-    margin-bottom:20px; font-size:9.5pt; line-height:1.6; color:var(--ink2);
-  }
-  .highlight strong { color:var(--ink); }
-  .tip {
-    border-left:3px solid var(--amber); background:#FFFBEB;
-    padding:12px 16px; border-radius:0 8px 8px 0;
-    margin-bottom:20px; font-size:9.5pt; line-height:1.6; color:#92400E;
-  }
-  .tip strong { color:#78350F; }
+.divider-content{position:relative;z-index:2;text-align:center;padding:60px;}
+.divider-num{font-size:120pt;font-weight:900;color:rgba(255,255,255,0.06);line-height:1;position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);letter-spacing:-8px;user-select:none;}
+.divider-emoji{font-size:64pt;margin-bottom:24px;display:block;}
+.divider-label{font-size:9pt;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,0.45);margin-bottom:12px;}
+.divider-title{font-size:40pt;font-weight:900;color:#fff;letter-spacing:-1.5px;line-height:1.05;margin-bottom:16px;}
+.divider-sub{font-size:12pt;color:rgba(255,255,255,0.5);max-width:440px;margin:0 auto;line-height:1.55;}
 
-  /* ── FEE TABLE ── */
-  .fee-table { width:100%; border-collapse:collapse; font-size:9.5pt; margin-bottom:20px; }
-  .fee-table td { padding:8px 12px; border-bottom:1px solid var(--rule); }
-  .fee-table td:last-child { text-align:right; font-weight:600; }
-  .fee-table .fee-free { color:var(--green); font-weight:700; }
+/* ══════════════════════════════════════
+   CONTENT PAGES
+══════════════════════════════════════ */
+.page{
+  min-height:100vh;
+  padding:56px 72px;
+  position:relative;
+}
 
-  /* ── DIVIDER ── */
-  hr { border:none; border-top:1px solid var(--rule); margin:28px 0; }
+/* Running header */
+.rh{
+  display:flex;justify-content:space-between;align-items:center;
+  padding-bottom:20px;margin-bottom:36px;
+  border-bottom:1px solid var(--rule);
+}
+.rh-left{font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--ink4);}
+.rh-right{font-size:7.5pt;color:var(--ink4);}
 
-  /* ── FOOTER ── */
-  @page {
-    margin: 20mm 18mm;
-    @bottom-center {
-      content: "Kitchen Platform — User Help Guide";
-      font-size: 8pt; color: #9CA3AF;
-    }
-    @bottom-right { content: counter(page); font-size: 8pt; color: #9CA3AF; }
-  }
+/* Section intro */
+.intro{margin-bottom:40px;}
+.intro h2{font-size:26pt;font-weight:800;letter-spacing:-1px;margin-bottom:10px;line-height:1.1;}
+.intro p{font-size:11pt;color:var(--ink3);max-width:580px;line-height:1.65;}
+
+/* ── METRIC STRIP ── */
+.metric-strip{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  border:1px solid var(--rule);border-radius:12px;
+  overflow:hidden;margin-bottom:36px;
+}
+.metric{
+  padding:22px 20px;border-right:1px solid var(--rule);
+  background:var(--white);
+}
+.metric:last-child{border-right:none;}
+.metric-val{font-size:22pt;font-weight:800;color:var(--ink);letter-spacing:-1px;margin-bottom:2px;}
+.metric-val sup{font-size:12pt;font-weight:700;vertical-align:super;letter-spacing:0;}
+.metric-lbl{font-size:8pt;color:var(--ink4);text-transform:uppercase;letter-spacing:1px;font-weight:600;}
+.metric-sub{font-size:8pt;color:var(--green);font-weight:600;margin-top:4px;}
+
+/* ── TOPIC ── */
+.topic{margin-bottom:40px;}
+.topic-head{
+  display:flex;align-items:center;gap:12px;
+  margin-bottom:18px;padding-bottom:12px;
+  border-bottom:2px solid var(--rule);
+}
+.topic-icon{
+  width:36px;height:36px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17pt;flex-shrink:0;
+}
+.topic-icon.red    {background:var(--red-lt);}
+.topic-icon.amber  {background:var(--amber-lt);}
+.topic-icon.green  {background:var(--green-lt);}
+.topic-icon.blue   {background:var(--blue-lt);}
+.topic-title{font-size:13pt;font-weight:800;color:var(--ink);letter-spacing:-0.3px;}
+.topic-subtitle{font-size:9pt;color:var(--ink4);margin-top:2px;}
+
+/* ── STEP LIST ── */
+.steps{counter-reset:s;margin-bottom:20px;}
+.step{
+  display:flex;gap:16px;margin-bottom:14px;
+  padding-bottom:14px;border-bottom:1px solid var(--rule);
+}
+.step:last-child{border-bottom:none;margin-bottom:0;}
+.step-n{
+  counter-increment:s;
+  min-width:30px;height:30px;border-radius:50%;
+  background:var(--ink);color:#fff;
+  font-size:9pt;font-weight:800;
+  display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;margin-top:1px;
+}
+.step-body{}
+.step-t{font-size:10.5pt;font-weight:700;color:var(--ink);margin-bottom:3px;}
+.step-d{font-size:9.5pt;color:var(--ink3);line-height:1.55;}
+
+/* ── BULLETS ── */
+.blist{list-style:none;margin-bottom:18px;}
+.blist li{
+  display:flex;gap:10px;padding:6px 0;
+  font-size:9.5pt;color:var(--ink2);
+  border-bottom:1px solid #F3F4F6;
+  align-items:flex-start;line-height:1.55;
+}
+.blist li:last-child{border-bottom:none;}
+.blist li::before{content:'';flex-shrink:0;margin-top:7px;width:5px;height:5px;border-radius:50%;background:var(--red);}
+
+/* ── CARDS ── */
+.cards-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;}
+.cards-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:24px;}
+.cards-4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;margin-bottom:24px;}
+
+.card{
+  border:1px solid var(--rule);border-radius:10px;
+  padding:18px;background:var(--white);
+}
+.card-ico{font-size:22pt;margin-bottom:10px;}
+.card-t{font-size:10pt;font-weight:700;color:var(--ink);margin-bottom:5px;}
+.card-d{font-size:9pt;color:var(--ink3);line-height:1.55;}
+.card.accent-red{border-top:3px solid var(--red);}
+.card.accent-amber{border-top:3px solid var(--amber);}
+.card.accent-green{border-top:3px solid var(--green);}
+.card.accent-blue{border-top:3px solid var(--blue);}
+
+/* ── TABLES ── */
+.tbl{width:100%;border-collapse:collapse;margin-bottom:24px;font-size:9.5pt;}
+.tbl thead th{
+  background:var(--ink);color:#fff;
+  padding:9px 14px;text-align:left;
+  font-size:8pt;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;
+}
+.tbl thead th:first-child{border-radius:6px 0 0 0;}
+.tbl thead th:last-child {border-radius:0 6px 0 0;}
+.tbl tbody td{padding:9px 14px;border-bottom:1px solid var(--rule);color:var(--ink2);vertical-align:top;}
+.tbl tbody tr:last-child td{border-bottom:none;}
+.tbl tbody tr:hover td{background:#FAFBFF;}
+
+/* ── TIER TABLE ── */
+.tier-row-b td:first-child{color:#92400E;font-weight:700;}
+.tier-row-s td:first-child{color:#52525B;font-weight:700;}
+.tier-row-g td:first-child{color:#B45309;font-weight:700;}
+.tier-row-p td:first-child{color:#0369A1;font-weight:700;}
+
+/* ── STATUS FLOW ── */
+.flow{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:18px;}
+.flow-chip{
+  background:var(--bg);border:1px solid var(--rule);
+  border-radius:20px;padding:4px 12px;
+  font-size:8.5pt;font-weight:600;color:var(--ink3);
+}
+.flow-chip.done{background:#F0FDF4;border-color:#86EFAC;color:var(--green);}
+.flow-arr{color:var(--ink4);font-size:10pt;font-weight:300;margin:0 2px;}
+
+/* ── CALLOUT BOXES ── */
+.callout{
+  border-radius:10px;padding:16px 20px;
+  margin-bottom:20px;font-size:9.5pt;line-height:1.6;
+}
+.callout.red   {background:var(--red-lt);border-left:4px solid var(--red);color:#7F1D1D;}
+.callout.amber {background:var(--amber-lt);border-left:4px solid var(--amber);color:#78350F;}
+.callout.green {background:var(--green-lt);border-left:4px solid var(--green);color:#14532D;}
+.callout.blue  {background:var(--blue-lt);border-left:4px solid var(--blue);color:#1E3A8A;}
+.callout strong{font-weight:800;}
+
+/* ── BADGE ── */
+.badge{
+  display:inline-flex;align-items:center;gap:5px;
+  border-radius:20px;padding:3px 10px;
+  font-size:8pt;font-weight:700;letter-spacing:0.3px;
+}
+.badge.red   {background:var(--red-lt);color:var(--red);}
+.badge.green {background:var(--green-lt);color:var(--green);}
+.badge.amber {background:var(--amber-lt);color:var(--amber);}
+.badge.blue  {background:var(--blue-lt);color:var(--blue);}
+
+/* ── REVENUE MODEL ── */
+.rev-strip{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:32px;
+}
+.rev-card{
+  border-radius:12px;padding:22px 20px;
+  color:#fff;position:relative;overflow:hidden;
+}
+.rev-card.c1{background:linear-gradient(135deg,#E03528,#B02117);}
+.rev-card.c2{background:linear-gradient(135deg,#1D4ED8,#1E3A8A);}
+.rev-card.c3{background:linear-gradient(135deg,#0D9448,#065F46);}
+.rev-card::after{
+  content:'';position:absolute;right:-20px;bottom:-20px;
+  width:100px;height:100px;border-radius:50%;
+  background:rgba(255,255,255,0.07);
+}
+.rev-card-icon{font-size:22pt;margin-bottom:12px;}
+.rev-card-title{font-size:11pt;font-weight:800;margin-bottom:6px;}
+.rev-card-val{font-size:18pt;font-weight:900;letter-spacing:-0.5px;margin-bottom:8px;}
+.rev-card-desc{font-size:8.5pt;color:rgba(255,255,255,0.7);line-height:1.5;}
+
+/* ── PYRAMID ── */
+.pyramid{margin:0 auto 28px;max-width:440px;text-align:center;}
+.pyr-row{
+  margin:0 auto 4px;border-radius:6px;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 16px;color:#fff;font-size:9pt;font-weight:700;
+}
+.pyr-row:nth-child(1){width:100%;background:#0C4A6E;}  /* platinum */
+.pyr-row:nth-child(2){width:80%;background:#1D4ED8;}   /* gold */
+.pyr-row:nth-child(3){width:63%;background:#15803D;}   /* silver */
+.pyr-row:nth-child(4){width:46%;background:#6D28D9;}   /* bronze */
+.pyr-label{letter-spacing:0.5px;}
+.pyr-pts{font-size:8pt;opacity:0.8;}
+
+/* ── REDEEM GRID ── */
+.redeem-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:28px;
+}
+.redeem-item{
+  border:1px solid var(--rule);border-radius:10px;
+  padding:14px 12px;text-align:center;background:var(--bg);
+}
+.redeem-item-ico{font-size:18pt;margin-bottom:6px;}
+.redeem-item-pts{
+  font-size:9pt;font-weight:800;color:var(--red);
+  background:var(--red-lt);border-radius:20px;padding:2px 8px;
+  display:inline-block;margin-bottom:5px;
+}
+.redeem-item-lbl{font-size:8.5pt;font-weight:700;color:var(--ink);margin-bottom:2px;}
+.redeem-item-sub{font-size:7.5pt;color:var(--ink4);}
+
+/* ── TECH STACK ── */
+.tech-grid{
+  display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:28px;
+}
+.tech-item{
+  display:flex;gap:14px;align-items:flex-start;
+  border:1px solid var(--rule);border-radius:10px;padding:16px;
+}
+.tech-ico{
+  width:40px;height:40px;border-radius:8px;
+  background:var(--ink);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17pt;flex-shrink:0;
+}
+.tech-body{}
+.tech-name{font-size:10pt;font-weight:800;color:var(--ink);margin-bottom:3px;}
+.tech-desc{font-size:9pt;color:var(--ink3);line-height:1.5;}
+
+/* ── DIVIDER LINE ── */
+hr{border:none;border-top:1px solid var(--rule);margin:28px 0;}
+
+/* ── COMPETITIVE TABLE ── */
+.comp-tbl{width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:24px;}
+.comp-tbl th{padding:10px 14px;background:var(--ink);color:#fff;font-size:8pt;text-transform:uppercase;letter-spacing:0.5px;text-align:center;}
+.comp-tbl th:first-child{text-align:left;}
+.comp-tbl td{padding:9px 14px;border-bottom:1px solid var(--rule);text-align:center;}
+.comp-tbl td:first-child{text-align:left;font-weight:600;color:var(--ink);}
+.comp-tbl .us{background:#FEF1F0;color:var(--red);font-weight:800;}
+.comp-tbl .y{color:var(--green);}
+.comp-tbl .n{color:#D1D5DB;}
+.comp-tbl .p{color:var(--amber);}
+
+/* ── BACK COVER ── */
+.back{
+  width:100%;height:100vh;min-height:792px;
+  background:#060C1F;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  text-align:center;padding:72px;
+  position:relative;overflow:hidden;
+}
+.back .orb1{top:-80px;left:50%;transform:translateX(-50%);width:600px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(224,53,40,0.2) 0%,transparent 70%);}
+.back-logo{font-size:52pt;font-weight:900;color:#fff;letter-spacing:-2px;margin-bottom:8px;}
+.back-logo span{color:#E03528;}
+.back-tag{font-size:12pt;color:rgba(255,255,255,0.4);margin-bottom:56px;}
+.back-cols{display:flex;gap:40px;justify-content:center;margin-bottom:56px;}
+.back-col{text-align:left;}
+.back-col-h{font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.3);margin-bottom:10px;}
+.back-col li{list-style:none;font-size:10pt;color:rgba(255,255,255,0.6);margin-bottom:6px;}
+.back-line{width:60px;height:1px;background:var(--red);margin:0 auto 24px;}
+.back-foot{font-size:8pt;color:rgba(255,255,255,0.2);line-height:2;}
 </style>
 </head>
 <body>
 
-<!-- ════════════════════════════════════════════════════════════
-     COVER PAGE
-════════════════════════════════════════════════════════════ -->
+<!-- ══════════════════════════════════════════
+     COVER
+══════════════════════════════════════════ -->
 <div class="cover">
-  <div class="cover-badge">Friends &amp; Family Reference Guide</div>
-  <h1>Kitchen<br/><span>Platform</span><br/>Help Guide</h1>
-  <p class="cover-sub">Everything you need to know about ordering food, managing your restaurant, and delivering orders — all in one place.</p>
+  <div class="cover-grid"></div>
+  <div class="orb1"></div><div class="orb2"></div><div class="orb3"></div>
+  <div class="cover-content">
 
-  <div class="cover-roles">
-    <div class="cover-role">
-      <div class="cover-role-emoji">🛍️</div>
-      <div class="cover-role-text">
-        <div class="cover-role-title">Customers</div>
-        <div class="cover-role-desc">Order · Track · Earn Rewards</div>
-      </div>
-    </div>
-    <div class="cover-role">
-      <div class="cover-role-emoji">🍽️</div>
-      <div class="cover-role-text">
-        <div class="cover-role-title">Restaurant Owners</div>
-        <div class="cover-role-desc">Menu · Orders · Earnings</div>
-      </div>
-    </div>
-    <div class="cover-role">
-      <div class="cover-role-emoji">🛵</div>
-      <div class="cover-role-text">
-        <div class="cover-role-title">Delivery Partners</div>
-        <div class="cover-role-desc">Deliver · Earn · Grow</div>
-      </div>
-    </div>
-  </div>
+    <div class="cover-eyebrow"><span></span> Platform Overview &amp; Investment Brief</div>
 
-  <div class="cover-footer">
-    <div class="cover-footer-left">Kitchen Food Delivery Platform<br/>Confidential — For Internal Use</div>
-    <div class="cover-footer-right">Version 1.0 · June 2026<br/>All prices subject to change</div>
+    <div class="cover-headline">
+      Kitchen<br/>
+      <em>Delivery</em><br/>
+      Platform
+    </div>
+
+    <p class="cover-sub">A full-stack food delivery ecosystem connecting customers, restaurant owners, and delivery partners — built for scale across India's fastest-growing urban food markets.</p>
+
+    <div class="cover-stats">
+      <div class="cover-stat">
+        <div class="cover-stat-val">4<span>+</span></div>
+        <div class="cover-stat-lbl">Order Types</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-val">6<span>+</span></div>
+        <div class="cover-stat-lbl">User Roles</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-val">3<span>×</span></div>
+        <div class="cover-stat-lbl">Native Apps</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-val">38<span>yr</span></div>
+        <div class="cover-stat-lbl">Anchor Partner Legacy</div>
+      </div>
+    </div>
+
+    <div class="cover-roles">
+      <div class="cover-role"><em>🛍️</em><span>Customers</span></div>
+      <div class="cover-role"><em>🍽️</em><span>Restaurant Owners</span></div>
+      <div class="cover-role"><em>🛵</em><span>Delivery Partners</span></div>
+      <div class="cover-role"><em>🏢</em><span>Platform Admins</span></div>
+    </div>
+
+    <div class="cover-footer">
+      <div class="cover-footer-l">Kitchen Food Delivery Platform<br/>Confidential — For Authorised Recipients Only</div>
+      <div class="cover-footer-r">Platform Overview v1.0<br/>June 2026 · Delhi NCR</div>
+    </div>
+
   </div>
 </div>
+<div class="pb"></div>
 
-<div class="page-break"></div>
+<!-- ══════════════════════════════════════════
+     PLATFORM OVERVIEW
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="rh"><div class="rh-left">Platform Overview</div><div class="rh-right">Kitchen · Investment Brief 2026</div></div>
 
-<!-- ════════════════════════════════════════════════════════════
-     TABLE OF CONTENTS
-════════════════════════════════════════════════════════════ -->
-<div class="toc">
-  <h2>Table of Contents</h2>
-
-  <div class="toc-section">
-    <div class="toc-section-title">🛍️ Customer Guide</div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">📲</span><span class="toc-label">Getting Started — Login &amp; Account Setup</span></div><span class="toc-page">3</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">🛒</span><span class="toc-label">Placing an Order — All 4 Order Types</span></div><span class="toc-page">3</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">💰</span><span class="toc-label">Fees &amp; Pricing Breakdown</span></div><span class="toc-page">4</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">📍</span><span class="toc-label">Tracking Your Order</span></div><span class="toc-page">4</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">⭐</span><span class="toc-label">Loyalty Rewards — Points, Tiers &amp; Redemptions</span></div><span class="toc-page">5</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">👥</span><span class="toc-label">Referral Program</span></div><span class="toc-page">6</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">💳</span><span class="toc-label">Wallet &amp; Amber Credits</span></div><span class="toc-page">6</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">❌</span><span class="toc-label">Cancellation &amp; Refund Policy</span></div><span class="toc-page">7</span></div>
+  <div class="intro">
+    <h2>What is Kitchen?</h2>
+    <p>Kitchen is a vertically integrated food delivery platform — a complete operating system for the food delivery economy, spanning customer ordering, restaurant management, driver logistics, and platform administration.</p>
   </div>
 
-  <div class="toc-section">
-    <div class="toc-section-title">🍽️ Restaurant Owner Guide</div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">✅</span><span class="toc-label">Onboarding &amp; Getting Approved</span></div><span class="toc-page">8</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">📋</span><span class="toc-label">Managing Your Menu</span></div><span class="toc-page">8</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">🔔</span><span class="toc-label">Receiving &amp; Managing Orders</span></div><span class="toc-page">9</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">📊</span><span class="toc-label">Earnings &amp; Payouts</span></div><span class="toc-page">10</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">📲</span><span class="toc-label">QR Code — Loyalty Scan for Customers</span></div><span class="toc-page">10</span></div>
-  </div>
-
-  <div class="toc-section">
-    <div class="toc-section-title">🛵 Delivery Partner Guide</div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">📝</span><span class="toc-label">Driver Onboarding &amp; Verification</span></div><span class="toc-page">11</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">🚀</span><span class="toc-label">Accepting &amp; Completing Deliveries</span></div><span class="toc-page">11</span></div>
-    <div class="toc-item"><div class="toc-item-left"><span class="toc-emoji">💸</span><span class="toc-label">Earnings, Wallet &amp; Incentives</span></div><span class="toc-page">12</span></div>
-  </div>
-</div>
-
-<div class="page-break"></div>
-
-<!-- ════════════════════════════════════════════════════════════
-     CUSTOMER GUIDE
-════════════════════════════════════════════════════════════ -->
-<div class="section-header">
-  <div class="section-eyebrow" style="color:var(--red)">Section 1</div>
-  <h2>🛍️ Customer Guide</h2>
-  <p>Everything you need to order food, track deliveries, earn rewards, and make the most of your Kitchen account.</p>
-</div>
-
-<div class="content">
-
-  <!-- Getting Started -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">📲</span> Getting Started — Login &amp; Account Setup</div>
-    <div class="steps">
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Download the app</div><div class="step-desc">Install the Kitchen app from the App Store (iPhone) or Google Play (Android).</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Enter your mobile number</div><div class="step-desc">Select "Customer" as your role and enter your 10-digit Indian mobile number.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Verify with OTP</div><div class="step-desc">Enter the 6-digit OTP sent to your phone via SMS. You're now logged in.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Set up your profile</div><div class="step-desc">Add your name, delivery address, and date of birth (required for your birthday bonus). You'll also get a unique referral code you can share with friends.</div></div></div>
+  <div class="metric-strip nob">
+    <div class="metric">
+      <div class="metric-val">4</div>
+      <div class="metric-lbl">Order Channels</div>
+      <div class="metric-sub">Delivery · Pickup · Dine-In · Quick Dine-In</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val">3</div>
+      <div class="metric-lbl">Native Applications</div>
+      <div class="metric-sub">React Native · Web · Flutter</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val">6</div>
+      <div class="metric-lbl">User Roles</div>
+      <div class="metric-sub">Full RBAC across all roles</div>
+    </div>
+    <div class="metric">
+      <div class="metric-val">4</div>
+      <div class="metric-lbl">Tier Loyalty System</div>
+      <div class="metric-sub">Bronze → Silver → Gold → Platinum</div>
     </div>
   </div>
 
-  <hr/>
-
-  <!-- Placing an Order -->
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">🛒</span> Placing an Order — 4 Ways to Order</div>
-    <p>Kitchen supports four different order types. Here's how each works:</p>
-
-    <div class="card-grid">
-      <div class="card no-break">
-        <div class="card-icon">🛵</div>
-        <div class="card-title">Delivery</div>
-        <div class="card-body">Food is brought to your door by a delivery partner. A delivery fee applies (₹39, waived on orders above ₹499). Live GPS tracking available.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">🛍️</div>
-        <div class="card-title">Pickup</div>
-        <div class="card-body">You collect your order from the restaurant. No delivery fee. Tap "I'm On My Way" when leaving — this triggers food prep and a 50% deposit charge.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">🍽️</div>
-        <div class="card-title">Dine-In</div>
-        <div class="card-body">Book a table and order in advance. Pay a 50% deposit when your table is confirmed. Tap "I Have Arrived" when you reach the restaurant. Pay the remaining balance when the restaurant sends your bill.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">⚡</div>
-        <div class="card-title">Quick Dine-In</div>
-        <div class="card-body">Walk in and order immediately — no advance booking needed. A table number is assigned instantly. Charged on completion. No cancellation once started.</div>
-      </div>
+  <div class="rev-strip nob">
+    <div class="rev-card c1">
+      <div class="rev-card-icon">💳</div>
+      <div class="rev-card-title">Transaction Revenue</div>
+      <div class="rev-card-val">Platform Fee + Commission</div>
+      <div class="rev-card-desc">₹9 platform fee per eligible order. Percentage-based commission on every delivery. Charged automatically at checkout.</div>
     </div>
-
-    <div class="highlight">
-      <strong>Pickup tip:</strong> Once you tap "I'm On My Way," the kitchen starts preparing. A 50% deposit is charged immediately. The remaining 50% is paid when you collect your order — either at the counter or through the app.
+    <div class="rev-card c2">
+      <div class="rev-card-icon">🍽️</div>
+      <div class="rev-card-title">Restaurant SaaS</div>
+      <div class="rev-card-val">Onboarding + Tools</div>
+      <div class="rev-card-desc">Restaurants pay to onboard and use the full suite — menu management, real-time order board, earnings dashboard, and QR loyalty tools.</div>
+    </div>
+    <div class="rev-card c3">
+      <div class="rev-card-icon">📊</div>
+      <div class="rev-card-title">Driver Ecosystem</div>
+      <div class="rev-card-val">Commission + Incentives</div>
+      <div class="rev-card-desc">Per-delivery earnings, target-based incentive programs, and referral bonuses create a self-growing driver supply network.</div>
     </div>
   </div>
 
-  <hr/>
-
-  <!-- Fees -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">💰</span> Fees &amp; Pricing Breakdown</div>
-    <p>Here's how your total order amount is calculated:</p>
-    <table class="fee-table">
-      <tr><td>Food subtotal</td><td>Sum of all items in your cart</td></tr>
-      <tr><td>GST (tax)</td><td>5% of subtotal</td></tr>
-      <tr><td>Platform fee</td><td>₹9 (only on orders above ₹199)</td></tr>
-      <tr><td>Delivery fee</td><td>₹39 (waived on orders above ₹499)</td></tr>
-      <tr><td>Delivery fee — Pickup or Dine-in</td><td class="fee-free">₹0 Always free</td></tr>
-      <tr><td>Coupon discount</td><td>Applied automatically at checkout</td></tr>
-      <tr><td>Wallet / Amber Credits</td><td>Applied automatically if you have a balance</td></tr>
-    </table>
-    <div class="tip"><strong>💡 Tip:</strong> Order above ₹499 for free delivery. Pickup and dine-in orders are always free of delivery charges.</div>
-  </div>
-
-  <hr/>
-
-  <!-- Tracking -->
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">📍</span> Tracking Your Order</div>
-
-    <p><strong>Delivery order status flow:</strong></p>
-    <div class="status-flow">
-      <span class="status-chip">Placed</span><span class="status-arrow">→</span>
-      <span class="status-chip">Accepted</span><span class="status-arrow">→</span>
-      <span class="status-chip">Preparing</span><span class="status-arrow">→</span>
-      <span class="status-chip">En Route</span><span class="status-arrow">→</span>
-      <span class="status-chip">Delivered ✓</span>
-    </div>
-
-    <p><strong>Pickup order status flow:</strong></p>
-    <div class="status-flow">
-      <span class="status-chip">Placed</span><span class="status-arrow">→</span>
-      <span class="status-chip">Accepted</span><span class="status-arrow">→</span>
-      <span class="status-chip">Preparing</span><span class="status-arrow">→</span>
-      <span class="status-chip">Ready</span><span class="status-arrow">→</span>
-      <span class="status-chip">Collected ✓</span>
-    </div>
-
-    <p><strong>Dine-In status flow:</strong></p>
-    <div class="status-flow">
-      <span class="status-chip">Requested</span><span class="status-arrow">→</span>
-      <span class="status-chip">Confirmed</span><span class="status-arrow">→</span>
-      <span class="status-chip">Deposit Paid</span><span class="status-arrow">→</span>
-      <span class="status-chip">Arrived</span><span class="status-arrow">→</span>
-      <span class="status-chip">Bill Sent</span><span class="status-arrow">→</span>
-      <span class="status-chip">Completed ✓</span>
-    </div>
-
-    <ul class="feature-list">
-      <li>Live GPS map tracking is available during delivery (when driver is en route)</li>
-      <li>App updates every 30 seconds — no need to refresh manually</li>
-      <li>Driver's name and phone number are shown — tap to call or WhatsApp</li>
-      <li>ETA is shown in minutes along with distance to your location</li>
-      <li>Full timeline of every status change is saved in Order History</li>
-      <li>Reorder any past order with one tap from Order History</li>
-    </ul>
-  </div>
-
-</div>
-
-<div class="page-break"></div>
-
-<!-- Rewards -->
-<div class="content">
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">⭐</span> Loyalty Rewards — Points, Tiers &amp; Redemptions</div>
-    <p>Every time you order, you earn points. Points unlock higher tiers with better perks and can be redeemed for free food and discounts.</p>
-
-    <br/>
-    <strong style="font-size:11pt;">How to Earn Points</strong>
-    <table class="tier-table" style="margin-top:10px;">
-      <tr><th>Action</th><th>Points Earned</th><th>Notes</th></tr>
-      <tr><td>Complete a delivery order</td><td>1 pt per ₹10 spent (Bronze tier)</td><td>Awarded automatically on delivery</td></tr>
-      <tr><td>Complete a pickup order</td><td>1 pt per ₹10 spent</td><td>Awarded when you collect</td></tr>
-      <tr><td>Complete a dine-in order</td><td>1 pt per ₹10 spent</td><td>Awarded when bill is settled</td></tr>
-      <tr><td>Leave a restaurant review</td><td>10 pts</td><td>Once per restaurant</td></tr>
-      <tr><td>QR code scan at restaurant</td><td>10 pts</td><td>Show your in-app QR to staff. Once per day per restaurant</td></tr>
-      <tr><td>Birthday bonus</td><td>50 pts</td><td>Claim manually in the Rewards screen on your birthday. Once per year</td></tr>
-      <tr><td>Refer a friend (you)</td><td>100 pts</td><td>Awarded when your friend completes their first order</td></tr>
-      <tr><td>Referred by a friend (you)</td><td>50 pts</td><td>Welcome bonus on your first order</td></tr>
-    </table>
-
-    <br/>
-    <strong style="font-size:11pt;">Loyalty Tiers</strong>
-    <p style="margin-top:6px; margin-bottom:10px;">Your tier is based on your total lifetime points. Higher tiers earn points faster and unlock exclusive benefits.</p>
-    <table class="tier-table">
-      <tr><th>Tier</th><th>Points Needed</th><th>Earn Rate</th><th>Key Benefits</th></tr>
-      <tr>
-        <td><span class="tier-bronze">🥉 Bronze</span></td>
-        <td>0 – 499 pts</td>
-        <td>1 pt per ₹10</td>
-        <td>Birthday bonus, member deals</td>
-      </tr>
-      <tr>
-        <td><span class="tier-silver">🥈 Silver</span></td>
-        <td>500 – 1,999 pts</td>
-        <td>1.5 pts per ₹10</td>
-        <td>2 free deliveries/month, priority support, early access to new dishes</td>
-      </tr>
-      <tr>
-        <td><span class="tier-gold">🥇 Gold</span></td>
-        <td>2,000 – 4,999 pts</td>
-        <td>2 pts per ₹10</td>
-        <td>Unlimited free delivery, monthly mystery reward, exclusive menu access, personal chef notes</td>
-      </tr>
-      <tr>
-        <td><span class="tier-plat">💎 Platinum</span></td>
-        <td>5,000+ pts</td>
-        <td>3 pts per ₹10</td>
-        <td>Free delivery + priority lane, quarterly dining experience, direct chef hotline, dedicated account manager, exclusive events invite</td>
-      </tr>
-    </table>
-
-    <br/>
-    <strong style="font-size:11pt;">Redeeming Points</strong>
-    <p style="margin-top:6px; margin-bottom:10px;">Go to the Rewards screen in the app and tap any reward to redeem.</p>
-    <table class="redeem-table">
-      <tr><th>Reward</th><th>Points Required</th><th>Details</th></tr>
-      <tr><td>🚴 Free Delivery</td><td><span class="pts-badge">50 pts</span></td><td>Valid for 1 order</td></tr>
-      <tr><td>🏷️ ₹20 Off</td><td><span class="pts-badge">100 pts</span></td><td>Any order, no minimum</td></tr>
-      <tr><td>🏷️ ₹50 Off</td><td><span class="pts-badge">200 pts</span></td><td>Minimum order ₹300</td></tr>
-      <tr><td>🍮 Free Dessert</td><td><span class="pts-badge">300 pts</span></td><td>~₹80 value</td></tr>
-      <tr><td>⭐ Double Points</td><td><span class="pts-badge">350 pts</span></td><td>Applied to your next order</td></tr>
-      <tr><td>🏷️ ₹100 Off</td><td><span class="pts-badge">450 pts</span></td><td>Minimum order ₹500</td></tr>
-      <tr><td>🍱 Free Meal</td><td><span class="pts-badge">800 pts</span></td><td>Up to ₹250 value</td></tr>
-      <tr><td>🎁 Chef's Surprise Box</td><td><span class="pts-badge">1,200 pts</span></td><td>Chef's choice selection</td></tr>
-    </table>
-
-    <div class="tip"><strong>💡 Pro tip:</strong> To reach Silver tier fastest — order twice a week at ₹300 average. That's 60 pts/week → Silver (500 pts) in about 9 weeks. At Silver, you start earning 1.5× points!</div>
-  </div>
-
-  <hr/>
-
-  <!-- Referral -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">👥</span> Referral Program</div>
-    <p>Share your referral code with friends and both of you earn points when they place their first order.</p>
-    <div class="steps">
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Find your referral code</div><div class="step-desc">Go to Rewards screen → your unique 8-character code is shown at the top. Tap to copy or share.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Friend signs up</div><div class="step-desc">Your friend downloads the app, creates an account, and enters your referral code during setup.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Friend places first order</div><div class="step-desc">As soon as your friend completes their first order, both rewards are credited automatically.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Both earn</div><div class="step-desc"><strong>You earn 100 points.</strong> Your friend earns a <strong>50-point welcome bonus.</strong></div></div></div>
-    </div>
-    <div class="highlight"><strong>No limit</strong> on how many friends you can refer. Each successful referral earns you 100 points.</div>
-  </div>
-
-  <hr/>
-
-  <!-- Wallet -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">💳</span> Wallet &amp; Amber Credits</div>
-    <ul class="feature-list">
-      <li>Your wallet holds Amber Credits — reusable balance that applies automatically at checkout</li>
-      <li>Earn 2% cashback on reorders (ordering the same meal again)</li>
-      <li>Earn 5% cashback on dine-in bookings</li>
-      <li>Earn ₹10 credit for every review you leave</li>
-      <li>Earn ₹100 credit per successful friend referral</li>
-      <li>View full transaction history: earned, used, refunded, and withdrawn amounts</li>
-      <li>Refunds from cancelled orders are returned to your wallet within 24 hours</li>
-    </ul>
-  </div>
-
-  <hr/>
-
-  <!-- Cancellation -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">❌</span> Cancellation &amp; Refund Policy</div>
-    <div class="card-grid">
-      <div class="card">
-        <div class="card-icon">🛵</div>
-        <div class="card-title">Delivery Order</div>
-        <div class="card-body">Full refund if cancelled before restaurant accepts. Partial refund if cancelled during preparation — subject to restaurant policy.</div>
-      </div>
-      <div class="card">
-        <div class="card-icon">🛍️</div>
-        <div class="card-title">Pickup Order</div>
-        <div class="card-body">Full refund if cancelled before tapping "I'm On My Way." Once deposit is charged, 50% is non-refundable.</div>
-      </div>
-      <div class="card">
-        <div class="card-icon">🍽️</div>
-        <div class="card-title">Dine-In</div>
-        <div class="card-body">No charge if cancelled before deposit is paid. After paying the 50% deposit, that amount is forfeited to the restaurant.</div>
-      </div>
-      <div class="card">
-        <div class="card-icon">⚡</div>
-        <div class="card-title">Quick Dine-In</div>
-        <div class="card-body">Cannot be cancelled once the order is started. Full charge applies on completion.</div>
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon red">🏆</div>
+      <div>
+        <div class="topic-title">Competitive Differentiation</div>
+        <div class="topic-subtitle">How Kitchen stands apart from generic delivery apps</div>
       </div>
     </div>
-    <div class="highlight"><strong>Refunds</strong> are credited back to your Kitchen wallet within 24 hours and can be used on your next order.</div>
-  </div>
-
-</div>
-
-<div class="page-break"></div>
-
-<!-- ════════════════════════════════════════════════════════════
-     RESTAURANT GUIDE
-════════════════════════════════════════════════════════════ -->
-<div class="section-header">
-  <div class="section-eyebrow" style="color:var(--amber)">Section 2</div>
-  <h2>🍽️ Restaurant Owner Guide</h2>
-  <p>How to register your restaurant, manage your menu, handle incoming orders, and get paid.</p>
-</div>
-
-<div class="content">
-
-  <!-- Onboarding -->
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">✅</span> Onboarding &amp; Getting Approved</div>
-    <p>New restaurants must complete onboarding before going live. The process takes 1–3 business days for approval.</p>
-    <div class="steps">
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Download the KREW app or open KREW Web</div><div class="step-desc">Select "Restaurant" as your role and log in with your mobile number via OTP.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Fill in restaurant details</div><div class="step-desc">Enter: Restaurant name, full address, contact phone number, and cuisine type (e.g. North Indian, Chinese).</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Add compliance information (optional but recommended)</div><div class="step-desc">FSSAI license number (14 digits), GST number (15 characters), and bank account last 4 digits. These help with faster approval and payouts.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Submit for approval</div><div class="step-desc">Your application goes to the platform admin for review. You'll see the status as <em>Pending → Approved</em> (or Rejected with a reason).</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Go live</div><div class="step-desc">Once approved, your restaurant is listed and you can start receiving orders. Use the Open/Closed toggle on your profile to control when you accept orders.</div></div></div>
-    </div>
-    <div class="highlight"><strong>Approval status</strong> is shown as a badge on your Profile screen: Pending (orange), Approved (green), or Rejected (red with reason).</div>
-  </div>
-
-  <hr/>
-
-  <!-- Menu Management -->
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">📋</span> Managing Your Menu</div>
-    <p>Your menu is managed from the Menu tab in the KREW app or KREW Web dashboard.</p>
-
-    <div class="card-grid-3">
-      <div class="card no-break">
-        <div class="card-icon">➕</div>
-        <div class="card-title">Add Item</div>
-        <div class="card-body">Tap "+" to add a new dish. Enter name, price, description, cuisine type, and mark veg or non-veg.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">✏️</div>
-        <div class="card-title">Edit Item</div>
-        <div class="card-body">Tap any item to open the edit sheet. Update price, name, or description. Changes apply immediately.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">🔴</div>
-        <div class="card-title">Toggle Availability</div>
-        <div class="card-body">Mark items as unavailable when out of stock. Unavailable items are hidden from customers automatically.</div>
-      </div>
-    </div>
-
-    <ul class="feature-list">
-      <li>Add a photo to each menu item — customers see photos when browsing</li>
-      <li>Mark each item as 🟢 Veg or 🔴 Non-Veg for easy filtering by customers</li>
-      <li>Set cuisine type per item (e.g. North Indian, Chinese) for better search visibility</li>
-      <li>Bulk import: Use the Import button to quickly load a pre-set list of items</li>
-      <li>Delete any item permanently from the edit sheet</li>
-    </ul>
-  </div>
-
-  <hr/>
-
-  <!-- Orders -->
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">🔔</span> Receiving &amp; Managing Orders</div>
-    <p>The Orders screen has 5 tabs — one for each order type plus history. New orders trigger a vibration alert and appear at the top of the relevant tab.</p>
-
-    <div class="card-grid">
-      <div class="card no-break">
-        <div class="card-icon">🛵</div>
-        <div class="card-title">Delivery Tab</div>
-        <div class="card-body">Orders being delivered by a driver. Shows customer name, items, total, and live driver status.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">🛍️</div>
-        <div class="card-title">Pickup Tab</div>
-        <div class="card-body">Customer will collect in person. Shows when they've tapped "I'm On My Way" so you can time preparation.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">🍽️</div>
-        <div class="card-title">Dine-In Tab</div>
-        <div class="card-body">Table reservations with deposit payments. Confirm the table, receive arrival notification, and send the final bill.</div>
-      </div>
-      <div class="card no-break">
-        <div class="card-icon">⚡</div>
-        <div class="card-title">Quick Dine-In Tab</div>
-        <div class="card-body">Walk-in orders. Assign a table number and prepare immediately. No advance booking.</div>
-      </div>
-    </div>
-
-    <strong style="font-size:10.5pt;">Order Actions</strong>
-    <ul class="feature-list" style="margin-top:8px;">
-      <li><strong>Accept</strong> — Confirm you'll prepare the order (do this promptly; orders auto-cancel after a timeout)</li>
-      <li><strong>Update status</strong> — Move order through: Accepted → Preparing → Ready → (Picked Up by driver)</li>
-      <li><strong>Add bill extras</strong> — For dine-in, add service charge, extra items, or taxes before sending the bill</li>
-      <li><strong>Send bill</strong> — Tap "Send Bill" when the customer is ready to pay. Customer has 15 minutes to pay before auto-charge</li>
-      <li><strong>Contact customer</strong> — Tap customer's name chip to Call or WhatsApp them directly</li>
-      <li><strong>Contact driver</strong> — Tap driver's chip to Call or WhatsApp the delivery partner</li>
-      <li><strong>History tab</strong> — View all completed and cancelled orders with filter by type (Delivery/Pickup/Dine-in)</li>
-    </ul>
-
-    <div class="tip"><strong>💡 Speed matters:</strong> Orders waiting more than 5 minutes turn amber, and more than 10 minutes turn red. Accept orders as soon as they arrive to keep your rating high.</div>
-  </div>
-
-  <hr/>
-
-  <!-- Earnings -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">📊</span> Earnings &amp; Payouts</div>
-    <ul class="feature-list">
-      <li>Earnings summary is shown on your Profile screen: Total Orders, Gross Revenue (₹), and Estimated Payout</li>
-      <li>Estimated payout is your gross revenue after platform commission</li>
-      <li>Payouts are processed to the bank account linked during onboarding</li>
-      <li>View earnings history and transaction details from the Profile screen</li>
-    </ul>
-  </div>
-
-  <hr/>
-
-  <!-- QR Loyalty Scan -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">📲</span> QR Code — Loyalty Scan for Customers</div>
-    <p>You can reward loyal customers by scanning their loyalty QR code in-store.</p>
-    <div class="steps">
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Customer opens their QR code</div><div class="step-desc">Customer taps the QR icon on their Rewards screen to show their personal loyalty QR code.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">You scan from your app</div><div class="step-desc">Use the Scan button in your KREW app to scan the customer's QR code.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Customer earns 10 bonus points</div><div class="step-desc">Points are awarded instantly. Limited to once per day per customer to prevent abuse.</div></div></div>
-    </div>
-    <div class="highlight">Rewarding customers with QR scans builds loyalty and encourages repeat visits. It costs you nothing!</div>
-  </div>
-
-</div>
-
-<div class="page-break"></div>
-
-<!-- ════════════════════════════════════════════════════════════
-     DRIVER GUIDE
-════════════════════════════════════════════════════════════ -->
-<div class="section-header">
-  <div class="section-eyebrow" style="color:var(--green)">Section 3</div>
-  <h2>🛵 Delivery Partner Guide</h2>
-  <p>How to get onboarded, accept deliveries, and earn money as a Kitchen delivery partner.</p>
-</div>
-
-<div class="content">
-
-  <!-- Onboarding -->
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">📝</span> Driver Onboarding &amp; Verification</div>
-    <p>Before you can accept deliveries, you need to complete a one-time verification process. This typically takes 24–48 hours.</p>
-    <div class="steps">
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Download the KREW app</div><div class="step-desc">Select "Driver" as your role and log in with your mobile number via OTP.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Enter your full name</div><div class="step-desc">Your name as it appears on your Aadhaar card.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Upload Aadhaar — Front side</div><div class="step-desc">Take a clear photo of the front of your Aadhaar card. The system will automatically read your name and Aadhaar number using OCR (optical character recognition).</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Upload Aadhaar — Back side</div><div class="step-desc">Take a clear photo of the back of your Aadhaar card.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Take a selfie</div><div class="step-desc">The app will run a face-match check between your selfie and your Aadhaar photo to verify your identity. Ensure good lighting and a clear face.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Bank &amp; UPI details</div><div class="step-desc">Enter your bank account's last 4 digits and your UPI ID for payouts (e.g. 9999@upi).</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Referral code (optional)</div><div class="step-desc">If a current driver referred you, enter their code. Both of you earn a bonus once you complete your first delivery.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Submit &amp; await approval</div><div class="step-desc">Your application goes to the platform admin. You'll be notified by the app when approved. Status shows as: Pending → OCR Verified → Face Matched → Approved.</div></div></div>
-    </div>
-    <div class="tip"><strong>💡 Tip:</strong> Make sure your Aadhaar photos are well-lit and not blurry. Blurry images cause OCR failures and slow down your approval.</div>
-  </div>
-
-  <hr/>
-
-  <!-- Delivery Flow -->
-  <div class="topic">
-    <div class="topic-title"><span class="topic-title-emoji">🚀</span> Accepting &amp; Completing Deliveries</div>
-
-    <p><strong>Delivery workflow — step by step:</strong></p>
-    <div class="steps">
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Available orders appear on your screen</div><div class="step-desc">Orders near your location are shown with pickup restaurant, customer address, and estimated earnings.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Accept the order</div><div class="step-desc">Tap Accept. The restaurant is notified that a driver is coming.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Head to the restaurant</div><div class="step-desc">Navigate to the restaurant pickup address shown in the app. Tap navigation for turn-by-turn directions.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Pick up the order</div><div class="step-desc">Collect the food from the restaurant counter and tap "Picked Up" in the app.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Deliver to customer</div><div class="step-desc">Navigate to the customer's address. The customer can see you on a live map. Tap "Delivered" when done.</div></div></div>
-      <div class="step"><div class="step-num"></div><div class="step-content"><div class="step-title">Earnings credited</div><div class="step-desc">Your delivery earnings are added to your wallet instantly once the order is marked delivered.</div></div></div>
-    </div>
-
-    <strong style="font-size:10.5pt;">Delivery Status Flow</strong>
-    <div class="status-flow" style="margin-top:8px;">
-      <span class="status-chip">Accepted</span><span class="status-arrow">→</span>
-      <span class="status-chip">Picked Up</span><span class="status-arrow">→</span>
-      <span class="status-chip">En Route</span><span class="status-arrow">→</span>
-      <span class="status-chip">Delivered ✓</span>
-    </div>
-
-    <ul class="feature-list">
-      <li>Customer's name and phone are shown — call or WhatsApp if needed for delivery instructions</li>
-      <li>Incentive cards show your progress toward delivery targets (e.g. "5 more deliveries for ₹200 bonus")</li>
-      <li>A pulsing dot shows which step you're currently on in the delivery tracker</li>
-    </ul>
-  </div>
-
-  <hr/>
-
-  <!-- Earnings -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">💸</span> Earnings, Wallet &amp; Incentives</div>
-
-    <div class="card-grid">
-      <div class="card">
-        <div class="card-icon">💰</div>
-        <div class="card-title">Per-Delivery Earnings</div>
-        <div class="card-body">You earn a commission on every completed delivery. Amount varies by distance and order value. Credited instantly after delivery.</div>
-      </div>
-      <div class="card">
-        <div class="card-icon">🎯</div>
-        <div class="card-title">Delivery Incentives</div>
-        <div class="card-body">Complete a target number of deliveries in a period to earn a bonus (e.g. ₹200 for 20 deliveries). Tracked in real-time on the incentive card.</div>
-      </div>
-      <div class="card">
-        <div class="card-icon">👥</div>
-        <div class="card-title">Driver Referral</div>
-        <div class="card-body">Refer new drivers with your referral code. Both of you earn a bonus once they complete their first delivery.</div>
-      </div>
-      <div class="card">
-        <div class="card-icon">🏦</div>
-        <div class="card-title">Withdrawals</div>
-        <div class="card-body">Request a payout from your wallet to your linked bank account or UPI ID at any time. View your full earnings history in the Earnings tab.</div>
-      </div>
-    </div>
-
-    <ul class="feature-list">
-      <li>View your total wallet balance on the Earnings screen</li>
-      <li>Transaction history shows every credit (delivery earning, bonus) and debit (withdrawal)</li>
-      <li>Withdrawal requests are processed to your UPI ID or bank account</li>
-      <li>Your rating from customers is visible on your profile — higher ratings may mean priority order assignment</li>
-    </ul>
-
-    <div class="highlight">
-      <strong>Growing your earnings:</strong> Accept orders consistently during peak hours (lunch 12–2pm and dinner 7–9pm) to hit incentive targets faster and earn surge bonuses.
-    </div>
-  </div>
-
-  <hr/>
-
-  <!-- Quick Reference -->
-  <div class="topic no-break">
-    <div class="topic-title"><span class="topic-title-emoji">📌</span> Quick Reference — Key Numbers</div>
-    <table class="tier-table">
-      <tr><th>Item</th><th>Value</th></tr>
-      <tr><td>Free delivery threshold</td><td>Orders above ₹499</td></tr>
-      <tr><td>Platform fee</td><td>₹9 (on orders ≥ ₹199)</td></tr>
-      <tr><td>Delivery fee</td><td>₹39</td></tr>
-      <tr><td>GST on food</td><td>5%</td></tr>
-      <tr><td>Pickup deposit</td><td>50% of order total (paid when "I'm On My Way" is tapped)</td></tr>
-      <tr><td>Dine-in deposit</td><td>50% of order total (paid when table is confirmed)</td></tr>
-      <tr><td>Dine-in bill payment timeout</td><td>15 minutes from bill sent → auto-charged</td></tr>
-      <tr><td>Birthday bonus</td><td>50 pts — claim in app on your birthday, once/year</td></tr>
-      <tr><td>Referral reward (referrer)</td><td>100 pts when friend's first order completes</td></tr>
-      <tr><td>Referral reward (new user)</td><td>50 pts welcome bonus</td></tr>
-      <tr><td>Review reward</td><td>10 pts per verified review</td></tr>
-      <tr><td>QR scan bonus</td><td>10 pts per day per restaurant</td></tr>
-      <tr><td>Silver tier threshold</td><td>500 pts</td></tr>
-      <tr><td>Gold tier threshold</td><td>2,000 pts</td></tr>
-      <tr><td>Platinum tier threshold</td><td>5,000 pts</td></tr>
+    <table class="comp-tbl">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th>Kitchen</th>
+          <th>Zomato</th>
+          <th>Swiggy</th>
+          <th>Generic SaaS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>4 order types (delivery, pickup, dine-in, walk-in)</td><td class="us">✓</td><td class="p">Partial</td><td class="p">Partial</td><td class="n">✗</td></tr>
+        <tr><td>Built-in loyalty tier system (4 tiers)</td><td class="us">✓</td><td class="p">Partial</td><td class="p">Partial</td><td class="n">✗</td></tr>
+        <tr><td>Restaurant-owned QR loyalty scanning</td><td class="us">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+        <tr><td>Driver Aadhaar + face-match verification</td><td class="us">✓</td><td class="y">✓</td><td class="y">✓</td><td class="n">✗</td></tr>
+        <tr><td>Full restaurant POS (accept/manage/bill in-app)</td><td class="us">✓</td><td class="n">✗</td><td class="n">✗</td><td class="p">Partial</td></tr>
+        <tr><td>White-label ready (custom brand per restaurant)</td><td class="us">✓</td><td class="n">✗</td><td class="n">✗</td><td class="y">✓</td></tr>
+        <tr><td>Real-time driver incentive leaderboard</td><td class="us">✓</td><td class="p">Partial</td><td class="p">Partial</td><td class="n">✗</td></tr>
+        <tr><td>Dine-in deposit + bill management</td><td class="us">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+      </tbody>
     </table>
   </div>
 
 </div>
+<div class="pb"></div>
 
-<!-- BACK COVER -->
-<div class="page-break"></div>
-<div class="cover" style="justify-content:center; align-items:center; text-align:center;">
-  <div style="position:relative; z-index:1;">
-    <div style="font-size:48pt; margin-bottom:24px;">🍽️</div>
-    <h2 style="font-size:28pt; font-weight:900; margin-bottom:12px;">Enjoy your meal.</h2>
-    <p style="font-size:13pt; color:rgba(255,255,255,0.6); max-width:400px; margin:0 auto 40px;">Thank you for being part of the Kitchen family. Questions? Contact your platform administrator.</p>
-    <div style="font-size:10pt; color:rgba(255,255,255,0.35);">Kitchen Platform · Version 1.0 · June 2026<br/>For internal / friends &amp; family use only</div>
+<!-- ══════════════════════════════════════════
+     TECHNOLOGY
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="rh"><div class="rh-left">Technology Architecture</div><div class="rh-right">Kitchen · Investment Brief 2026</div></div>
+
+  <div class="intro">
+    <h2>Built for Scale</h2>
+    <p>Three production applications, a unified backend API, and Azure cloud infrastructure — designed from day one to handle thousands of concurrent orders.</p>
+  </div>
+
+  <div class="tech-grid nob">
+    <div class="tech-item">
+      <div class="tech-ico">📱</div>
+      <div class="tech-body">
+        <div class="tech-name">KREW Mobile — React Native Expo 54</div>
+        <div class="tech-desc">Native iOS + Android app for restaurant owners and delivery partners. Real-time order board, GPS tracking, OTP login, push notifications, and in-app payments. Supports all 6 user roles.</div>
+      </div>
+    </div>
+    <div class="tech-item">
+      <div class="tech-ico">🌐</div>
+      <div class="tech-body">
+        <div class="tech-name">KREW Web — React + Vite + Tailwind</div>
+        <div class="tech-desc">Browser-based dashboard identical in features to the mobile app. Built for restaurant owners and admins who prefer desktop operations. Deployable as a static web app on Azure.</div>
+      </div>
+    </div>
+    <div class="tech-item">
+      <div class="tech-ico">🦋</div>
+      <div class="tech-body">
+        <div class="tech-name">Flutter Mobile — iOS + Android</div>
+        <div class="tech-desc">Customer-facing Flutter app with full ordering, live tracking, and rewards. Includes a built-in Demo Mode — showcases the full platform without a live backend. Ideal for investor demos.</div>
+      </div>
+    </div>
+    <div class="tech-item">
+      <div class="tech-ico">⚙️</div>
+      <div class="tech-body">
+        <div class="tech-name">Backend — Node.js + TypeScript + PostgreSQL</div>
+        <div class="tech-desc">REST API with Socket.IO for real-time events. Azure Container Apps deployment, versioned /api/v1 routes, JWT auth, rate limiting, audit logs, and automated DB migrations.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cards-3 nob">
+    <div class="card accent-red">
+      <div class="card-ico">⚡</div>
+      <div class="card-t">Real-Time Everything</div>
+      <div class="card-d">Socket.IO powers live order status, driver GPS coordinates, and instant push notifications — all updating in real time without page refresh.</div>
+    </div>
+    <div class="card accent-blue">
+      <div class="card-ico">☁️</div>
+      <div class="card-t">Azure Cloud Native</div>
+      <div class="card-d">Container Apps for auto-scaling backend, Azure Communication Services for OTP SMS, Azure Blob Storage for documents and menu photos, Azure OCR for Aadhaar verification.</div>
+    </div>
+    <div class="card accent-green">
+      <div class="card-ico">🔐</div>
+      <div class="card-t">Enterprise Security</div>
+      <div class="card-d">Role-based access control across 6 roles, webhook signature verification for Razorpay/Paytm/PhonePe, idempotent order creation, full audit logs on every transaction.</div>
+    </div>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon blue">💳</div>
+      <div>
+        <div class="topic-title">Payment Infrastructure</div>
+        <div class="topic-subtitle">Triple payment gateway coverage with webhook replay protection</div>
+      </div>
+    </div>
+    <div class="cards-3">
+      <div class="card">
+        <div class="card-ico">🔵</div>
+        <div class="card-t">Razorpay</div>
+        <div class="card-d">Primary payment gateway. Cards, UPI, net banking, wallets. Webhook-verified callbacks with idempotency keys.</div>
+      </div>
+      <div class="card">
+        <div class="card-ico">🟣</div>
+        <div class="card-t">PhonePe</div>
+        <div class="card-d">UPI-first payments for maximum conversion in India. SHA-256 signed webhook verification with replay protection.</div>
+      </div>
+      <div class="card">
+        <div class="card-ico">🟤</div>
+        <div class="card-t">Paytm</div>
+        <div class="card-d">Paytm wallet and UPI integration. Checksum-verified callbacks. Full merchant dashboard reporting available for admins.</div>
+      </div>
+    </div>
+    <div class="callout blue"><strong>Investor note:</strong> All three payment gateways are live and production-ready. The platform supports concurrent payments via multiple gateways with automatic failover and duplicate prevention.</div>
+  </div>
+
+</div>
+<div class="pb"></div>
+
+<!-- ══════════════════════════════════════════
+     SECTION BREAK — CUSTOMER
+══════════════════════════════════════════ -->
+<div class="divider-page red pb">
+  <div class="divider-num">01</div>
+  <div class="divider-content">
+    <span class="divider-emoji">🛍️</span>
+    <div class="divider-label">Section One</div>
+    <div class="divider-title">The Customer<br/>Experience</div>
+    <div class="divider-sub">Four ways to order, a four-tier loyalty program, real-time tracking, and a referral engine that grows your customer base organically.</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     CUSTOMER — ORDERING
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="rh"><div class="rh-left">Customer Experience · Ordering</div><div class="rh-right">Kitchen · Investment Brief 2026</div></div>
+
+  <div class="intro">
+    <h2>Four Ways to Order</h2>
+    <p>Kitchen is the only platform in the market offering all four meal occasions in a single app — giving restaurants complete coverage of their revenue channels.</p>
+  </div>
+
+  <div class="cards-2 nob">
+    <div class="card accent-red">
+      <div class="card-ico">🛵</div>
+      <div class="card-t">Delivery</div>
+      <div class="card-d">Standard home delivery with live GPS tracking, real-time ETA, and driver contact. Delivery fee ₹39, waived on orders above ₹499. Platform fee ₹9 on orders ≥ ₹199.</div>
+    </div>
+    <div class="card accent-blue">
+      <div class="card-ico">🛍️</div>
+      <div class="card-t">Pickup</div>
+      <div class="card-d">Customer collects from the restaurant. No delivery fee. "I'm On My Way" tap notifies kitchen and triggers 50% deposit — ensuring zero no-shows and reducing food waste.</div>
+    </div>
+    <div class="card accent-amber">
+      <div class="card-ico">🍽️</div>
+      <div class="card-t">Dine-In with Deposit</div>
+      <div class="card-d">Pre-book a table and pre-order food. 50% deposit secures the table. Customer taps "I Have Arrived" to start service. Restaurant sends digital bill — auto-charged after 15 minutes.</div>
+    </div>
+    <div class="card accent-green">
+      <div class="card-ico">⚡</div>
+      <div class="card-t">Quick Dine-In (Walk-In)</div>
+      <div class="card-d">No booking needed. Instant table assignment on arrival. Order and pay through the app at the table. Designed for express service — no waiting, no paper menu.</div>
+    </div>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon red">💰</div>
+      <div>
+        <div class="topic-title">Transparent Fee Structure</div>
+        <div class="topic-subtitle">Every fee visible to customers before they confirm</div>
+      </div>
+    </div>
+    <table class="tbl">
+      <thead><tr><th>Fee</th><th>Amount</th><th>When Applied</th><th>Waived When</th></tr></thead>
+      <tbody>
+        <tr><td>Food subtotal</td><td>Item prices × qty</td><td>Always</td><td>—</td></tr>
+        <tr><td>GST</td><td>5% of subtotal</td><td>Always</td><td>—</td></tr>
+        <tr><td>Platform fee</td><td>₹9</td><td>Subtotal ≥ ₹199</td><td>Subtotal &lt; ₹199</td></tr>
+        <tr><td>Delivery fee</td><td>₹39</td><td>Delivery orders</td><td>Orders above ₹499 · Pickup · Dine-In</td></tr>
+        <tr><td>Coupon discount</td><td>Variable</td><td>Valid coupon applied</td><td>—</td></tr>
+        <tr><td>Wallet credits</td><td>Balance available</td><td>Auto-applied</td><td>Zero balance</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon blue">📍</div>
+      <div>
+        <div class="topic-title">Order Tracking</div>
+        <div class="topic-subtitle">Every order type has a dedicated real-time status flow</div>
+      </div>
+    </div>
+    <div style="margin-bottom:10px;"><span class="badge red">🛵 Delivery</span></div>
+    <div class="flow">
+      <span class="flow-chip">Placed</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Accepted</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Preparing</span><span class="flow-arr">→</span>
+      <span class="flow-chip">En Route</span><span class="flow-arr">→</span>
+      <span class="flow-chip done">Delivered ✓</span>
+    </div>
+    <div style="margin-bottom:10px;"><span class="badge blue">🍽️ Dine-In</span></div>
+    <div class="flow">
+      <span class="flow-chip">Requested</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Confirmed</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Deposit Paid</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Arrived</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Bill Sent</span><span class="flow-arr">→</span>
+      <span class="flow-chip done">Completed ✓</span>
+    </div>
+    <ul class="blist">
+      <li>Live GPS map updates every 30 seconds during delivery — customer sees driver moving in real time</li>
+      <li>Driver name and phone shown — one tap to call or WhatsApp</li>
+      <li>Full status timeline with timestamps saved in Order History</li>
+      <li>One-tap Reorder from any past order in history</li>
+    </ul>
+  </div>
+
+</div>
+<div class="pb"></div>
+
+<!-- ══════════════════════════════════════════
+     CUSTOMER — LOYALTY
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="rh"><div class="rh-left">Customer Experience · Loyalty &amp; Rewards</div><div class="rh-right">Kitchen · Investment Brief 2026</div></div>
+
+  <div class="intro">
+    <h2>A Loyalty Engine That Drives Retention</h2>
+    <p>Kitchen's four-tier loyalty program turns every order into a reason to come back. Higher tiers earn points faster — creating a powerful compounding retention loop.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1.3fr;gap:28px;margin-bottom:32px;">
+    <div class="nob">
+      <p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin-bottom:14px;">Tier Pyramid — Lifetime Points</p>
+      <div class="pyramid">
+        <div class="pyr-row"><span class="pyr-label">💎 Platinum</span><span class="pyr-pts">5,000+ pts · 3×</span></div>
+        <div class="pyr-row"><span class="pyr-label">🥇 Gold</span><span class="pyr-pts">2,000 pts · 2×</span></div>
+        <div class="pyr-row"><span class="pyr-label">🥈 Silver</span><span class="pyr-pts">500 pts · 1.5×</span></div>
+        <div class="pyr-row"><span class="pyr-label">🥉 Bronze</span><span class="pyr-pts">0 pts · 1×</span></div>
+      </div>
+    </div>
+    <div class="nob">
+      <p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin-bottom:14px;">Earn Events — Every Touchpoint</p>
+      <table class="tbl" style="font-size:9pt;">
+        <thead><tr><th>Action</th><th>Points</th></tr></thead>
+        <tbody>
+          <tr><td>Complete any order</td><td>1–3 pts per ₹10 (tier-based)</td></tr>
+          <tr><td>Leave a review</td><td>10 pts per restaurant</td></tr>
+          <tr><td>QR scan at restaurant</td><td>10 pts (once/day/restaurant)</td></tr>
+          <tr><td>Birthday claim</td><td>50 pts (once per year)</td></tr>
+          <tr><td>Refer a friend</td><td>100 pts per referral</td></tr>
+          <tr><td>Referred by friend</td><td>50 pts welcome bonus</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon amber">🎁</div>
+      <div>
+        <div class="topic-title">8 Ways to Redeem Points</div>
+        <div class="topic-subtitle">From free delivery to chef's surprise boxes — every tier has meaningful rewards</div>
+      </div>
+    </div>
+    <div class="redeem-grid">
+      <div class="redeem-item"><div class="redeem-item-ico">🚴</div><div class="redeem-item-pts">50 pts</div><div class="redeem-item-lbl">Free Delivery</div><div class="redeem-item-sub">1 order</div></div>
+      <div class="redeem-item"><div class="redeem-item-ico">🏷️</div><div class="redeem-item-pts">100 pts</div><div class="redeem-item-lbl">₹20 Off</div><div class="redeem-item-sub">Any order</div></div>
+      <div class="redeem-item"><div class="redeem-item-ico">🏷️</div><div class="redeem-item-pts">200 pts</div><div class="redeem-item-lbl">₹50 Off</div><div class="redeem-item-sub">Min. ₹300</div></div>
+      <div class="redeem-item"><div class="redeem-item-ico">🍮</div><div class="redeem-item-pts">300 pts</div><div class="redeem-item-lbl">Free Dessert</div><div class="redeem-item-sub">~₹80 value</div></div>
+      <div class="redeem-item"><div class="redeem-item-ico">⭐</div><div class="redeem-item-pts">350 pts</div><div class="redeem-item-lbl">2× Points</div><div class="redeem-item-sub">Next order</div></div>
+      <div class="redeem-item"><div class="redeem-item-ico">🏷️</div><div class="redeem-item-pts">450 pts</div><div class="redeem-item-lbl">₹100 Off</div><div class="redeem-item-sub">Min. ₹500</div></div>
+      <div class="redeem-item"><div class="redeem-item-ico">🍱</div><div class="redeem-item-pts">800 pts</div><div class="redeem-item-lbl">Free Meal</div><div class="redeem-item-sub">Up to ₹250</div></div>
+      <div class="redeem-item"><div class="redeem-item-ico">🎁</div><div class="redeem-item-pts">1,200 pts</div><div class="redeem-item-lbl">Surprise Box</div><div class="redeem-item-sub">Chef's choice</div></div>
+    </div>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon green">👥</div>
+      <div>
+        <div class="topic-title">Referral Engine + Wallet</div>
+        <div class="topic-subtitle">Organic user acquisition baked into the product</div>
+      </div>
+    </div>
+    <div class="cards-2">
+      <div class="card">
+        <div class="card-ico">🔗</div>
+        <div class="card-t">Referral Program</div>
+        <div class="card-d">Every user gets a unique 8-character referral code. Share with friends → both earn when the friend's first order completes. <strong>Referrer: 100 pts. New user: 50 pts.</strong> No limit on referrals.</div>
+      </div>
+      <div class="card">
+        <div class="card-ico">💳</div>
+        <div class="card-t">Amber Credits Wallet</div>
+        <div class="card-d">In-app wallet auto-applies to checkout. Earn: 2% cashback on reorders, 5% on dine-in bookings, ₹10 per review, ₹100 per referral. Refunds credited within 24 hours.</div>
+      </div>
+    </div>
+    <div class="callout green"><strong>Retention insight:</strong> A customer ordering ₹300 twice a week reaches Silver tier in ~9 weeks. At Silver, they earn 1.5× points — making every subsequent order worth 50% more in loyalty value, dramatically improving retention economics.</div>
+  </div>
+
+</div>
+<div class="pb"></div>
+
+<!-- ══════════════════════════════════════════
+     SECTION BREAK — RESTAURANT
+══════════════════════════════════════════ -->
+<div class="divider-page navy pb">
+  <div class="divider-num">02</div>
+  <div class="divider-content">
+    <span class="divider-emoji">🍽️</span>
+    <div class="divider-label">Section Two</div>
+    <div class="divider-title">The Restaurant<br/>Toolkit</div>
+    <div class="divider-sub">A complete operations platform — from onboarding to menu management, order handling, and earnings — all in one app.</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     RESTAURANT PAGE
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="rh"><div class="rh-left">Restaurant Toolkit</div><div class="rh-right">Kitchen · Investment Brief 2026</div></div>
+
+  <div class="intro">
+    <h2>A Full POS for Restaurant Owners</h2>
+    <p>Kitchen gives restaurant owners everything they need to run their food business — one-time onboarding, live order management, menu control, earnings tracking, and direct customer loyalty tools.</p>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon amber">✅</div>
+      <div>
+        <div class="topic-title">Onboarding in 5 Steps</div>
+        <div class="topic-subtitle">From sign-up to live in under 3 business days</div>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Create account</div><div class="step-d">Download KREW app or open KREW Web. Select "Restaurant" role. Log in with your mobile number via OTP — no password to remember.</div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Fill in restaurant details</div><div class="step-d">Enter restaurant name, full address, contact phone, and cuisine type (e.g. North Indian, Chinese, Multi-cuisine).</div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Add compliance details (recommended)</div><div class="step-d">FSSAI license (14 digits), GST number (15 characters), and bank account last 4 digits. Required for seamless payouts.</div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Submit for admin approval</div><div class="step-d">Platform admin reviews within 1–3 business days. Status shown as: <span class="badge amber">Pending</span> → <span class="badge green">Approved</span></div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Go live — toggle Open</div><div class="step-d">Use the Open/Closed toggle on your Profile to control order acceptance. Green = accepting orders. Red = paused.</div></div></div>
+    </div>
+  </div>
+
+  <div class="cards-2 nob">
+    <div class="card accent-red">
+      <div class="card-ico">📋</div>
+      <div class="card-t">Menu Management</div>
+      <div class="card-d">Add, edit, delete menu items. Set name, price, description, cuisine type, and veg/non-veg flag. Upload photos. Toggle availability per item. Bulk import for fast setup.</div>
+    </div>
+    <div class="card accent-amber">
+      <div class="card-ico">🔔</div>
+      <div class="card-t">Live Order Board</div>
+      <div class="card-d">5-tab order board: Delivery · Pickup · Dine-In · Quick Dine-In · History. Vibration alerts for new orders. Accept/decline/update status in real time. 15s polling + push notifications.</div>
+    </div>
+    <div class="card accent-green">
+      <div class="card-ico">📊</div>
+      <div class="card-t">Earnings Dashboard</div>
+      <div class="card-d">Profile screen shows total orders, gross revenue (₹), and estimated payout after commission. Full transaction history. Payouts to linked bank account.</div>
+    </div>
+    <div class="card accent-blue">
+      <div class="card-ico">📲</div>
+      <div class="card-t">QR Loyalty Scanner</div>
+      <div class="card-d">Scan a customer's in-app QR code to award 10 bonus loyalty points. Builds repeat visits at zero cost to the restaurant. Limited to once per customer per day.</div>
+    </div>
+  </div>
+
+  <div class="callout amber"><strong>Revenue insight for restaurants:</strong> Kitchen's dine-in deposit system eliminates no-shows — the single largest revenue leak for table-service restaurants. A 50% deposit is secured before any table is confirmed, protecting the restaurant's income on every booking.</div>
+
+</div>
+<div class="pb"></div>
+
+<!-- ══════════════════════════════════════════
+     SECTION BREAK — DRIVER
+══════════════════════════════════════════ -->
+<div class="divider-page dark pb">
+  <div class="divider-num">03</div>
+  <div class="divider-content">
+    <span class="divider-emoji">🛵</span>
+    <div class="divider-label">Section Three</div>
+    <div class="divider-title">The Driver<br/>Network</div>
+    <div class="divider-sub">A verified, incentivised delivery partner ecosystem with Aadhaar-based onboarding, real-time earnings, and a self-growing referral network.</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     DRIVER PAGE
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="rh"><div class="rh-left">Driver Network</div><div class="rh-right">Kitchen · Investment Brief 2026</div></div>
+
+  <div class="intro">
+    <h2>Verified Drivers. Instant Earnings.</h2>
+    <p>Every delivery partner undergoes government-ID verification before their first delivery. Earnings are credited instantly after each drop, and an incentive system drives higher delivery volumes.</p>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon green">📝</div>
+      <div>
+        <div class="topic-title">Driver Onboarding — Fully Digital Verification</div>
+        <div class="topic-subtitle">Aadhaar OCR + selfie face-match — no paperwork, no branch visit</div>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Download KREW app and select "Driver"</div><div class="step-d">Log in with phone OTP. Enter full name as on Aadhaar.</div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Upload Aadhaar — front + back</div><div class="step-d">Take clear photos of both sides. The platform's OCR engine automatically extracts name and Aadhaar number for verification.</div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Selfie face match</div><div class="step-d">Capture a selfie — automated face-match algorithm verifies identity against the Aadhaar photo. Ensures only the document owner is onboarded.</div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Bank and UPI details</div><div class="step-d">Enter bank account last 4 digits and UPI ID for instant payouts (e.g. 9999999999@upi).</div></div></div>
+      <div class="step"><div class="step-n"></div><div class="step-body"><div class="step-t">Admin approval and go live</div><div class="step-d">Approval typically within 24–48 hours. Once approved, drivers immediately see available orders in their area.</div></div></div>
+    </div>
+  </div>
+
+  <div class="topic nob">
+    <div class="topic-head">
+      <div class="topic-icon red">🚀</div>
+      <div>
+        <div class="topic-title">Delivery Workflow</div>
+        <div class="topic-subtitle">Accept → Pick up → Deliver → Earn — every step tracked in the app</div>
+      </div>
+    </div>
+    <div class="flow">
+      <span class="flow-chip">Order Available</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Accepted</span><span class="flow-arr">→</span>
+      <span class="flow-chip">Picked Up</span><span class="flow-arr">→</span>
+      <span class="flow-chip">En Route</span><span class="flow-arr">→</span>
+      <span class="flow-chip done">Delivered + Paid ✓</span>
+    </div>
+    <div class="cards-2">
+      <div class="card">
+        <div class="card-ico">⚡</div>
+        <div class="card-t">Instant Earnings</div>
+        <div class="card-d">Delivery earnings are credited to the driver's in-app wallet the moment the order is marked delivered. No weekly holds, no paperwork.</div>
+      </div>
+      <div class="card">
+        <div class="card-ico">🎯</div>
+        <div class="card-t">Incentive Programs</div>
+        <div class="card-d">Gamified target cards show progress (e.g. "5 more deliveries → ₹200 bonus"). Surge bonuses during peak hours (12–2pm and 7–9pm) drive availability when demand spikes.</div>
+      </div>
+      <div class="card">
+        <div class="card-ico">👥</div>
+        <div class="card-t">Driver Referrals</div>
+        <div class="card-d">Each driver has a referral code. Refer a new driver → both earn a bonus on the referred driver's first delivery. Self-growing supply network.</div>
+      </div>
+      <div class="card">
+        <div class="card-ico">🏦</div>
+        <div class="card-t">UPI Withdrawals</div>
+        <div class="card-d">Request payout from the app at any time. Transferred to linked UPI ID or bank account. Full earnings history with per-transaction breakdown.</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div class="pb"></div>
+
+<!-- ══════════════════════════════════════════
+     QUICK REFERENCE
+══════════════════════════════════════════ -->
+<div class="page">
+  <div class="rh"><div class="rh-left">Quick Reference</div><div class="rh-right">Kitchen · Investment Brief 2026</div></div>
+
+  <div class="intro">
+    <h2>Key Numbers at a Glance</h2>
+    <p>All platform parameters, thresholds, and limits in one place for easy reference.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+    <div>
+      <p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin-bottom:12px;">Customer &amp; Orders</p>
+      <table class="tbl">
+        <thead><tr><th>Parameter</th><th>Value</th></tr></thead>
+        <tbody>
+          <tr><td>Delivery fee</td><td>₹39</td></tr>
+          <tr><td>Free delivery threshold</td><td>Orders above ₹499</td></tr>
+          <tr><td>Platform fee</td><td>₹9 (orders ≥ ₹199)</td></tr>
+          <tr><td>GST on food</td><td>5%</td></tr>
+          <tr><td>Pickup deposit</td><td>50% on "I'm On My Way"</td></tr>
+          <tr><td>Dine-In deposit</td><td>50% on table confirmation</td></tr>
+          <tr><td>Bill payment auto-charge</td><td>15 min after bill sent</td></tr>
+          <tr><td>Order status polling</td><td>Every 30 seconds</td></tr>
+          <tr><td>Dine-In table expiry</td><td>15 min if unconfirmed</td></tr>
+        </tbody>
+      </table>
+
+      <p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin:20px 0 12px;">Loyalty System</p>
+      <table class="tbl">
+        <thead><tr><th>Tier / Event</th><th>Points</th></tr></thead>
+        <tbody>
+          <tr class="tier-row-b"><td>🥉 Bronze threshold</td><td>0 pts (1 pt / ₹10)</td></tr>
+          <tr class="tier-row-s"><td>🥈 Silver threshold</td><td>500 pts (1.5 pts / ₹10)</td></tr>
+          <tr class="tier-row-g"><td>🥇 Gold threshold</td><td>2,000 pts (2 pts / ₹10)</td></tr>
+          <tr class="tier-row-p"><td>💎 Platinum threshold</td><td>5,000 pts (3 pts / ₹10)</td></tr>
+          <tr><td>Review reward</td><td>10 pts</td></tr>
+          <tr><td>QR scan reward</td><td>10 pts / day / restaurant</td></tr>
+          <tr><td>Birthday bonus</td><td>50 pts (once/year)</td></tr>
+          <tr><td>Referral — referrer</td><td>100 pts</td></tr>
+          <tr><td>Referral — new user</td><td>50 pts</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div>
+      <p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin-bottom:12px;">Rewards Redemption</p>
+      <table class="tbl">
+        <thead><tr><th>Reward</th><th>Cost</th></tr></thead>
+        <tbody>
+          <tr><td>Free delivery (1 order)</td><td>50 pts</td></tr>
+          <tr><td>₹20 off any order</td><td>100 pts</td></tr>
+          <tr><td>₹50 off (min ₹300)</td><td>200 pts</td></tr>
+          <tr><td>Free dessert (~₹80)</td><td>300 pts</td></tr>
+          <tr><td>Double points next order</td><td>350 pts</td></tr>
+          <tr><td>₹100 off (min ₹500)</td><td>450 pts</td></tr>
+          <tr><td>Free meal (up to ₹250)</td><td>800 pts</td></tr>
+          <tr><td>Chef's Surprise Box</td><td>1,200 pts</td></tr>
+        </tbody>
+      </table>
+
+      <p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin:20px 0 12px;">Wallet Cashback Rates</p>
+      <table class="tbl">
+        <thead><tr><th>Trigger</th><th>Cashback</th></tr></thead>
+        <tbody>
+          <tr><td>Reorder (same meal)</td><td>2% cashback</td></tr>
+          <tr><td>Dine-in booking</td><td>5% cashback</td></tr>
+          <tr><td>Leave a review</td><td>₹10 credit</td></tr>
+          <tr><td>Successful referral</td><td>₹100 credit</td></tr>
+          <tr><td>Order refund</td><td>Wallet credit within 24h</td></tr>
+        </tbody>
+      </table>
+
+      <p style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin:20px 0 12px;">Cancellation Policy</p>
+      <table class="tbl">
+        <thead><tr><th>Order Type</th><th>Refund Rule</th></tr></thead>
+        <tbody>
+          <tr><td>Delivery (before accept)</td><td>Full refund</td></tr>
+          <tr><td>Delivery (during prep)</td><td>Partial — restaurant policy</td></tr>
+          <tr><td>Pickup (before deposit)</td><td>Full refund</td></tr>
+          <tr><td>Pickup (after deposit)</td><td>50% deposit forfeited</td></tr>
+          <tr><td>Dine-In (before deposit)</td><td>No charge</td></tr>
+          <tr><td>Dine-In (after deposit)</td><td>50% deposit forfeited</td></tr>
+          <tr><td>Quick Dine-In</td><td>No cancellation</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+<div class="pb"></div>
+
+<!-- ══════════════════════════════════════════
+     BACK COVER
+══════════════════════════════════════════ -->
+<div class="back">
+  <div class="orb1"></div>
+  <div style="position:relative;z-index:2;">
+    <div class="back-logo">Kitchen<span>.</span></div>
+    <div class="back-tag">The complete food delivery platform.</div>
+    <div class="back-cols">
+      <div class="back-col">
+        <div class="back-col-h">Applications</div>
+        <ul>
+          <li>KREW Mobile (React Native)</li>
+          <li>KREW Web (React + Vite)</li>
+          <li>Flutter Customer App</li>
+          <li>Angular Admin UI</li>
+        </ul>
+      </div>
+      <div class="back-col">
+        <div class="back-col-h">Infrastructure</div>
+        <ul>
+          <li>Azure Container Apps</li>
+          <li>PostgreSQL Database</li>
+          <li>Azure OCR + Face Match</li>
+          <li>Razorpay · PhonePe · Paytm</li>
+        </ul>
+      </div>
+      <div class="back-col">
+        <div class="back-col-h">Key Features</div>
+        <ul>
+          <li>4 Order Types</li>
+          <li>4-Tier Loyalty Program</li>
+          <li>Real-Time GPS Tracking</li>
+          <li>Driver Incentive Engine</li>
+        </ul>
+      </div>
+    </div>
+    <div class="back-line"></div>
+    <div class="back-foot">
+      Confidential — For Authorised Recipients Only<br/>
+      Kitchen Food Delivery Platform · Platform Overview v1.0 · June 2026<br/>
+      All figures and projections are subject to change without notice
+    </div>
   </div>
 </div>
 
