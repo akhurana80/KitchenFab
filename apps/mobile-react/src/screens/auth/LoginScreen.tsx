@@ -90,12 +90,11 @@ export function LoginScreen() {
       const r = response as { token: string; refreshToken?: string; user?: { role?: string } };
       const userRole = r.user?.role as Role | undefined;
 
-      // Phone exists with a different role — block login
+      // Phone exists with a different role — block login without revealing the actual role
       if (userRole && userRole !== selectedRole) {
-        const actual = ROLE_META[userRole]?.label ?? userRole;
         Alert.alert(
-          "Wrong role selected",
-          `This number is registered as ${actual}. Please select "${actual}" and try again.`,
+          "Incorrect role selected",
+          "The role you selected does not match this number. Please select the correct role and try again.",
           [{ text: "OK" }]
         );
         setOtp("");
