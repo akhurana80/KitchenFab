@@ -43,6 +43,13 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       const res = await api.verifyOtp(phoneClean, otp, role);
+      const userRole = res.user?.role as Role | undefined;
+      if (userRole && userRole !== role) {
+        show('Incorrect role selected. Please select the correct role and try again.', 'error');
+        setOtp('');
+        setStep('phone');
+        return;
+      }
       login(res.token, res.refreshToken);
     } catch (e) {
       show(e instanceof Error ? e.message : 'Invalid OTP', 'error');
