@@ -3,6 +3,9 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -48,6 +51,8 @@ export function AdminRestaurantsScreen() {
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [approvalFilter, setApprovalFilter] = useState<ApprovalFilter>("all");
+  const [rejectTarget, setRejectTarget] = useState<Restaurant | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
   const [refreshing, setRefreshing]   = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [page, setPage]         = useState(1);
@@ -136,12 +141,24 @@ export function AdminRestaurantsScreen() {
   }
 
   function promptReject(restaurant: Restaurant) {
-    Alert.prompt(
-      "Rejection reason",
-      "Enter a reason (optional)",
-      (reason) => setApprovalStatus(restaurant, "rejected", reason || undefined),
-      "plain-text",
-    );
+    if (Platform.OS === "ios") {
+      Alert.prompt(
+        "Rejection reason",
+        "Enter a reason (optional)",
+        (reason) => setApprovalStatus(restaurant, "rejected", reason || undefined),
+        "plain-text",
+      );
+    } else {
+      setRejectReason("");
+      setRejectTarget(restaurant);
+    }
+  }
+
+  async function confirmReject() {
+    if (!rejectTarget) return;
+    const r = rejectTarget;
+    setRejectTarget(null);
+    await setApprovalStatus(r, "rejected", rejectReason.trim() || undefined);
   }
 
   function confirmOffboard(restaurant: Restaurant) {
@@ -221,7 +238,36 @@ export function AdminRestaurantsScreen() {
   }
 
   return (
-    <FlatList
+    <View style={{ flex: 1 }}>
+      {/* Android reject-reason modal */}
+      <Modal visible={!!rejectTarget} transparent animationType="fade" onRequestClose={() => setRejectTarget(null)}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior="height">
+          <View style={styles.rejectModal}>
+            <Text style={styles.rejectModalTitle}>Rejection Reason</Text>
+            <Text style={styles.rejectModalSub}>{rejectTarget?.name}</Text>
+            <TextInput
+              style={styles.rejectInput}
+              value={rejectReason}
+              onChangeText={setRejectReason}
+              placeholder="Enter reason (optional)"
+              placeholderTextColor="#555"
+              autoFocus
+              multiline
+              maxLength={300}
+            />
+            <View style={styles.rejectModalActions}>
+              <Pressable style={styles.rejectCancelBtn} onPress={() => setRejectTarget(null)}>
+                <Text style={styles.rejectCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable style={styles.rejectConfirmBtn} onPress={confirmReject}>
+                <Text style={styles.rejectConfirmText}>Reject</Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF3B30" />}
@@ -327,6 +373,7 @@ export function AdminRestaurantsScreen() {
         ) : null
       }
     />
+    </View>
   );
 }
 
@@ -463,4 +510,40 @@ const styles = StyleSheet.create({
   loadMoreBtn:  { alignItems: "center", paddingVertical: 18 },
   loadMoreText: { color: "#FF3B30", fontSize: 13, fontWeight: "600" },
   endLine:      { color: "#2C2C2E", fontSize: 12, textAlign: "center", paddingVertical: 18 },
+
+  // Android reject-reason modal
+  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.75)", justifyContent: "center", paddingHorizontal: 24 },
+  rejectModal: {
+    backgroundColor: "#1C1C1E",
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: "#2C2C2E",
+  },
+  rejectModalTitle: { color: "#fff", fontSize: 17, fontWeight: "700", marginBottom: 4 },
+  rejectModalSub:   { color: "#8E8E93", fontSize: 13, marginBottom: 16 },
+  rejectInput: {
+    backgroundColor: "#141414",
+    color: "#fff",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#3A3A3C",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    fontSize: 14,
+    minHeight: 72,
+    textAlignVertical: "top",
+    marginBottom: 16,
+  },
+  rejectModalActions: { flexDirection: "row", gap: 10 },
+  rejectCancelBtn: {
+    flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center",
+    borderWidth: 1, borderColor: "#2C2C2E", backgroundColor: "#141414",
+  },
+  rejectCancelText: { color: "#8E8E93", fontWeight: "600" },
+  rejectConfirmBtn: {
+    flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center",
+    backgroundColor: "#FF3B3015", borderWidth: 1, borderColor: "#FF3B3050",
+  },
+  rejectConfirmText: { color: "#FF3B30", fontWeight: "700" },
 });

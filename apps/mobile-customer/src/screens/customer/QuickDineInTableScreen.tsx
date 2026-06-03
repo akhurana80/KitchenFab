@@ -68,7 +68,7 @@ export default function QuickDineInTableScreen({ navigation, route }: QuickDineI
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.container}>
           <View style={styles.iconRow}>
             <View style={styles.iconWrap}>
