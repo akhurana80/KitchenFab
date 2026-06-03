@@ -89,6 +89,20 @@ export function LoginScreen() {
     if (response && typeof response === "object" && "token" in response) {
       const r = response as { token: string; refreshToken?: string; user?: { role?: string } };
       const userRole = r.user?.role as Role | undefined;
+
+      // Phone exists with a different role — block login
+      if (userRole && userRole !== selectedRole) {
+        const actual = ROLE_META[userRole]?.label ?? userRole;
+        Alert.alert(
+          "Wrong role selected",
+          `This number is registered as ${actual}. Please select "${actual}" and try again.`,
+          [{ text: "OK" }]
+        );
+        setOtp("");
+        setOtpSent(false);
+        return;
+      }
+
       if (userRole && ROLE_OPTIONS.includes(userRole)) setRole(userRole);
       else setRole(selectedRole);
       await saveToken(r.token, r.refreshToken);
