@@ -45,6 +45,8 @@ export function RestaurantMenuScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [editItem, setEditItem] = useState<MenuItem | null>(null);
+  const [vegFilter, setVegFilter] = useState<"all" | "veg" | "nonveg">("all");
+  const [availFilter, setAvailFilter] = useState<"all" | "available" | "unavailable">("all");
 
   // Add form state
   const [itemName, setItemName] = useState("");
@@ -170,6 +172,14 @@ export function RestaurantMenuScreen() {
       await load();
     });
   }
+
+  const filteredItems = menuItems.filter(item => {
+    if (vegFilter === "veg" && item.is_veg !== true) return false;
+    if (vegFilter === "nonveg" && item.is_veg !== false) return false;
+    if (availFilter === "available" && !item.is_available) return false;
+    if (availFilter === "unavailable" && item.is_available) return false;
+    return true;
+  });
 
   async function handleToggleAvailable(item: MenuItem) {
     try {
@@ -392,11 +402,47 @@ export function RestaurantMenuScreen() {
           </Pressable>
         </View>
 
+        {/* Veg filter */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterStrip} contentContainerStyle={{ paddingRight: 8 }}>
+          {(["all", "veg", "nonveg"] as const).map(f => {
+            const active = vegFilter === f;
+            const color = f === "veg" ? GREEN : f === "nonveg" ? "#FF6B6B" : TEAL;
+            const label = f === "all" ? "All Types" : f === "veg" ? "🟢 Veg" : "🔴 Non-Veg";
+            return (
+              <Pressable
+                key={f}
+                style={[styles.filterChip, active && { backgroundColor: color + "20", borderColor: color }]}
+                onPress={() => setVegFilter(f)}
+              >
+                <Text style={[styles.filterChipText, active && { color }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+          <View style={{ width: 12 }} />
+          {(["all", "available", "unavailable"] as const).map(f => {
+            const active = availFilter === f;
+            const color = f === "available" ? GREEN : f === "unavailable" ? RED : "#8E8E93";
+            const label = f === "all" ? "All Status" : f === "available" ? "Available" : "Unavailable";
+            return (
+              <Pressable
+                key={f}
+                style={[styles.filterChip, active && { backgroundColor: color + "20", borderColor: color }]}
+                onPress={() => setAvailFilter(f)}
+              >
+                <Text style={[styles.filterChipText, active && { color }]}>{label}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
         {menuItems.length === 0 && !loading && (
           <Text style={styles.empty}>No menu items yet.</Text>
         )}
+        {filteredItems.length === 0 && menuItems.length > 0 && (
+          <Text style={styles.empty}>No items match the filter.</Text>
+        )}
 
-        {menuItems.map((item, i) => renderMenuItem(item, i))}
+        {filteredItems.map((item, i) => renderMenuItem(item, i))}
       </ScrollView>
     </>
   );
@@ -485,6 +531,18 @@ const styles = StyleSheet.create({
   availText: { fontSize: 12, fontWeight: "700" },
 
   empty: { color: TEXT3, fontSize: 14, textAlign: "center", marginVertical: 24 },
+
+  filterStrip: { marginBottom: 12 },
+  filterChip: {
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 8,
+    borderWidth: 1,
+    borderColor: "#3A3A3A",
+    backgroundColor: "#1E1E1E",
+  },
+  filterChipText: { color: "#888888", fontSize: 12, fontWeight: "600" },
 
   // Edit modal
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" },

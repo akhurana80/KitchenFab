@@ -43,6 +43,15 @@ type RoleFilter = (typeof ROLE_FILTERS)[number];
 const ASSIGNABLE_ROLES = ["customer", "driver", "restaurant", "admin"];
 const PAGE_SIZE = 50;
 
+const ROLE_PRIORITY: Record<string, number> = {
+  super_admin:    0,
+  admin:          1,
+  delivery_admin: 2,
+  restaurant:     3,
+  driver:         4,
+  customer:       5,
+};
+
 function getInitials(user: User): string {
   if (user.name) {
     const parts = user.name.trim().split(/\s+/);
@@ -110,10 +119,12 @@ export function AdminUsersScreen() {
     setLoadingMore(false);
   }, [page, totalPages, loadingMore, load, searchQuery]);
 
-  const displayed = useMemo(() =>
-    roleFilter === "all" ? users : users.filter(u => u.role === roleFilter),
-    [users, roleFilter]
-  );
+  const displayed = useMemo(() => {
+    const filtered = roleFilter === "all" ? users : users.filter(u => u.role === roleFilter);
+    return [...filtered].sort((a, b) =>
+      (ROLE_PRIORITY[a.role] ?? 99) - (ROLE_PRIORITY[b.role] ?? 99)
+    );
+  }, [users, roleFilter]);
 
   const roleCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -173,6 +184,31 @@ export function AdminUsersScreen() {
     );
   }
 
+  async function handleDeactivate(user: User) {
+    if (user.is_banned) return;
+    const name = user.name ?? user.phone ?? user.email ?? user.id.slice(-8);
+    Alert.alert(
+      "Deactivate Account",
+      `Deactivate ${name}? They will be blocked from logging in.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Deactivate",
+          style: "destructive",
+          onPress: async () => {
+            await run("Deactivating", async () => {
+              const updated = await api.banUser(token, user.id, true);
+              if (updated) {
+                updateUser(updated);
+                Toast.show({ type: "success", text1: "Account deactivated", text2: name, position: "bottom" });
+              }
+            });
+          },
+        },
+      ]
+    );
+  }
+
   function renderUser({ item }: { item: User }) {
     const color    = roleColor(item.role);
     const initStr  = getInitials(item);
@@ -217,6 +253,11 @@ export function AdminUsersScreen() {
             <Pressable style={[styles.actionBtn, styles.roleBtn]} onPress={() => handleChangeRole(item)}>
               <Text style={[styles.actionBtnText, { color: "#8E8E93" }]}>Change Role ↓</Text>
             </Pressable>
+            {!item.is_banned && item.role !== "super_admin" && (
+              <Pressable style={[styles.actionBtn, styles.deactivateBtn]} onPress={() => handleDeactivate(item)}>
+                <Text style={[styles.actionBtnText, { color: "#FF6B35" }]}>Deactivate</Text>
+              </Pressable>
+            )}
           </View>
         </View>
       </View>
@@ -420,9 +461,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
   },
-  banBtn:    { borderColor: "#FF3B3040", backgroundColor: "#FF3B3008" },
-  unbanBtn:  { borderColor: "#34C75940", backgroundColor: "#34C75908" },
-  roleBtn:   { borderColor: "#2C2C2E",   backgroundColor: "#1C1C1E" },
+  banBtn:        { borderColor: "#FF3B3040", backgroundColor: "#FF3B3008" },
+  unbanBtn:      { borderColor: "#34C75940", backgroundColor: "#34C75908" },
+  roleBtn:       { borderColor: "#2C2C2E",   backgroundColor: "#1C1C1E" },
+  deactivateBtn: { borderColor: "#FF6B3540", backgroundColor: "#FF6B3508" },
   actionBtnText: { fontSize: 12, fontWeight: "600" },
 
   emptyBox:   { alignItems: "center", paddingVertical: 60 },

@@ -78,12 +78,13 @@ function statusColor(status: string): string {
 }
 
 const ORDER_TYPE_META: Record<string, { icon: string; label: string; color: string }> = {
-  delivery: { icon: "🛵", label: "Delivery", color: "#FF9F0A" },
-  pickup:   { icon: "🥡", label: "Pickup",   color: "#30D158" },
-  dine_in:  { icon: "🍽️", label: "Dine-In",  color: "#BF5AF2" },
+  delivery:      { icon: "🛵", label: "Delivery",  color: "#FF9F0A" },
+  pickup:        { icon: "🥡", label: "Pickup",    color: "#30D158" },
+  dine_in:       { icon: "🍽️", label: "Dine-In",  color: "#BF5AF2" },
+  quick_dine_in: { icon: "⚡", label: "Dine Now",  color: "#FF9F0A" },
 };
 
-const ORDER_TYPE_FILTERS = ["all", "delivery", "pickup", "dine_in"] as const;
+const ORDER_TYPE_FILTERS = ["all", "delivery", "pickup", "dine_in", "quick_dine_in"] as const;
 type OrderTypeFilter = (typeof ORDER_TYPE_FILTERS)[number];
 
 const PAYOUT_STATUS_COLOR: Record<string, string> = {

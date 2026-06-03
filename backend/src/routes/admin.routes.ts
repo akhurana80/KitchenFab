@@ -126,7 +126,7 @@ adminRoutes.patch("/users/:id/role", requireRole("super_admin"), async (req, res
     const role = String(req.body.role);
     const result = await query(
       `update users set role = $1::user_role, updated_at = now()
-       where id = $2
+       where id = $2 and role != 'super_admin'
        returning id, phone, email, name, role, is_banned`,
       [role, req.params.id]
     );
