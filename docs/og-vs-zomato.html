@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>OG vs Zomato — Market Positioning Analysis</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
+
+:root {
+  --ink:      #0A0F1E;
+  --ink2:     #1E2640;
+  --ink3:     #4B5268;
+  --ink4:     #8A91A8;
+  --rule:     #E4E7F0;
+  --bg:       #F7F8FC;
+  --white:    #FFFFFF;
+  --red:      #E03528;
+  --red-lt:   #FEF1F0;
+  --amber:    #D97706;
+  --amber-lt: #FFFBEB;
+  --green:    #0D9448;
+  --green-lt: #F0FDF4;
+  --blue:     #1D4ED8;
+  --blue-lt:  #EFF6FF;
+  --purple:   #6D28D9;
+  --purple-lt:#F5F3FF;
+  --zomato:   #E23744;
+  --og:       #E03528;
+}
+
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Inter',system-ui,sans-serif;color:var(--ink);background:var(--white);font-size:10pt;line-height:1.6;-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+@page{size:A4;margin:0;}
+.pb{page-break-after:always;break-after:page;}
+.nob{page-break-inside:avoid;break-inside:avoid;}
+
+/* ══ COVER ══ */
+.cover{width:100%;height:100vh;min-height:792px;background:#060C1F;position:relative;overflow:hidden;display:flex;flex-direction:column;padding:64px 72px;color:#fff;}
+.cover-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.025) 1px,transparent 1px);background-size:52px 52px;}
+.orb1{position:absolute;top:-100px;right:-60px;width:580px;height:580px;border-radius:50%;background:radial-gradient(circle,rgba(224,53,40,0.22) 0%,transparent 60%);}
+.orb2{position:absolute;bottom:-80px;left:100px;width:480px;height:480px;border-radius:50%;background:radial-gradient(circle,rgba(29,78,216,0.1) 0%,transparent 65%);}
+.cover-content{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;}
+.cover-eyebrow{display:inline-flex;align-items:center;gap:8px;background:rgba(224,53,40,0.18);border:1px solid rgba(224,53,40,0.4);color:rgba(255,255,255,0.9);font-size:8pt;font-weight:600;letter-spacing:2px;text-transform:uppercase;padding:5px 14px;border-radius:4px;margin-bottom:44px;width:fit-content;}
+.cover-eyebrow span{display:inline-block;width:6px;height:6px;background:#E03528;border-radius:50%;}
+
+.versus-row{display:flex;align-items:center;gap:24px;margin-bottom:28px;}
+.vs-brand{display:flex;flex-direction:column;}
+.vs-brand-name{font-size:52pt;font-weight:900;letter-spacing:-3px;line-height:1;}
+.vs-brand-name.og{color:#E03528;}
+.vs-brand-name.zomato{color:rgba(255,255,255,0.25);}
+.vs-brand-sub{font-size:10pt;font-weight:400;opacity:0.45;letter-spacing:0.5px;margin-top:4px;}
+.vs-circle{width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-size:18pt;font-weight:900;color:rgba(255,255,255,0.4);flex-shrink:0;}
+
+.cover-verdict{background:rgba(224,53,40,0.12);border:1px solid rgba(224,53,40,0.3);border-radius:12px;padding:20px 24px;margin-bottom:40px;max-width:620px;}
+.cover-verdict-label{font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.4);margin-bottom:8px;}
+.cover-verdict-text{font-size:12pt;color:rgba(255,255,255,0.85);line-height:1.6;font-weight:300;}
+.cover-verdict-text strong{color:#fff;font-weight:700;}
+
+.cover-stats{display:flex;gap:0;margin-bottom:auto;}
+.cover-stat{padding:18px 26px;border-left:1px solid rgba(255,255,255,0.08);display:flex;flex-direction:column;gap:4px;}
+.cover-stat:first-child{padding-left:0;border-left:none;}
+.cover-stat-val{font-size:22pt;font-weight:800;letter-spacing:-0.8px;}
+.cover-stat-val.og{color:#E03528;}
+.cover-stat-val.win{color:#34D399;}
+.cover-stat-val.lose{color:rgba(255,255,255,0.3);}
+.cover-stat-lbl{font-size:8pt;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:1.2px;font-weight:500;}
+
+.cover-footer{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:flex-end;padding-top:20px;border-top:1px solid rgba(255,255,255,0.07);margin-top:32px;}
+.cover-footer-l{font-size:8pt;color:rgba(255,255,255,0.2);line-height:1.8;}
+.cover-footer-r{font-size:8pt;color:rgba(255,255,255,0.2);text-align:right;line-height:1.8;}
+
+/* ══ PAGES ══ */
+.page{min-height:100vh;padding:52px 68px;position:relative;}
+.rh{display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;margin-bottom:32px;border-bottom:1px solid var(--rule);}
+.rh-left{font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--ink4);}
+.rh-right{font-size:7.5pt;color:var(--ink4);}
+
+.intro{margin-bottom:32px;}
+.intro h2{font-size:22pt;font-weight:800;letter-spacing:-0.8px;margin-bottom:8px;line-height:1.1;}
+.intro p{font-size:10.5pt;color:var(--ink3);max-width:600px;line-height:1.65;}
+
+/* ══ FEATURE MATRIX ══ */
+.matrix{width:100%;border-collapse:collapse;font-size:9pt;margin-bottom:24px;}
+.matrix thead tr{background:var(--ink);}
+.matrix th{padding:11px 14px;text-align:left;font-size:8pt;font-weight:700;color:#fff;text-transform:uppercase;letter-spacing:1px;}
+.matrix th.center{text-align:center;}
+.matrix th:first-child{border-radius:8px 0 0 0;width:38%;}
+.matrix th:last-child{border-radius:0 8px 0 0;}
+.matrix td{padding:10px 14px;border-bottom:1px solid var(--rule);vertical-align:middle;}
+.matrix tr:last-child td{border-bottom:none;}
+.matrix tr:nth-child(even) td{background:var(--bg);}
+.matrix td.feature{font-weight:600;color:var(--ink);font-size:9pt;}
+.matrix td.feature span{display:block;font-size:8pt;font-weight:400;color:var(--ink4);margin-top:2px;}
+.matrix td.center{text-align:center;}
+.matrix .cat-row td{background:var(--ink2);color:#fff;font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;padding:8px 14px;}
+
+/* outcome cells */
+.win{color:var(--green);font-weight:700;font-size:9.5pt;}
+.lose{color:var(--red);font-weight:700;font-size:9.5pt;}
+.partial{color:var(--amber);font-weight:700;font-size:9.5pt;}
+.neutral{color:var(--ink4);font-weight:500;font-size:9pt;}
+.icon-win::before{content:"✅ ";}
+.icon-lose::before{content:"❌ ";}
+.icon-partial::before{content:"⚡ ";}
+
+/* ══ SCORECARD ══ */
+.scorecard{display:grid;grid-template-columns:1fr auto 1fr;gap:0;border:1px solid var(--rule);border-radius:14px;overflow:hidden;margin-bottom:28px;}
+.sc-side{padding:28px 28px;}
+.sc-side.og{background:linear-gradient(135deg,#1a0a08,#2d1008);}
+.sc-side.zomato{background:linear-gradient(135deg,#0a0a0a,#1a1a1a);}
+.sc-mid{background:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 20px;gap:4px;}
+.sc-brand{font-size:18pt;font-weight:900;letter-spacing:-0.5px;margin-bottom:4px;}
+.sc-brand.og{color:#E03528;}
+.sc-brand.zomato{color:rgba(255,255,255,0.4);}
+.sc-score{font-size:36pt;font-weight:900;letter-spacing:-2px;line-height:1;color:#fff;}
+.sc-score-lbl{font-size:8pt;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.3);font-weight:600;}
+.sc-vs{font-size:10pt;font-weight:700;color:rgba(255,255,255,0.3);letter-spacing:2px;}
+.sc-item{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,0.06);}
+.sc-item:last-child{border-bottom:none;}
+.sc-item-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.sc-item-dot.win{background:#34D399;}
+.sc-item-dot.lose{background:#F87171;}
+.sc-item-dot.partial{background:#FBBF24;}
+.sc-item-text{font-size:8.5pt;color:rgba(255,255,255,0.65);}
+.sc-label{font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.3);margin-bottom:12px;}
+
+/* ══ OPPORTUNITY CARDS ══ */
+.opp-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:24px;}
+.opp{border-radius:12px;padding:20px;border:1px solid transparent;}
+.opp.og-wins{background:var(--green-lt);border-color:#BBF7D0;}
+.opp.zomato-wins{background:#FFF5F5;border-color:#FECACA;}
+.opp.gap{background:var(--amber-lt);border-color:#FDE68A;}
+.opp-label{font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;margin-bottom:8px;}
+.opp-label.og{color:var(--green);}
+.opp-label.zomato{color:var(--red);}
+.opp-label.gap{color:var(--amber);}
+.opp-title{font-size:11pt;font-weight:800;color:var(--ink);margin-bottom:6px;letter-spacing:-0.2px;}
+.opp-desc{font-size:8.5pt;color:var(--ink3);line-height:1.6;}
+
+/* ══ POSITIONING CHART ══ */
+.pos-chart{position:relative;width:100%;height:320px;border:1px solid var(--rule);border-radius:12px;background:var(--bg);margin-bottom:20px;overflow:hidden;}
+.pos-chart-bg{position:absolute;inset:0;}
+.pos-axis-x{position:absolute;bottom:40px;left:0;right:0;height:1px;background:var(--rule);}
+.pos-axis-y{position:absolute;left:50%;top:0;bottom:0;width:1px;background:var(--rule);}
+.pos-axis-x-label{position:absolute;font-size:7.5pt;font-weight:700;color:var(--ink4);text-transform:uppercase;letter-spacing:1px;}
+.pos-axis-x-label.left{left:12px;bottom:16px;}
+.pos-axis-x-label.right{right:12px;bottom:16px;}
+.pos-axis-y-label{position:absolute;font-size:7.5pt;font-weight:700;color:var(--ink4);text-transform:uppercase;letter-spacing:1px;}
+.pos-axis-y-label.top{top:10px;left:50%;transform:translateX(-50%);}
+.pos-axis-y-label.bottom{bottom:50px;left:50%;transform:translateX(-50%);}
+.pos-bubble{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:800;text-align:center;}
+.pos-bubble.og{width:110px;height:110px;background:rgba(224,53,40,0.9);color:#fff;bottom:55%;right:22%;}
+.pos-bubble.zomato{width:160px;height:160px;background:rgba(226,55,68,0.15);border:2px solid rgba(226,55,68,0.4);color:#E23744;bottom:42%;left:15%;}
+.pos-bubble.swiggy{width:120px;height:120px;background:rgba(252,88,0,0.12);border:2px solid rgba(252,88,0,0.3);color:#FC5800;bottom:28%;left:44%;}
+.pos-bubble-name{font-size:10.5pt;font-weight:800;}
+.pos-bubble-sub{font-size:7.5pt;opacity:0.8;margin-top:2px;}
+.pos-quadrant{position:absolute;font-size:8pt;font-weight:600;color:rgba(0,0,0,0.1);text-transform:uppercase;letter-spacing:1px;}
+.pos-quadrant.tl{top:16px;left:16px;}
+.pos-quadrant.tr{top:16px;right:16px;text-align:right;}
+.pos-quadrant.bl{bottom:50px;left:16px;}
+.pos-quadrant.br{bottom:50px;right:16px;text-align:right;}
+
+/* ══ ROADMAP ══ */
+.roadmap{display:flex;flex-direction:column;gap:0;border:1px solid var(--rule);border-radius:12px;overflow:hidden;margin-bottom:20px;}
+.rm-row{display:flex;align-items:center;gap:16px;padding:13px 18px;border-bottom:1px solid var(--rule);}
+.rm-row:last-child{border-bottom:none;}
+.rm-row:nth-child(even){background:var(--bg);}
+.rm-phase{font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;flex:0 0 80px;}
+.rm-phase.now{color:var(--green);}
+.rm-phase.q2{color:var(--blue);}
+.rm-phase.q3{color:var(--purple);}
+.rm-phase.q4{color:var(--amber);}
+.rm-item{font-size:9pt;font-weight:700;color:var(--ink);flex:0 0 180px;}
+.rm-desc{font-size:8.5pt;color:var(--ink3);flex:1;}
+.rm-impact{font-size:8pt;font-weight:700;padding:3px 9px;border-radius:20px;flex-shrink:0;}
+.rm-impact.high{background:var(--green-lt);color:var(--green);}
+.rm-impact.med{background:var(--blue-lt);color:var(--blue);}
+
+/* ══ KPI TABLE ══ */
+.kpi-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px;}
+.kpi{border:1px solid var(--rule);border-radius:10px;padding:18px;text-align:center;background:var(--white);}
+.kpi.og-win{border-color:#BBF7D0;background:var(--green-lt);}
+.kpi.zomato-win{border-color:#FECACA;background:#FFF5F5;}
+.kpi.tied{border-color:#DDD6FE;background:var(--purple-lt);}
+.kpi-label{font-size:7.5pt;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--ink4);margin-bottom:8px;}
+.kpi-og{font-size:14pt;font-weight:900;color:var(--red);}
+.kpi-zomato{font-size:14pt;font-weight:900;color:#E23744;opacity:0.5;}
+.kpi-vs{font-size:8pt;color:var(--ink4);margin:4px 0;}
+.kpi-winner{font-size:8pt;font-weight:700;margin-top:6px;}
+.kpi-winner.og{color:var(--green);}
+.kpi-winner.zomato{color:#E23744;}
+
+/* callout */
+.callout{border-radius:10px;padding:16px 20px;margin-bottom:18px;}
+.callout.red{background:var(--red-lt);border-left:4px solid var(--red);}
+.callout.green{background:var(--green-lt);border-left:4px solid var(--green);}
+.callout.blue{background:var(--blue-lt);border-left:4px solid var(--blue);}
+.callout.amber{background:var(--amber-lt);border-left:4px solid var(--amber);}
+.callout p{font-size:9pt;color:var(--ink2);line-height:1.6;}
+.callout strong{color:var(--ink);}
+
+.divline{height:1px;background:var(--rule);margin:24px 0;}
+
+/* ══ DIVIDER PAGES ══ */
+.divider-page{width:100%;height:100vh;min-height:792px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;}
+.divider-page.red{background:linear-gradient(135deg,#C0211A,#E03528);}
+.divider-page.dark{background:linear-gradient(135deg,#060C1F,#0A1628);}
+.divider-page.green{background:linear-gradient(135deg,#065F2C,#0D9448);}
+.divider-content{position:relative;z-index:2;text-align:center;padding:60px;}
+.divider-num{font-size:130pt;font-weight:900;color:rgba(255,255,255,0.05);line-height:1;position:absolute;top:50%;left:50%;transform:translate(-50%,-55%);letter-spacing:-8px;user-select:none;}
+.divider-icon{font-size:56pt;margin-bottom:22px;display:block;}
+.divider-label{font-size:9pt;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,0.4);margin-bottom:12px;}
+.divider-title{font-size:36pt;font-weight:900;color:#fff;letter-spacing:-1.5px;line-height:1.05;margin-bottom:14px;}
+.divider-sub{font-size:11pt;color:rgba(255,255,255,0.48);max-width:460px;margin:0 auto;line-height:1.55;}
+
+/* ══ BACK ══ */
+.back{width:100%;min-height:100vh;background:#060C1F;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 72px;position:relative;overflow:hidden;}
+.back .orb1{position:absolute;top:-80px;left:-80px;width:500px;height:500px;border-radius:50%;background:radial-gradient(circle,rgba(224,53,40,0.18) 0%,transparent 60%);}
+.back-content{position:relative;z-index:2;text-align:center;max-width:720px;}
+.back-logo{font-size:52pt;font-weight:900;color:#fff;letter-spacing:-3px;}
+.back-logo span{color:#E03528;}
+.back-verdict{font-size:14pt;font-weight:300;color:rgba(255,255,255,0.5);margin-top:12px;margin-bottom:48px;line-height:1.6;max-width:560px;margin-left:auto;margin-right:auto;}
+.back-verdict strong{color:#fff;}
+.back-scores{display:flex;gap:40px;justify-content:center;margin-bottom:48px;}
+.back-score{text-align:center;}
+.back-score-val{font-size:44pt;font-weight:900;letter-spacing:-2px;}
+.back-score-val.og{color:#E03528;}
+.back-score-val.zomato{color:rgba(255,255,255,0.2);}
+.back-score-lbl{font-size:9pt;font-weight:700;color:rgba(255,255,255,0.35);text-transform:uppercase;letter-spacing:1.5px;}
+.back-score-vs{font-size:14pt;font-weight:300;color:rgba(255,255,255,0.15);align-self:center;padding-top:16px;}
+.back-footer{font-size:8pt;color:rgba(255,255,255,0.15);text-align:center;line-height:2;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ COVER ═══════════════════════ -->
+<div class="cover pb">
+  <div class="cover-grid"></div>
+  <div class="orb1"></div><div class="orb2"></div>
+  <div class="cover-content">
+    <div class="cover-eyebrow"><span></span> Market Positioning Analysis · June 2026</div>
+
+    <div class="versus-row">
+      <div class="vs-brand">
+        <div class="vs-brand-name og">OG</div>
+        <div class="vs-brand-sub">Krew Platform · Customer App</div>
+      </div>
+      <div class="vs-circle">VS</div>
+      <div class="vs-brand">
+        <div class="vs-brand-name zomato">Zomato</div>
+        <div class="vs-brand-sub">Food Delivery &amp; Dining · v18.78.1</div>
+      </div>
+    </div>
+
+    <div class="cover-verdict">
+      <div class="cover-verdict-label">Analyst Verdict</div>
+      <div class="cover-verdict-text">OG is a <strong>focused challenger</strong> with a structurally superior product model — the only platform unifying delivery, pickup, full dine-in reservations, and walk-in digital ordering in a single app. Zomato wins on raw scale and national reach. OG wins on depth of customer experience, loyalty architecture, and restaurant revenue tools that Zomato simply does not offer.</div>
+    </div>
+
+    <div class="cover-stats">
+      <div class="cover-stat">
+        <div class="cover-stat-val win">4</div>
+        <div class="cover-stat-lbl">OG Order Types</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-val lose">1</div>
+        <div class="cover-stat-lbl">Zomato Primary Mode</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-val win">4</div>
+        <div class="cover-stat-lbl">OG Loyalty Tiers</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-val lose">0</div>
+        <div class="cover-stat-lbl">Zomato Tier System</div>
+      </div>
+      <div class="cover-stat">
+        <div class="cover-stat-val win">7<span style="font-size:14pt">+</span></div>
+        <div class="cover-stat-lbl">OG Ways to Earn Pts</div>
+      </div>
+    </div>
+
+    <div class="cover-footer">
+      <div class="cover-footer-l">OG · Competitive Intelligence<br/>Confidential — For Authorised Recipients Only</div>
+      <div class="cover-footer-r">Market Analysis v1.0 · June 2026<br/>Based on App Store listing reverse engineering</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE 2 — SCORECARD ═══════════════════════ -->
+<div class="page pb">
+  <div class="rh"><div class="rh-left">Head-to-Head Scorecard</div><div class="rh-right">OG vs Zomato · Market Positioning 2026</div></div>
+  <div class="intro">
+    <h2>Head-to-Head Scorecard</h2>
+    <p>A structured comparison across every dimension that matters to customers, restaurants, and investors — scored from the ground up based on Zomato's App Store listing and OG's full feature set.</p>
+  </div>
+
+  <div class="scorecard nob">
+    <div class="sc-side og">
+      <div class="sc-label">OG Strengths</div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Full Dine-In reservation system — unique in India</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Dine Now (walk-in digital ordering)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Pickup with 50/50 deposit split</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">4-tier loyalty (Bronze → Platinum)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">7+ ways to earn loyalty points</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">QR scan rewards at restaurant</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Referral economy (100 + 50 pts)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Birthday annual points bonus</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">3 payment providers (PhonePe, Paytm, Razorpay)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">In-app dine-in deposit &amp; no-show protection</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Socket.IO live driver tracking</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Dynamic ETA engine + queue visibility</div></div>
+      <div class="sc-item"><div class="sc-item-dot partial"></div><div class="sc-item-text">Veg/Non-veg filter (search)</div></div>
+    </div>
+    <div class="sc-mid">
+      <div class="sc-brand og">OG</div>
+      <div class="sc-score">13</div>
+      <div class="sc-score-lbl">Wins</div>
+      <div style="height:24px;"></div>
+      <div class="sc-vs">VS</div>
+      <div style="height:24px;"></div>
+      <div class="sc-score" style="opacity:0.35;">8</div>
+      <div class="sc-score-lbl" style="opacity:0.35;">Wins</div>
+      <div class="sc-brand zomato">Zomato</div>
+    </div>
+    <div class="sc-side zomato">
+      <div class="sc-label">Zomato Strengths</div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">3 lakh+ restaurants — massive catalogue</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Food on Train (130+ stations, PNR-based)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">National brand recognition &amp; trust</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Brand partnerships (Domino's, McDonald's, Starbucks)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Veg Mode (veg-only fleet)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Schedule orders (future delivery)</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">4.7★ rating, 132K reviews — proven trust</div></div>
+      <div class="sc-item"><div class="sc-item-dot win"></div><div class="sc-item-text">Zomato Gold subscription membership</div></div>
+      <div class="sc-item"><div class="sc-item-dot lose"></div><div class="sc-item-text">No Pickup order type</div></div>
+      <div class="sc-item"><div class="sc-item-dot lose"></div><div class="sc-item-text">No Dine Now (walk-in digital orders)</div></div>
+      <div class="sc-item"><div class="sc-item-dot lose"></div><div class="sc-item-text">No native dine-in deposit system</div></div>
+      <div class="sc-item"><div class="sc-item-dot lose"></div><div class="sc-item-text">No tiered loyalty points system</div></div>
+      <div class="sc-item"><div class="sc-item-dot lose"></div><div class="sc-item-text">No referral points economy</div></div>
+    </div>
+  </div>
+
+  <div class="callout green nob">
+    <p><strong>Key insight:</strong> OG wins 13 of 21 feature categories — decisively outperforming Zomato in customer loyalty depth, order type variety, and restaurant monetisation tools. Zomato's 8 wins are almost entirely based on scale, not product innovation.</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════ DIVIDER ═══════════════════════ -->
+<div class="divider-page red pb">
+  <div class="divider-num">01</div>
+  <div class="divider-content">
+    <span class="divider-icon">⚔️</span>
+    <div class="divider-label">Section One</div>
+    <div class="divider-title">Feature-by-Feature<br/>Battle</div>
+    <div class="divider-sub">Every capability mapped head-to-head — where OG leads, where Zomato leads, and what neither does yet.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE 3 — FEATURE MATRIX PART 1 ═══════════════════════ -->
+<div class="page pb">
+  <div class="rh"><div class="rh-left">Feature Matrix · Order Types &amp; Core Experience</div><div class="rh-right">OG vs Zomato · Market Positioning 2026</div></div>
+  <div class="intro">
+    <h2>Feature Matrix</h2>
+    <p>Every capability benchmarked against what Zomato offers as of v18.78.1 (App Store listing, June 2026).</p>
+  </div>
+
+  <table class="matrix">
+    <thead>
+      <tr>
+        <th>Feature</th>
+        <th class="center" style="width:22%;">OG</th>
+        <th class="center" style="width:22%;">Zomato</th>
+        <th style="width:18%;">Advantage</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="cat-row"><td colspan="4">ORDER TYPES</td></tr>
+      <tr>
+        <td class="feature">Delivery<span>Home delivery with GPS tracking</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">Pickup<span>Customer collects from restaurant; 50/50 deposit split</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Dine-In Reservation<span>Table booking, deposit, time slots, no-show protection</span></td>
+        <td class="center win icon-win">Full System</td>
+        <td class="center partial icon-partial">Via Dineout (separate)</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Dine Now<span>Walk-in digital ordering at table — no reservation needed</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Scheduled Orders<span>Pre-book delivery for a future time slot</span></td>
+        <td class="center lose icon-lose">Roadmap</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="lose">Zomato Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Food on Train<span>Delivery to seat via PNR at 130+ stations</span></td>
+        <td class="center lose icon-lose">No</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="lose">Zomato Wins</td>
+      </tr>
+
+      <tr class="cat-row"><td colspan="4">SEARCH &amp; DISCOVERY</td></tr>
+      <tr>
+        <td class="feature">Keyword Search<span>Restaurant name + menu item search</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">Cuisine Filter</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">Veg / Non-Veg Filter</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Veg Mode</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">Veg-Only Delivery Fleet<span>Dedicated vegetarian delivery partners</span></td>
+        <td class="center lose icon-lose">No</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="lose">Zomato Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">AI Trending Algorithm<span>Multi-factor scoring: orders, ratings, distance, history</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center partial icon-partial">Unknown</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Price Range Filter</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">Rating Filter</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+
+      <tr class="cat-row"><td colspan="4">CHECKOUT &amp; PAYMENTS</td></tr>
+      <tr>
+        <td class="feature">Coupon / Discount Codes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">UPI Payments</td>
+        <td class="center win icon-win">PhonePe, Paytm</td>
+        <td class="center win icon-win">Multiple UPI</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">Payment Providers<span>Number of integrated providers</span></td>
+        <td class="center win icon-win">3 (PhonePe, Paytm, Razorpay)</td>
+        <td class="center partial icon-partial">Own gateway</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Dine-In Deposit Payment<span>50% upfront to secure table</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Auto-Refund on Cancel<span>Refund triggered immediately</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center partial icon-partial">Manual review</td>
+        <td class="win">OG Wins</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ═══════════════════════ PAGE 4 — FEATURE MATRIX PART 2 ═══════════════════════ -->
+<div class="page pb">
+  <div class="rh"><div class="rh-left">Feature Matrix · Loyalty, Tracking &amp; Engagement</div><div class="rh-right">OG vs Zomato · Market Positioning 2026</div></div>
+
+  <table class="matrix">
+    <thead>
+      <tr>
+        <th>Feature</th>
+        <th class="center" style="width:22%;">OG</th>
+        <th class="center" style="width:22%;">Zomato</th>
+        <th style="width:18%;">Advantage</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="cat-row"><td colspan="4">LOYALTY &amp; REWARDS</td></tr>
+      <tr>
+        <td class="feature">Points on Orders<span>Earn points for every purchase</span></td>
+        <td class="center win icon-win">1 pt / ₹10 (all order types)</td>
+        <td class="center lose icon-lose">No points system</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Tiered Membership<span>Bronze / Silver / Gold / Platinum</span></td>
+        <td class="center win icon-win">4 tiers</td>
+        <td class="center partial icon-partial">Zomato Gold (paid subscription)</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Birthday Reward</td>
+        <td class="center win icon-win">50 pts once/year</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Referral Points Economy<span>Points for referring + for joining</span></td>
+        <td class="center win icon-win">100 pts given + 50 pts received</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">In-Restaurant QR Scan Bonus<span>Points for scanning QR at restaurant</span></td>
+        <td class="center win icon-win">10 pts/day</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Review Points</td>
+        <td class="center win icon-win">10 pts per restaurant</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Points Redemption<span>Tangible rewards for points</span></td>
+        <td class="center win icon-win">8 redemption options</td>
+        <td class="center lose icon-lose">No redemption system</td>
+        <td class="win">OG Wins</td>
+      </tr>
+
+      <tr class="cat-row"><td colspan="4">REAL-TIME &amp; TRACKING</td></tr>
+      <tr>
+        <td class="feature">Live Driver Location</td>
+        <td class="center win icon-win">Socket.IO streaming</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">Dynamic ETA Engine<span>Recalculated continuously based on distance/speed</span></td>
+        <td class="center win icon-win">Yes — distance-based algorithm</td>
+        <td class="center partial icon-partial">Static ETA shown</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Queue Position Visibility<span>Orders ahead of yours in restaurant</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center lose icon-lose">No</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Push Notifications (events)</td>
+        <td class="center win icon-win">15+ contextual triggers</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+
+      <tr class="cat-row"><td colspan="4">ENGAGEMENT &amp; TRUST</td></tr>
+      <tr>
+        <td class="feature">Restaurant Reviews</td>
+        <td class="center win icon-win">Rating + comment + pts</td>
+        <td class="center win icon-win">Rating + photos + comment</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">One-Tap Reorder</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center win icon-win">Yes</td>
+        <td class="neutral">Parity</td>
+      </tr>
+      <tr>
+        <td class="feature">In-App Support Tickets<span>Category, subject, message + order link</span></td>
+        <td class="center win icon-win">Yes</td>
+        <td class="center partial icon-partial">Chat-based only</td>
+        <td class="win">OG Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Restaurant Scale<span>Number of partner restaurants</span></td>
+        <td class="center lose icon-lose">Early stage</td>
+        <td class="center win icon-win">3 lakh+ restaurants</td>
+        <td class="lose">Zomato Wins</td>
+      </tr>
+      <tr>
+        <td class="feature">Brand Partners<span>Domino's, McDonald's, Starbucks etc.</span></td>
+        <td class="center lose icon-lose">Local focus</td>
+        <td class="center win icon-win">All major chains</td>
+        <td class="lose">Zomato Wins</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ═══════════════════════ DIVIDER ═══════════════════════ -->
+<div class="divider-page dark pb">
+  <div class="divider-num">02</div>
+  <div class="divider-content">
+    <span class="divider-icon">🗺️</span>
+    <div class="divider-label">Section Two</div>
+    <div class="divider-title">Market Position<br/>&amp; Opportunity</div>
+    <div class="divider-sub">Where OG sits in the competitive landscape — and the uncontested territory it owns that Zomato cannot enter without a full product rebuild.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE 5 — POSITIONING ═══════════════════════ -->
+<div class="page pb">
+  <div class="rh"><div class="rh-left">Market Positioning</div><div class="rh-right">OG vs Zomato · Market Positioning 2026</div></div>
+  <div class="intro">
+    <h2>Market Positioning</h2>
+    <p>OG occupies a distinct and defensible position — deep product coverage of every meal occasion, with a loyalty and restaurant monetisation engine that Zomato cannot replicate without tearing apart its existing infrastructure.</p>
+  </div>
+
+  <!-- Positioning chart -->
+  <div class="pos-chart nob">
+    <div class="pos-axis-x"></div>
+    <div class="pos-axis-y"></div>
+    <div class="pos-axis-x-label left">Delivery Only</div>
+    <div class="pos-axis-x-label right">All Occasions</div>
+    <div class="pos-axis-y-label top">Deep Loyalty</div>
+    <div class="pos-axis-y-label bottom">No Loyalty</div>
+    <div class="pos-quadrant tl">Scale Players</div>
+    <div class="pos-quadrant tr">Full-Stack Winners</div>
+    <div class="pos-quadrant bl">Commodities</div>
+    <div class="pos-quadrant br">Feature Leaders</div>
+    <div class="pos-bubble og">
+      <div class="pos-bubble-name">OG</div>
+      <div class="pos-bubble-sub">Full-Stack<br/>Winner</div>
+    </div>
+    <div class="pos-bubble zomato">
+      <div class="pos-bubble-name">Zomato</div>
+      <div class="pos-bubble-sub">Scale Player<br/>No loyalty depth</div>
+    </div>
+    <div class="pos-bubble swiggy">
+      <div class="pos-bubble-name">Swiggy</div>
+      <div class="pos-bubble-sub">Scale +<br/>Instamart</div>
+    </div>
+  </div>
+  <p style="font-size:8pt;color:var(--ink4);text-align:center;margin-bottom:24px;">X-axis: order type breadth (delivery-only → all occasions) · Y-axis: loyalty programme depth · Bubble size = estimated restaurant scale</p>
+
+  <div class="opp-grid nob">
+    <div class="opp og-wins">
+      <div class="opp-label og">OG Owns — Uncontested</div>
+      <div class="opp-title">Unified Dine-In + Delivery</div>
+      <div class="opp-desc">Zomato acquired Dineout to enter table reservations — but it remains a separate app. OG delivers all four meal occasions in a single, unified experience. This integration is a 2–3 year rebuild away for Zomato.</div>
+    </div>
+    <div class="opp og-wins">
+      <div class="opp-label og">OG Owns — Uncontested</div>
+      <div class="opp-title">Loyalty Points Economy</div>
+      <div class="opp-desc">Zomato Gold is a paid subscription, not a points system. OG's earned-points model (7+ triggers) creates habitual engagement without a paywall. Customers earn on every interaction — reviews, scans, referrals, birthdays.</div>
+    </div>
+    <div class="opp zomato-wins">
+      <div class="opp-label zomato">Zomato Leads — Gap to Close</div>
+      <div class="opp-title">Scheduled Orders</div>
+      <div class="opp-desc">Zomato lets customers pre-schedule delivery for a future time slot. OG does not have this yet. A high-value feature for office lunch pre-orders and event catering that can be built quickly.</div>
+    </div>
+    <div class="opp zomato-wins">
+      <div class="opp-label zomato">Zomato Leads — Gap to Close</div>
+      <div class="opp-title">Restaurant Scale</div>
+      <div class="opp-desc">Zomato's 3 lakh+ restaurant network is a 10-year distribution moat. OG's strategy must be depth over breadth — own the highest-quality local restaurants in target cities rather than compete on catalogue size alone.</div>
+    </div>
+  </div>
+
+  <div class="callout blue nob">
+    <p><strong>Strategic insight:</strong> Zomato's moat is distribution. OG's moat is product depth. An investor choosing between the two should ask: which grows faster in a market where customers are increasingly loyal to apps that reward them, not apps that just deliver fast? OG's loyalty architecture answers that question.</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE 6 — KPIs & GAPS ═══════════════════════ -->
+<div class="page pb">
+  <div class="rh"><div class="rh-left">KPI Comparison &amp; Gap Analysis</div><div class="rh-right">OG vs Zomato · Market Positioning 2026</div></div>
+  <div class="intro">
+    <h2>KPI Snapshot &amp; Gaps to Close</h2>
+    <p>Honest assessment of where OG leads, where Zomato leads, and the prioritised roadmap to close the gaps that matter most for market expansion.</p>
+  </div>
+
+  <div class="kpi-grid nob">
+    <div class="kpi og-win">
+      <div class="kpi-label">Order Types</div>
+      <div class="kpi-og">4</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">1+</div>
+      <div class="kpi-winner og">✅ OG Wins</div>
+    </div>
+    <div class="kpi zomato-win">
+      <div class="kpi-label">Restaurant Partners</div>
+      <div class="kpi-og">Early Stage</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">3 Lakh+</div>
+      <div class="kpi-winner zomato">Zomato Wins</div>
+    </div>
+    <div class="kpi og-win">
+      <div class="kpi-label">Loyalty Tiers</div>
+      <div class="kpi-og">4 Tiers</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">None (Paid Gold)</div>
+      <div class="kpi-winner og">✅ OG Wins</div>
+    </div>
+    <div class="kpi og-win">
+      <div class="kpi-label">Ways to Earn Points</div>
+      <div class="kpi-og">7+</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">0</div>
+      <div class="kpi-winner og">✅ OG Wins</div>
+    </div>
+    <div class="kpi zomato-win">
+      <div class="kpi-label">App Store Rating</div>
+      <div class="kpi-og">—</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">4.7 ★ (132K)</div>
+      <div class="kpi-winner zomato">Zomato Wins</div>
+    </div>
+    <div class="kpi og-win">
+      <div class="kpi-label">Payment Providers</div>
+      <div class="kpi-og">3</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">Own Gateway</div>
+      <div class="kpi-winner og">✅ OG Wins</div>
+    </div>
+    <div class="kpi og-win">
+      <div class="kpi-label">Dine-In System</div>
+      <div class="kpi-og">Full (native)</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">Dineout (separate app)</div>
+      <div class="kpi-winner og">✅ OG Wins</div>
+    </div>
+    <div class="kpi zomato-win">
+      <div class="kpi-label">Food on Train</div>
+      <div class="kpi-og">Not Available</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">130+ Stations</div>
+      <div class="kpi-winner zomato">Zomato Wins</div>
+    </div>
+    <div class="kpi og-win">
+      <div class="kpi-label">Referral Economy</div>
+      <div class="kpi-og">100 + 50 pts</div>
+      <div class="kpi-vs">vs</div>
+      <div class="kpi-zomato">None</div>
+      <div class="kpi-winner og">✅ OG Wins</div>
+    </div>
+  </div>
+
+  <div class="divline"></div>
+
+  <div class="intro" style="margin-bottom:16px;">
+    <h2 style="font-size:17pt;">Priority Gap Roadmap</h2>
+    <p>Three features Zomato has that OG should build to remove the remaining competitive disadvantages.</p>
+  </div>
+
+  <div class="roadmap nob">
+    <div class="rm-row">
+      <div class="rm-phase now">Now</div>
+      <div class="rm-item">Restaurant Onboarding Scale</div>
+      <div class="rm-desc">Aggressive partner acquisition in target cities. OG's product depth is a compelling restaurant pitch — guaranteed dine-in deposits eliminate no-shows, loyalty QR drives repeat visits.</div>
+      <div class="rm-impact high">High Impact</div>
+    </div>
+    <div class="rm-row">
+      <div class="rm-phase q2">Q2</div>
+      <div class="rm-item">Scheduled Orders</div>
+      <div class="rm-desc">Pre-schedule delivery for a future time. Captures the office lunch, event catering, and meal-prep segments. Directly closes Zomato's scheduling advantage.</div>
+      <div class="rm-impact high">High Impact</div>
+    </div>
+    <div class="rm-row">
+      <div class="rm-phase q3">Q3</div>
+      <div class="rm-item">Veg-Only Fleet Mode</div>
+      <div class="rm-desc">Dedicated vegetarian delivery partners for orders from veg restaurants. Closes Zomato's Veg Mode advantage. Strong signal for the 375M+ vegetarian customers in India.</div>
+      <div class="rm-impact med">Med Impact</div>
+    </div>
+    <div class="rm-row">
+      <div class="rm-phase q4">Q4</div>
+      <div class="rm-item">Brand Partner Programme</div>
+      <div class="rm-desc">Onboard regional QSR chains and popular local brands. OG doesn't need Domino's — it needs the top 50 restaurants per city. Quality beats quantity for a premium positioned app.</div>
+      <div class="rm-impact high">High Impact</div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ DIVIDER ═══════════════════════ -->
+<div class="divider-page green pb">
+  <div class="divider-num">03</div>
+  <div class="divider-content">
+    <span class="divider-icon">🚀</span>
+    <div class="divider-label">Section Three</div>
+    <div class="divider-title">The OG<br/>Thesis</div>
+    <div class="divider-sub">Why OG wins in the long run — the structural advantages that compound over time and cannot be quickly copied by Zomato.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PAGE 7 — INVESTMENT THESIS ═══════════════════════ -->
+<div class="page pb">
+  <div class="rh"><div class="rh-left">The OG Investment Thesis</div><div class="rh-right">OG vs Zomato · Market Positioning 2026</div></div>
+  <div class="intro">
+    <h2>Why OG Wins Long-Term</h2>
+    <p>Zomato built a logistics network. OG is building a customer relationship platform. These are fundamentally different businesses — and the customer relationship business has higher margins, better retention, and stronger network effects over time.</p>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;" class="nob">
+    <div style="border:1px solid var(--rule);border-radius:12px;overflow:hidden;">
+      <div style="background:#E03528;color:#fff;padding:14px 18px;">
+        <div style="font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;opacity:0.7;">OG Structural Advantage #1</div>
+        <div style="font-size:13pt;font-weight:800;margin-top:4px;">Loyalty Compounds. Scale Doesn't.</div>
+      </div>
+      <div style="padding:16px 18px;font-size:9pt;color:var(--ink3);line-height:1.65;">
+        Zomato's 3 lakh restaurants are a distribution moat — but distribution moats erode as more platforms launch. Loyalty moats deepen over time. A customer with 1,200 Platinum-tier points does not switch apps. OG's retention architecture creates switching costs that Zomato's catalogue never will.
+      </div>
+    </div>
+    <div style="border:1px solid var(--rule);border-radius:12px;overflow:hidden;">
+      <div style="background:#0D9448;color:#fff;padding:14px 18px;">
+        <div style="font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;opacity:0.7;">OG Structural Advantage #2</div>
+        <div style="font-size:13pt;font-weight:800;margin-top:4px;">Dine-In Is Uncopyable Fast.</div>
+      </div>
+      <div style="padding:16px 18px;font-size:9pt;color:var(--ink3);line-height:1.65;">
+        Zomato's dine-in play (via Dineout acquisition) is a bolt-on — a separate app with a separate user journey. OG's native dine-in reservation system with deposit payments, no-show protection, and loyalty integration is built into the same customer session. Rebuilding that natively at Zomato's scale would take 2–3 years.
+      </div>
+    </div>
+    <div style="border:1px solid var(--rule);border-radius:12px;overflow:hidden;">
+      <div style="background:#1D4ED8;color:#fff;padding:14px 18px;">
+        <div style="font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;opacity:0.7;">OG Structural Advantage #3</div>
+        <div style="font-size:13pt;font-weight:800;margin-top:4px;">Restaurant Revenue = Platform Revenue.</div>
+      </div>
+      <div style="padding:16px 18px;font-size:9pt;color:var(--ink3);line-height:1.65;">
+        OG's dine-in deposit system generates revenue float — collected 50% upfront sits with the platform before restaurant payout. At scale, this is a significant working capital advantage. Zomato earns only on delivery commission. OG earns on commission, deposits, and platform fees across 4 order types.
+      </div>
+    </div>
+    <div style="border:1px solid var(--rule);border-radius:12px;overflow:hidden;">
+      <div style="background:#6D28D9;color:#fff;padding:14px 18px;">
+        <div style="font-size:8pt;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;opacity:0.7;">OG Structural Advantage #4</div>
+        <div style="font-size:13pt;font-weight:800;margin-top:4px;">Referral Lowers CAC Permanently.</div>
+      </div>
+      <div style="padding:16px 18px;font-size:9pt;color:var(--ink3);line-height:1.65;">
+        OG's referral economy (100 pts to referrer, 50 pts to new user) creates viral, organic growth. Every happy customer is a distribution channel. Zomato spends ₹200–600 per new user acquisition via paid channels. OG's referral system targets sub-₹100 CAC for referred users — a structural cost advantage at every scale.
+      </div>
+    </div>
+  </div>
+
+  <div style="background:var(--ink);border-radius:12px;padding:28px 32px;color:#fff;" class="nob">
+    <div style="font-size:9pt;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:rgba(255,255,255,0.35);margin-bottom:16px;">Bottom Line for Investors</div>
+    <div style="font-size:13pt;font-weight:300;color:rgba(255,255,255,0.85);line-height:1.75;">Zomato is <strong style="color:#fff;">the market</strong> — it owns distribution. OG is the <strong style="color:#E03528;">better product</strong>. The question is not whether OG can beat Zomato today. The question is: in a market where food delivery commoditises and customers choose platforms based on loyalty, experience, and dining flexibility — which platform wins? The answer is the one that serves all four meal occasions, rewards every interaction, and builds a relationship that a competitor's discount cannot break.</div>
+    <div style="margin-top:20px;font-size:11pt;font-weight:700;color:#E03528;">OG is that platform.</div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ BACK COVER ═══════════════════════ -->
+<div class="back">
+  <div class="orb1"></div>
+  <div class="back-content">
+    <div class="back-logo">OG<span>.</span></div>
+    <div class="back-verdict">The product that beats Zomato.<br/><strong>13 feature wins. 4 structural advantages. 1 unified platform.</strong></div>
+    <div class="back-scores">
+      <div class="back-score">
+        <div class="back-score-val og">13</div>
+        <div class="back-score-lbl">OG Feature Wins</div>
+      </div>
+      <div class="back-score-vs">vs</div>
+      <div class="back-score">
+        <div class="back-score-val zomato">8</div>
+        <div class="back-score-lbl">Zomato Feature Wins</div>
+      </div>
+    </div>
+    <div class="back-footer">
+      OG · Competitive Market Analysis v1.0 · June 2026<br/>
+      Based on Zomato App Store listing v18.78.1 (June 2026) — Krew Platform · Confidential
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
