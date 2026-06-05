@@ -64,8 +64,18 @@ PATCH /api/v1/auth/profile                — Update profile (name, avatar)
 
 ### Driver-Specific Routes
 ```
-POST /api/v1/restaurants/onboarding       — Submit onboarding documents
-GET  /api/v1/restaurants/:id/earnings     — Earnings (via restaurant earnings endpoint)
+GET  /api/v1/driver-onboarding/mine                    — Get own onboarding status
+POST /api/v1/driver-onboarding/signup                  — Submit onboarding
+POST /api/v1/driver-onboarding/background-check        — Submit background check
+PATCH /api/v1/driver-onboarding/documents              — Upload documents
+GET  /api/v1/wallet/earnings                           — Driver earnings summary
+GET  /api/v1/wallet/summary                            — Wallet balance + payout history
+GET  /api/v1/wallet/transactions                       — Transaction history
+POST /api/v1/wallet/payouts/request                    — Request payout
+GET  /api/v1/marketplace/driver-incentives             — View available incentives
+POST /api/v1/tracking/orders/:id/location              — Post GPS location (triggers driver:location socket event)
+GET  /api/v1/tracking/orders/:id/location              — Get latest location
+GET  /api/v1/tracking/orders/:id/eta                   — Get ETA prediction
 ```
 
 ## Driver Onboarding
@@ -114,11 +124,24 @@ Notifications.setNotificationChannelAsync("orders", {
 - No `Alert.prompt` used in driver screens
 - `Platform.OS` used for push notification channel setup only
 
-## Real-Time (Socket.IO)
+## Real-Time (Socket.IO) — Verified
 
-- Driver receives live order availability updates
-- Socket URL same as backend URL
-- Connection managed in `apps/mobile-react/src/context/AuthContext.tsx`
+```javascript
+const socket = io('http://localhost:8080', { auth: { token } });
+
+// Join own driver room (for driver-targeted events)
+socket.emit('driver:join', driverUserId);  // driverUserId from JWT payload .id
+
+// Join an order room to receive tracking updates
+socket.emit('order:join', orderId, (ack) => { /* { ok: true, orderId } */ });
+
+// Events received:
+socket.on('order:update', (order) => {});      // status/detail changes
+socket.on('driver:location', (loc) => {});     // own location echo
+socket.on('tracking:location', (loc) => {});   // same data, alternate event
+```
+Driver location is posted via REST (`POST /tracking/orders/:id/location`) and the backend
+emits `driver:location` + `tracking:location` to all sockets in the `order:{id}` room.
 
 ## Key Files for Debugging
 

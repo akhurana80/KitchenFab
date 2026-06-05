@@ -90,7 +90,7 @@ All require `Authorization: Bearer <token>` and ownership is enforced server-sid
 
 ```
 GET  /api/v1/restaurants/mine                        — Get own restaurant(s)
-GET  /api/v1/restaurants/:id/menu                    — Get menu items
+GET  /api/v1/restaurants/:id/menu                    — Get menu items (public to any authed user — customers browse)
 GET  /api/v1/restaurants/:id/orders                  — Get orders for restaurant
 GET  /api/v1/restaurants/:id/earnings                — Earnings summary
 POST /api/v1/restaurants/:id/menu                    — Add menu item
@@ -105,6 +105,40 @@ POST /api/v1/orders/:id/send-bill                    — Send bill to customer
 POST /api/v1/orders/:id/table-confirm                — Confirm dine-in table
 POST /api/v1/orders/:id/table-decline                — Decline dine-in table
 ```
+
+### ⚠️ Schema: all inputs use camelCase (zod parses to camelCase)
+
+```typescript
+// POST /restaurants/:id/menu — add item
+{ name, pricePaise, isVeg, isAvailable, cuisineType, description?, photoUrl? }
+
+// PATCH /restaurants/menu/:itemId — update item (same fields, all optional)
+{ name?, pricePaise?, isVeg?, isAvailable?, cuisineType?, description?, photoUrl? }
+
+// PATCH /restaurants/mine/active
+{ isActive: boolean }
+
+// PATCH /restaurants/orders/:id/decision
+{ decision: "accepted" | "cancelled" }   // ← "accepted" NOT "accept"
+```
+
+## Real-Time (Socket.IO) — Verified
+
+Restaurant connects to Socket.IO with JWT token. To receive live order updates:
+```javascript
+// Connect
+const socket = io('http://localhost:8080', { auth: { token } });
+
+// Join order room (ack confirms join, access-controlled)
+socket.emit('order:join', orderId, (ack) => { /* { ok: true, orderId } */ });
+
+// Listen for order status changes
+socket.on('order:update', (order) => { /* full order row */ });
+socket.on('tracking:joined', (data) => { /* { ok, orderId } */ });
+socket.on('tracking:error', (data) => { /* { ok: false, message } */ });
+```
+New orders arrive via push notification (`sendPushToUser`), not Socket.IO.
+Restaurant can join any order room for their own restaurant (ownership enforced server-side).
 
 ## Auth & Login
 

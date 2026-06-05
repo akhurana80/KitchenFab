@@ -69,11 +69,39 @@ POST /:id/reorder                  — Reorder on behalf of customer
 
 ## Security Rules (Enforced in Backend)
 
-- Cannot change a `super_admin`'s role — guarded by `AND role != 'super_admin'` in UPDATE
+- Cannot change a `super_admin`'s role — guarded by `AND role != 'super_admin'` in UPDATE → returns **404** "User not found or is protected"
 - JWT algorithm pinned to HS256 — `backend/src/auth.ts`
-- OTP lockout after 5 failed attempts — `backend/src/services/otp.service.ts`
-- Role-mismatch login blocked in both KREW apps (mobile + web)
+- OTP lockout after 5 failed attempts — `backend/src/services/otp.service.ts` — OTP consumed, returns 401 on 6th attempt
+- Role-mismatch login blocked in both KREW apps (mobile + web) — API returns actual role, app checks against selected role
 - Restaurant ownership checks on menu/order endpoints
+
+## OTP Auth Routes (verified)
+
+```
+POST /api/v1/auth/otp/request   { phone }                              → { sent: true, devCode? }
+POST /api/v1/auth/otp/verify    { phone, code, role }                  → { token, refreshToken, user }
+GET  /api/v1/auth/profile                                               → user profile
+PATCH /api/v1/auth/profile      { first_name, last_name, avatar_url, default_address, date_of_birth }
+POST /api/v1/auth/refresh       { refreshToken }                       → { token, refreshToken }
+```
+devCode is only present in dev/test environment (sms.provider === "dev").
+
+## Real-Time (Socket.IO) — Verified
+
+```javascript
+const socket = io('http://localhost:8080', { auth: { token } });
+
+// SA can join ANY order room
+socket.emit('order:join', orderId, (ack) => { /* { ok: true, orderId } */ });
+
+// SA can join any driver room
+socket.emit('driver:join', driverId);
+
+// Events:
+socket.on('order:update', (order) => {});   // all order status changes platform-wide
+socket.on('driver:location', (loc) => {});
+```
+No token → "Missing realtime auth token" error. Bad JWT → "Invalid realtime auth token" error.
 
 ## Order Types & Icons
 ```

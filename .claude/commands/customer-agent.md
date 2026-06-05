@@ -108,6 +108,15 @@ PATCH /api/v1/auth/profile                   — Update profile (first_name, las
 - Rewards: `RewardsScreen.tsx` — loyalty points, referral code (`referral_code` on user row)
 - Referral code is generated on account creation: `upper(substring(replace(gen_random_uuid()::text, '-', ''), 1, 8))`
 
+### Wallet API Routes
+```
+GET  /api/v1/wallet/summary           — Balance + earnings + payout overview
+GET  /api/v1/wallet/transactions      — Transaction history
+GET  /api/v1/wallet/rewards/points    — Loyalty points balance
+POST /api/v1/wallet/rewards/birthday/claim — Claim birthday reward
+POST /api/v1/wallet/rewards/referral/claim — Claim referral reward
+```
+
 ## Auth — OG App Login
 
 - Phone number → OTP → logged in immediately (no name step)
@@ -148,12 +157,25 @@ Notifications.setNotificationChannelAsync("orders", {
 - Location permissions: `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` in `app.json`
 - `POST_NOTIFICATIONS` declared for Android 13+
 
-## Real-Time (Socket.IO)
+## Real-Time (Socket.IO) — Verified
 
-Customer receives live order status updates via Socket.IO:
-- Driver location updates on `TrackExploreScreen`
-- Order status changes trigger UI refresh
-- Connection managed in `apps/mobile-customer/src/context/AuthContext.tsx`
+```javascript
+const socket = io('http://localhost:8080', { auth: { token } });
+
+// Join order room to receive live updates
+socket.emit('order:join', orderId, (ack) => {
+  // ack = { ok: true, orderId } — or { ok: false, message } if not authorized
+});
+
+// Events:
+socket.on('tracking:joined', (data) => {});    // confirmed in room
+socket.on('order:update', (order) => {});      // full order row on every status change
+socket.on('driver:location', (loc) => {});     // { lat, lng, heading, speed, order_id }
+socket.on('tracking:location', (loc) => {});   // same as driver:location
+socket.on('tracking:error', (data) => {});     // access denied on join attempt
+```
+Access control: customer can only join rooms for their own orders.
+New orders trigger push notifications to the restaurant, not socket events.
 
 ## Key Files for Debugging
 
