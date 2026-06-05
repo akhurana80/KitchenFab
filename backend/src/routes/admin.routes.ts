@@ -130,6 +130,7 @@ adminRoutes.patch("/users/:id/role", requireRole("super_admin"), async (req, res
        returning id, phone, email, name, role, is_banned`,
       [role, req.params.id]
     );
+    if (!result.rows[0]) return res.status(404).json({ error: "User not found or is protected" });
     res.json(result.rows[0]);
   } catch (error) {
     next(error);
