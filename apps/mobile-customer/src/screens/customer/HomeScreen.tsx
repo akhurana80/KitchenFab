@@ -362,7 +362,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               </View>
               <View>
                 <Text style={styles.quickDineInLabel}>
-                  Dine Now
+                  Instant Table
                   {orderMode === 'quick_dine_in' && <Text style={styles.quickDineInActive}> · Active</Text>}
                 </Text>
                 <Text style={styles.quickDineInSub}>Walk in · order · food comes to your table</Text>

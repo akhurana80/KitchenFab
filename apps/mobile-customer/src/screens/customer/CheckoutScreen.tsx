@@ -468,7 +468,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               ? scheduledAt
                 ? `Book ${selectedTime} Table · Deposit after confirm`
                 : `Request Table · Deposit after confirm`
-              : isQuickDineIn ? `Place Dine Now Order · ${formatCurrency(grandTotal)}`
+              : isQuickDineIn ? `Place Instant Table Order · ${formatCurrency(grandTotal)}`
               : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
               : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
               : `Pay ${formatCurrency(grandTotal)}`}

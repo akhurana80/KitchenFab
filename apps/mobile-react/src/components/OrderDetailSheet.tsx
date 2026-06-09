@@ -44,7 +44,7 @@ const ORDER_TYPE_META: Record<string, { icon: string; label: string; color: stri
   delivery:      { icon: "🛵", label: "Delivery",  color: AMBER },
   pickup:        { icon: "🥡", label: "Pickup",    color: GREEN },
   dine_in:       { icon: "🍽️", label: "Dine-In",   color: PURPLE },
-  quick_dine_in: { icon: "⚡", label: "Dine Now",  color: AMBER },
+  quick_dine_in: { icon: "⚡", label: "Instant Table",  color: AMBER },
 };
 
 type Props = {

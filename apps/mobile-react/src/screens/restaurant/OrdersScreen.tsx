@@ -61,7 +61,7 @@ function elapsedLabel(created_at?: string): { label: string; urgent: boolean; cr
 function orderTypeLabel(order: Order): string {
   if (order.order_type === "quick_dine_in") {
     const table = order.table_number ? ` · Table ${order.table_number}` : " · Table TBD";
-    return `⚡  Dine Now${table}`;
+    return `⚡  Instant Table${table}`;
   }
   if (order.order_type === "dine_in") {
     const party = order.party_size ? ` · ${order.party_size}p` : "";
