@@ -37,7 +37,7 @@ deliveryAdminRoutes.get("/orders", async (_req, res, next) => {
          order by created_at desc
          limit 1
        ) dl on true
-       where o.status in ('accepted', 'ready', 'picked_up')
+       where o.status in ('accepted', 'ready', 'picked_up', 'out_for_delivery')
        order by o.created_at desc`
     );
     res.json(result.rows);
