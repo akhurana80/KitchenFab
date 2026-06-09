@@ -191,7 +191,7 @@ async function takePhoto() {
 
 ---
 
-## PHASE 3 — OG Flutter App: Photo Display
+## PHASE 3 — OG Customer App (React Native): Photo Display
 
 ### Menu item card
 
@@ -385,7 +385,7 @@ Ask the user which phase to implement:
 
 1. **Phase 1** — KREW web menu upload UI (2-3 hours — highest priority)
 2. **Phase 2** — KREW mobile upload + camera (2-3 hours)
-3. **Phase 3** — OG Flutter photo display + placeholders (2-3 hours)
+3. **Phase 3** — OG Customer App (React Native) photo display + placeholders (2-3 hours)
 4. **Phase 4** — Photo quality tips + completion nudges in KREW (1 hour)
 5. **Phase 5** — Admin bulk upload tool (1-2 hours, needed for FNF)
 6. **Phase 6** — Multiple photos per item (Sprint 2)
@@ -399,8 +399,8 @@ Ask the user which phase to implement:
 |---|---|---|
 | `apps/web-krew/src/screens/restaurant/MenuScreen.tsx` | Add photo upload UI to item form | 1 |
 | `apps/mobile-react/src/screens/restaurant/` menu item screen | Add ImagePicker upload + camera | 2 |
-| `apps/flutter-mobile/lib/widgets/menu_item_card.dart` | Photo display + placeholder | 3 |
-| `apps/flutter-mobile/lib/screens/restaurant/menu_screen.dart` | Bestsellers + price filter sections | 3 |
+| `apps/mobile-customer/src/components/MenuItemCard.tsx` | Photo display + placeholder | 3 |
+| `apps/mobile-customer/src/screens/customer/RestaurantDetailScreen.tsx` | Bestsellers + price filter sections | 3 |
 | `apps/web-krew/src/screens/admin/MenuPhotoUploadScreen.tsx` | Admin bulk upload tool | 5 |
 | `scripts/bulk-upload-menu-photos.mjs` | CLI bulk upload script | 5 |
 | `database/migrations/XXX_menu_item_photos.sql` | Multiple photos table | 6 |

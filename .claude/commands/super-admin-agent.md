@@ -108,7 +108,7 @@ No token → "Missing realtime auth token" error. Bad JWT → "Invalid realtime 
 delivery      🛵  Delivery   #FF9F0A
 pickup        🥡  Pickup     #30D158
 dine_in       🍽️  Dine-In    #BF5AF2
-quick_dine_in ⚡  Dine Now   #FF9F0A
+quick_dine_in ⚡  Instant Table   #FF9F0A
 ```
 
 ## Order Status Flow

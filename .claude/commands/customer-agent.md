@@ -24,7 +24,7 @@ Backend: `backend/src` — Node.js + Express + TypeScript + PostgreSQL on port 8
 - `apps/mobile-customer/src/screens/customer/OrderDetailScreen.tsx` — Single order detail + tracking
 - `apps/mobile-customer/src/screens/customer/TrackExploreScreen.tsx` — Live order tracking map
 - `apps/mobile-customer/src/screens/customer/DineInScreen.tsx` — Dine-in flow (deposit, table, menu selection)
-- `apps/mobile-customer/src/screens/customer/QuickDineInTableScreen.tsx` — Quick Dine-In / ⚡ Dine Now table entry
+- `apps/mobile-customer/src/screens/customer/QuickDineInTableScreen.tsx` — Quick Dine-In / ⚡ Instant Table table entry
 - `apps/mobile-customer/src/screens/customer/ProfileScreen.tsx` — Profile: name, avatar, date of birth, default address
 - `apps/mobile-customer/src/screens/customer/WalletScreen.tsx` — Wallet balance + transaction history
 - `apps/mobile-customer/src/screens/customer/RewardsScreen.tsx` — Loyalty points + referral code
@@ -41,7 +41,7 @@ Backend: `backend/src` — Node.js + Express + TypeScript + PostgreSQL on port 8
 delivery      🛵  Delivery   — Food delivered to address
 pickup        🥡  Pickup     — Customer picks up from restaurant
 dine_in       🍽️  Dine-In   — Book table, pay deposit, dine in
-quick_dine_in ⚡  Dine Now  — Walk in, scan QR, order immediately
+quick_dine_in ⚡  Instant Table  — Walk in, scan QR, order immediately
 ```
 
 ## Customer Order Flows
@@ -61,7 +61,7 @@ quick_dine_in ⚡  Dine Now  — Walk in, scan QR, order immediately
 5. Select food from menu → `POST /api/v1/orders/:id/select-food`
 6. Restaurant serves → customer pays bill → `POST /api/v1/orders/:id/pay-bill`
 
-### Quick Dine-In (`quick_dine_in`) — ⚡ Dine Now
+### Quick Dine-In (`quick_dine_in`) — ⚡ Instant Table
 1. Arrive at restaurant, scan table QR or enter table number
 2. `QuickDineInTableScreen` — enter table number
 3. `POST /api/v1/orders` with `order_type: "quick_dine_in"`

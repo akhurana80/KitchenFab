@@ -10,7 +10,7 @@ A full-stack multi-role food delivery platform for restaurants, drivers, custome
 |-----|-------|-------|------|
 | **KREW Mobile** | React Native + Expo 54 | Restaurant, Driver, Customer, Admin | `apps/mobile-react/` |
 | **KREW Web** | React 18 + Vite + Tailwind | Restaurant, Driver, Admin | `apps/web-krew/` |
-| **Flutter Mobile** | Flutter (Dart) | All roles (demo mode) | `apps/flutter-mobile/` |
+| **OG Customer App** | React Native + Expo (mobile-customer) | Customer | `apps/mobile-customer/` |
 | **Angular UI** *(legacy)* | Angular | Admin, Customer | `apps/angular-ui/` |
 | **Backend API** | Node.js + TypeScript + PostgreSQL | — | `backend/` |
 
@@ -70,14 +70,12 @@ cd apps/web-krew && npm install && npm run dev
 
 ---
 
-## Flutter Mobile (`apps/flutter-mobile/`)
+## OG Customer App (`apps/mobile-customer/`)
 
-Flutter app for **iPhone and Android** with full feature parity and a built-in **Demo tab** that walks through all customer, driver, restaurant, admin, analytics, wallet, payment, tracking, Azure, and marketplace flows without a live backend.
+React Native + Expo app for **iPhone and Android** — the production customer app for ordering, checkout, payments, persistent auth, and live tracking.
 
 ```bash
-npm run flutter:pub-get
-npm run flutter:ios      # requires iOS Simulator
-npm run flutter:android  # requires Android emulator
+cd apps/mobile-customer && npm install && npm start
 ```
 
 ---
@@ -178,8 +176,6 @@ npm run ui:start             # Angular UI dev server
 npm run mobile:start         # KREW Mobile — Expo dev server
 npm run mobile:ios           # KREW Mobile — iOS Simulator
 npm run mobile:android       # KREW Mobile — Android Emulator
-npm run flutter:ios          # Flutter — iOS Simulator
-npm run flutter:android      # Flutter — Android Emulator
 npm run db:migrate           # Apply pending DB migrations
 npm run db:seed              # Seed dev data
 npm run db:backup            # Postgres backup
@@ -197,7 +193,6 @@ CI/CD via GitHub Actions → Azure Container Apps (backend) + Azure Static Web A
 Workflows in `.github/workflows/`:
 - `ci.yml` — build + type-check on every push to main
 - `azure-deploy.yml` — deploy backend Docker image + Angular static site on push to main
-- `flutter-android-apk.yml` — build Flutter Android APK
 
 Environment secrets required: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_CONTAINER_REGISTRY`, `DATABASE_URL`, `JWT_SECRET`, payment provider keys.
 
@@ -211,5 +206,5 @@ Environment secrets required: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSC
 | Launch runbook | `docs/launch-runbook.md` |
 | Security checklist | `docs/security-checklist.md` |
 | Mobile app guide | `docs/mobile-app.md` |
-| Flutter demo guide | `docs/flutter-mobile-demo.md` |
+| Customer app demo guide | `docs/mobile-customer-demo.md` |
 | App feature parity | `docs/app-feature-parity.md` |

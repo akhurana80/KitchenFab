@@ -4,9 +4,9 @@ AmberKitchen has three user-facing clients:
 
 - Angular web app: `apps/angular-ui` for browser and platform operations
 - React Native iOS/Android app: `apps/mobile-react` for all-role mobile operations
-- Flutter iOS/Android app: `apps/flutter-mobile` for production customer ordering
+- React Native (Expo) app: `apps/mobile-customer` for production customer ordering
 
-Angular and React Native cover the full platform surface. Flutter is intentionally customer-only for a clean launch app and does not expose admin, driver, or restaurant tools.
+Angular and React Native cover the full platform surface. mobile-customer is intentionally customer-only for a clean launch app and does not expose admin, driver, or restaurant tools.
 
 ## Verified Feature Groups
 
@@ -27,7 +27,7 @@ Run:
 npm run check:app-parity
 ```
 
-The checker validates expected app structure, confirms customer API coverage across all three clients, confirms full operations APIs across Angular and React Native, and verifies the Flutter app stays customer-only with no hardcoded demo data.
+The checker validates expected app structure, confirms customer API coverage across all three clients, confirms full operations APIs across Angular and React Native, and verifies the mobile-customer app stays customer-only with no hardcoded demo data.
 
 ## Native Folders
 
@@ -37,4 +37,4 @@ The React Native app uses Expo and can generate native projects with:
 npm run mobile:prebuild
 ```
 
-The Flutter app has generated native `ios/` and `android/` folders. Store signing, OAuth clients, Firebase/APNs credentials, and app store subscriptions remain manual provider steps.
+The mobile-customer app has a generated native `ios/` folder (no `android/` folder is checked in). Store signing, OAuth clients, Firebase/APNs credentials, and app store subscriptions remain manual provider steps.

@@ -14,13 +14,13 @@ This skill file contains the complete strategic plan and implementation specific
 
 ### Why "Your Chef" Fits OG
 
-OG already has 4 order types: **Delivery**, **Pickup**, **Dine-In**, **Dine Now**. "Your Chef" becomes the 5th. It does NOT kill Dine-In — they serve opposite occasions:
+OG already has 4 order types: **Delivery**, **Pickup**, **Dine-In**, **Instant Table**. "Your Chef" becomes the 5th. It does NOT kill Dine-In — they serve opposite occasions:
 
 | Occasion | Order Type |
 |---|---|
 | Couple goes out for anniversary | Dine-In |
 | Quick meal without cooking | Delivery / Pickup |
-| Fast casual sit-down | Dine Now |
+| Fast casual sit-down | Instant Table |
 | Host a gathering at home (6–30 guests) | **Your Chef** |
 
 "Your Chef" targets the host-at-home occasion that no other order type covers.
@@ -65,7 +65,7 @@ When investors ask "why so many options?": **One platform, zero fragmentation.**
 
 ## Core Features (MVP)
 
-### Customer Side (OG App — Flutter)
+### Customer Side (OG Customer App — React Native)
 
 1. **"Your Chef" tab** — 5th order type on home screen, distinct icon
 2. **Menu-first booking flow:**
@@ -187,7 +187,7 @@ Ask the user which phase to implement:
 - API routes: list, profile, create booking, accept, cleanup, confirm
 - Seed 5 test chef profiles
 
-**Phase 2 — OG App (Flutter) customer flow**
+**Phase 2 — OG Customer App (React Native) customer flow**
 - Your Chef tab on home screen
 - Chef browse + filter screen
 - Chef profile + menu screen
@@ -233,17 +233,17 @@ Ask the user which phase to implement:
 - `src/services/chef-booking.service.ts` — business logic + validation
 - `src/services/chef-notification.service.ts` — push notifications for chef events
 
-### OG Flutter App (`apps/flutter-mobile/`)
-- `lib/screens/your_chef/` — new directory
-  - `chef_list_screen.dart`
-  - `chef_profile_screen.dart`
-  - `chef_booking_flow.dart`
-  - `chef_tracking_screen.dart`
-  - `chef_cleanup_screen.dart`
-  - `chef_review_screen.dart`
-- `lib/models/chef.dart`
-- `lib/models/chef_booking.dart`
-- `lib/services/chef_service.dart`
+### OG Customer App (React Native) (`apps/mobile-customer/src/`)
+- `screens/customer/your-chef/` — new directory
+  - `ChefListScreen.tsx`
+  - `ChefProfileScreen.tsx`
+  - `ChefBookingFlowScreen.tsx`
+  - `ChefTrackingScreen.tsx`
+  - `ChefCleanupScreen.tsx`
+  - `ChefReviewScreen.tsx`
+- `types/chef.ts`
+- `types/chef-booking.ts`
+- `api/chef.ts`
 
 ### KREW App (`apps/mobile-react/`)
 - `src/screens/chef/` — new directory

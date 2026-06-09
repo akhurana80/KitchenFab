@@ -76,7 +76,7 @@ When invoked, do the following:
 - **Commit:** `77f140f`
 
 #### BUG: Delivery and pickup orders not notifying restaurant on creation
-- **Symptom:** Restaurant gets push notifications for dine-in and Dine Now orders but not delivery or pickup.
+- **Symptom:** Restaurant gets push notifications for dine-in and Instant Table orders but not delivery or pickup.
 - **Root cause:** Push notification call was only wired for dine-in order types.
 - **Fix:** Added `sendPush()` call after order creation for `delivery` and `pickup` order types.
 - **File:** `backend/src/routes/order.routes.ts`
@@ -117,7 +117,7 @@ When invoked, do the following:
 - **Commit:** `3e69dd7`
 
 #### BUG: Serve-notification falsely claimed customer was "charged"
-- **Symptom:** Push notification said "You've been charged" when Dine Now order was served, even if no payment was taken.
+- **Symptom:** Push notification said "You've been charged" when Instant Table order was served, even if no payment was taken.
 - **Fix:** Removed "charged" language from serve push notification copy.
 - **File:** `backend/src/routes/restaurant.routes.ts`
 - **Commit:** `3e69dd7`
@@ -184,8 +184,8 @@ When invoked, do the following:
 - **File:** `apps/mobile-customer/src/screens/customer/OrderDetailScreen.tsx`
 - **Commit:** `49dd3b3`
 
-#### BUG: ETA, map, and estimated time shown for Dine Now orders
-- **Symptom:** In-restaurant Dine Now orders showed delivery ETA and Google Maps tracking panel — irrelevant and confusing.
+#### BUG: ETA, map, and estimated time shown for Instant Table orders
+- **Symptom:** In-restaurant Instant Table orders showed delivery ETA and Google Maps tracking panel — irrelevant and confusing.
 - **Fix:** Wrapped ETA/map panels with `order.order_type !== 'quick_dine_in'` guard.
 - **File:** `apps/mobile-customer/src/screens/customer/OrderDetailScreen.tsx`
 - **Commit:** `b8dddcc`
