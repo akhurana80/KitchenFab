@@ -106,7 +106,7 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
          select r.id,
                 count(o.id) filter (where o.created_at >= now() - interval '7 days') as recent_orders,
                 count(o.id) filter (where o.status = 'delivered' and o.created_at >= now() - interval '30 days') as delivered_orders,
-                count(o.id) filter (where o.status in ('created', 'accepted', 'preparing', 'ready', 'picked_up')) as active_orders,
+                count(o.id) filter (where o.status in ('created', 'accepted', 'preparing', 'ready', 'picked_up', 'out_for_delivery')) as active_orders,
                 avg(extract(epoch from (o.updated_at - o.created_at)) / 60)
                   filter (where o.status = 'delivered' and o.created_at >= now() - interval '30 days') as avg_delivery_minutes
          from restaurants r

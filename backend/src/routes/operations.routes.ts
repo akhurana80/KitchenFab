@@ -91,12 +91,12 @@ operationsRoutes.get("/driver-load", requireRole("delivery_admin", "admin", "sup
       `select d.id,
               d.phone,
               d.name,
-              count(o.id) filter (where o.status in ('accepted', 'ready', 'picked_up'))::integer as active_orders,
+              count(o.id) filter (where o.status in ('accepted', 'ready', 'picked_up', 'out_for_delivery'))::integer as active_orders,
               count(o.id) filter (where o.status = 'delivered' and o.updated_at >= now() - interval '1 day')::integer as delivered_today,
               dl.lat as last_lat,
               dl.lng as last_lng,
               dl.created_at as last_location_at,
-              greatest(0, 100 - (count(o.id) filter (where o.status in ('accepted', 'ready', 'picked_up')) * 25)
+              greatest(0, 100 - (count(o.id) filter (where o.status in ('accepted', 'ready', 'picked_up', 'out_for_delivery')) * 25)
                 + (count(o.id) filter (where o.status = 'delivered' and o.updated_at >= now() - interval '1 day') * 2))::integer as capacity_score
        from users d
        left join orders o on o.driver_id = d.id
@@ -134,7 +134,7 @@ operationsRoutes.post("/orders/:orderId/assign-best-driver", requireRole("delive
 
       const best = await client.query<{ id: string }>(
         `select d.id,
-                count(o.id) filter (where o.status in ('accepted', 'ready', 'picked_up')) as active_orders,
+                count(o.id) filter (where o.status in ('accepted', 'ready', 'picked_up', 'out_for_delivery')) as active_orders,
                 case
                   when dl.lat is null or dl.lng is null or $1::numeric is null or $2::numeric is null then 25
                   else sqrt(power((dl.lat - $1::numeric), 2) + power((dl.lng - $2::numeric), 2)) * 111

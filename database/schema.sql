@@ -9,7 +9,7 @@ exception when duplicate_object then
 end $$;
 
 do $$ begin
-  create type order_status as enum ('created', 'accepted', 'preparing', 'ready', 'picked_up', 'delivered', 'cancelled');
+  create type order_status as enum ('created', 'accepted', 'preparing', 'ready', 'picked_up', 'out_for_delivery', 'delivered', 'cancelled');
 exception when duplicate_object then null;
 end $$;
 

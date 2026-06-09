@@ -1,4 +1,6 @@
 import http from "http";
+import fs from "fs";
+import path from "path";
 import { Socket } from "net";
 import express, { ErrorRequestHandler } from "express";
 import cors from "cors";
@@ -114,6 +116,35 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
 
 app.use(errorHandler);
 
+async function runMigrations() {
+  const migrationsDir = path.join(__dirname, "../../database/migrations");
+  if (!fs.existsSync(migrationsDir)) return;
+
+  const files = fs.readdirSync(migrationsDir)
+    .filter(f => f.endsWith(".up.sql"))
+    .sort()
+    .map(f => ({ id: f.replace(/\.up\.sql$/, ""), filePath: path.join(migrationsDir, f) }));
+
+  const client = await db.connect();
+  try {
+    await client.query(`
+      create table if not exists schema_migrations (
+        id text primary key,
+        applied_at timestamptz not null default now()
+      )
+    `);
+    for (const migration of files) {
+      const { rows } = await client.query("select 1 from schema_migrations where id = $1", [migration.id]);
+      if (rows[0]) continue;
+      await client.query(fs.readFileSync(migration.filePath, "utf8"));
+      await client.query("insert into schema_migrations (id) values ($1)", [migration.id]);
+      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: `migration applied: ${migration.id}` }));
+    }
+  } finally {
+    client.release();
+  }
+}
+
 const server = http.createServer(app);
 attachRealtime(server);
 
@@ -123,9 +154,16 @@ server.on("connection", socket => {
   socket.on("close", () => sockets.delete(socket));
 });
 
-server.listen(config.port, () => {
-  console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", port: config.port, message: "listening" }));
-});
+runMigrations()
+  .then(() => {
+    server.listen(config.port, () => {
+      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", port: config.port, message: "listening" }));
+    });
+  })
+  .catch(err => {
+    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "migration failed, refusing to start", error: String(err) }));
+    process.exit(1);
+  });
 
 // Auto-cancel orders restaurant didn't accept within 10 minutes — runs every 2 minutes
 setInterval(async () => {

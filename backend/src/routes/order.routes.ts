@@ -659,13 +659,14 @@ orderRoutes.post("/:id/cancel", requireRole("customer", "restaurant", "admin", "
 orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), async (req, res, next) => {
   try {
     const body = z.object({
-      status: z.enum(["accepted", "preparing", "ready", "picked_up", "delivered", "cancelled"])
+      status: z.enum(["accepted", "preparing", "ready", "picked_up", "out_for_delivery", "delivered", "cancelled"])
     }).parse(req.body);
 
     const etaInterval = body.status === "accepted" ? "45 minutes"
       : body.status === "preparing" ? "35 minutes"
       : body.status === "ready" ? "25 minutes"
       : body.status === "picked_up" ? "20 minutes"
+      : body.status === "out_for_delivery" ? "10 minutes"
       : null;
 
     const result = await query(
@@ -1231,7 +1232,7 @@ async function recordDriverEarning(driverId: string, orderId: string, totalPaise
 }
 
 async function canCancelOrder(order: { customer_id: string; restaurant_id: string; status: string; created_at: string }, userId: string, role: string) {
-  if (["cancelled", "picked_up", "delivered"].includes(order.status)) {
+  if (["cancelled", "picked_up", "out_for_delivery", "delivered"].includes(order.status)) {
     return { ok: false, reason: "Order cannot be cancelled after pickup, delivery, or prior cancellation" };
   }
 
