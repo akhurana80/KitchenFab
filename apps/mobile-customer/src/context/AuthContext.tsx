@@ -86,10 +86,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { status } = await Notifications.requestPermissionsAsync();
       if (status === 'granted') {
         const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+        if (!projectId) {
+          console.warn('EAS projectId not configured in app.json');
+          return;
+        }
         const pushToken = await Notifications.getExpoPushTokenAsync({ projectId });
-        await api.registerPushToken(pushToken.data).catch(() => {});
+        if (!pushToken?.data) {
+          console.warn('Failed to get push token from Expo');
+          return;
+        }
+        await api.registerPushToken(pushToken.data);
+        console.log('✓ Push token registered:', pushToken.data.substring(0, 30) + '...');
+      } else {
+        console.warn('Notification permissions denied');
       }
-    } catch { /* ignore push registration errors */ }
+    } catch (error) {
+      console.error('Push token registration error:', error);
+    }
   }
 
   async function logout() {
