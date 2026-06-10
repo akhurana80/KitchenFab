@@ -48,7 +48,7 @@ Restaurant receives orders in real-time via Socket.IO. Key actions per order typ
    - iOS: `Alert.prompt` for inline extra charges entry
    - Android: TextInput in card UI (visible when `Platform.OS !== "ios"`)
 
-### Quick Dine-In (`quick_dine_in`) — ⚡ Dine Now
+### Quick Dine-In (`quick_dine_in`) — ⚡ Instant Table
 1. Customer arrives, scans table QR
 2. Restaurant gets order notification
 3. Accept/reject → prepare → serve flow (same as dine_in but faster)
@@ -58,7 +58,7 @@ Restaurant receives orders in real-time via Socket.IO. Key actions per order typ
 delivery      🛵  Delivery   #FF9F0A
 pickup        🥡  Pickup     #30D158
 dine_in       🍽️  Dine-In    #BF5AF2
-quick_dine_in ⚡  Dine Now   #FF9F0A
+quick_dine_in ⚡  Instant Table   #FF9F0A
 ```
 
 ### Order Status Flow

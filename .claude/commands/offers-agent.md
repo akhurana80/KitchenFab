@@ -57,7 +57,7 @@ create table if not exists offers (
 **`backend/src/routes/order.routes.ts`** — `priceOrder()` applies coupon at checkout for all order types (delivery, pickup, dine_in, quick_dine_in)
 
 **Frontend:**
-- `apps/flutter-mobile/` — offer carousel banners + modal + checkout coupon input (customer OG app)
+- `apps/mobile-customer/src/` — offer carousel banners + modal + checkout coupon input (customer OG app)
 - `apps/web-krew/src/screens/admin/OperationsScreen.tsx` — offers table (read-only display)
 - `apps/angular-ui/src/pages/admin/operations.page.ts` — offers create form (flat discount only, no caps)
 
@@ -193,7 +193,7 @@ New screens in `apps/mobile-react/src/screens/restaurant/`:
   - Min order amount (₹)
   - Max uses per customer (default 1)
   - Max total redemptions
-  - Order types: checkboxes for Delivery / Pickup / Dine-In / Dine Now
+  - Order types: checkboxes for Delivery / Pickup / Dine-In / Instant Table
   - Start date / End date
   - Submit → status = pending_approval
 
@@ -206,9 +206,9 @@ Add to `OperationsScreen.tsx`:
 - **All Offers tab** — existing table, enhanced with: funded_by badge, restaurant name, total_redeemed / max_total_uses counter, status badge
 - **Create Platform Offer** — form with all fields including max_total_uses (required for platform offers)
 
-### 7. OG Flutter App — Offer Display Enhancement
+### 7. OG Customer App (React Native) — Offer Display Enhancement
 
-In `apps/flutter-mobile/lib/`:
+In `apps/mobile-customer/src/`:
 - Filter carousel to show: (a) platform-wide offers, (b) offers matching selected restaurant
 - Show "Restaurant Offer" vs "OG Offer" badge on banner
 - Show "X remaining" if max_total_uses set and remaining < 20
@@ -234,7 +234,7 @@ In `apps/flutter-mobile/lib/`:
 - Enhanced all-offers table
 - Platform offer creation form with cap fields
 
-**Phase 4 — Customer-facing enhancements (OG Flutter)**
+**Phase 4 — Customer-facing enhancements (OG Customer App)**
 - Restaurant-specific offer filtering on carousel
 - Order type restriction display
 - Remaining uses display

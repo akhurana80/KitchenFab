@@ -265,11 +265,11 @@ Add same selection as a settings card. Restaurant can change this only by contac
 
 ---
 
-## PHASE 4 — OG Flutter App Changes
+## PHASE 4 — OG Customer App Changes (React Native)
 
 ### Payment method filtering by fleet type
 
-In checkout screen (`apps/flutter-mobile/lib/screens/checkout/`), before rendering payment options:
+In checkout screen (`apps/mobile-customer/src/screens/customer/CheckoutScreen.tsx`), before rendering payment options:
 
 ```dart
 // Fetch restaurant's delivery_fleet_type from restaurant details API
@@ -355,7 +355,7 @@ BORZO_WEBHOOK_SECRET=
 2. **Phase 1** — DB migrations (1 hour)
 3. **Phase 2** — Backend services + webhook handler (1 day)
 4. **Phase 3** — Restaurant onboarding fleet selection (2-3 hours)
-5. **Phase 4** — Flutter COD filter + tracking update (2-3 hours)
+5. **Phase 4** — Checkout COD filter + tracking update (2-3 hours)
 6. **Phase 5** — Driver online/offline toggle (Sprint 1 post-FNF)
 7. **Phase 6** — Zone-based routing (Sprint 2)
 

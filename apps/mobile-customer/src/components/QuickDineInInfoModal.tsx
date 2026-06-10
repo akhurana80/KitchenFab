@@ -80,7 +80,7 @@ export default function QuickDineInInfoModal({ visible, onConfirm, onDismiss }: 
           <View style={s.heroBadge}>
             <Text style={s.heroBadgeText}>⚡ NEW</Text>
           </View>
-          <Text style={s.heroTitle}>⚡ Dine Now</Text>
+          <Text style={s.heroTitle}>⚡ Instant Table</Text>
           <Text style={s.heroSub}>
             Walk in, order on your phone, food comes to your table — no waiting, no counter, no fuss.
           </Text>

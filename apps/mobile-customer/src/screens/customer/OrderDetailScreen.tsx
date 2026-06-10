@@ -401,7 +401,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           {order.order_type === 'quick_dine_in' && (
             <View style={[styles.dineInBadge, { backgroundColor: 'rgba(217,119,6,0.15)', borderColor: 'rgba(217,119,6,0.4)' }]}>
               <Text style={[styles.dineInBadgeText, { color: '#d97706' }]}>
-                ⚡ Dine Now{order.table_number ? ` · Table ${order.table_number}` : ''}
+                ⚡ Instant Table{order.table_number ? ` · Table ${order.table_number}` : ''}
               </Text>
             </View>
           )}
@@ -916,7 +916,7 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
     <View>
       <View style={pb.header}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[pb.title, { color: AMBER_DINE }]}>⚡ DINE NOW</Text>
+          <Text style={[pb.title, { color: AMBER_DINE }]}>⚡ INSTANT TABLE</Text>
           {tableNumber ? <Text style={[pb.title, { color: colors.textSub }]}>· TABLE {tableNumber}</Text> : null}
         </View>
         <View style={[pb.pctBadge, { borderColor: AMBER_DINE, backgroundColor: AMBER_DINE + '15' }]}>
