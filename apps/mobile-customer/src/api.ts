@@ -212,7 +212,16 @@ export const api = new ApiClient();
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
-export type MenuItem = {
+// Per-restaurant order-type capability flags. Undefined is treated as supported
+// (backward-compatible) by callers.
+export type OrderTypeSupport = {
+  supports_delivery?: boolean;
+  supports_pickup?: boolean;
+  supports_dine_in?: boolean;
+  supports_quick_dine_in?: boolean;
+};
+
+export type MenuItem = OrderTypeSupport & {
   menu_item_id: string;
   menu_item_name: string;
   description?: string;
@@ -227,7 +236,7 @@ export type MenuItem = {
   distance_km?: number;
 };
 
-export type TrendingRestaurant = {
+export type TrendingRestaurant = OrderTypeSupport & {
   id: string;
   name: string;
   address: string;

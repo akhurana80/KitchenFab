@@ -56,6 +56,10 @@ create table if not exists restaurants (
   approval_status text not null default 'pending' check (approval_status in ('pending', 'approved', 'rejected')),
   rejection_reason text,
   is_active boolean not null default true,
+  supports_delivery boolean not null default true,
+  supports_pickup boolean not null default true,
+  supports_dine_in boolean not null default true,
+  supports_quick_dine_in boolean not null default true,
   lat numeric(10, 7),
   lng numeric(10, 7),
   created_at timestamptz not null default now(),
@@ -72,6 +76,10 @@ alter table restaurants add column if not exists bank_account_last4 text;
 alter table restaurants add column if not exists onboarding_status text not null default 'draft';
 alter table restaurants add column if not exists rejection_reason text;
 alter table restaurants add column if not exists is_active boolean not null default true;
+alter table restaurants add column if not exists supports_delivery boolean not null default true;
+alter table restaurants add column if not exists supports_pickup boolean not null default true;
+alter table restaurants add column if not exists supports_dine_in boolean not null default true;
+alter table restaurants add column if not exists supports_quick_dine_in boolean not null default true;
 alter table restaurants add column if not exists updated_at timestamptz not null default now();
 
 create table if not exists menu_items (

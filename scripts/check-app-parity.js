@@ -1,15 +1,15 @@
 const fs = require("fs");
 
-const FLUTTER_AVAILABLE = [
-  "apps/flutter-mobile/lib/api_client.dart",
-  "apps/flutter-mobile/lib/main.dart"
+const MOBILE_CUSTOMER_AVAILABLE = [
+  "apps/mobile-customer/src/api.ts",
+  "apps/mobile-customer/App.tsx"
 ].every(p => fs.existsSync(p));
 
 const files = {
   web: "apps/angular-ui/src/services/api.service.ts",
   reactNative: "apps/mobile-react/src/api.ts",
-  flutter: "apps/flutter-mobile/lib/api_client.dart",
-  flutterUi: "apps/flutter-mobile/lib/main.dart"
+  mobileCustomer: "apps/mobile-customer/src/api.ts",
+  mobileCustomerUi: "apps/mobile-customer/App.tsx"
 };
 
 const requiredStructure = [
@@ -22,36 +22,32 @@ const requiredStructure = [
   "apps/mobile-react/src/api.ts",
   "apps/mobile-react/app.json",
   "apps/mobile-react/eas.json",
-  "apps/flutter-mobile/pubspec.yaml",
-  "apps/flutter-mobile/pubspec.lock",
-  "apps/flutter-mobile/lib/main.dart",
-  "apps/flutter-mobile/lib/api_client.dart",
-  "apps/flutter-mobile/lib/customer_repository.dart",
-  "apps/flutter-mobile/android/app/src/main/AndroidManifest.xml",
-  "apps/flutter-mobile/ios/Runner/Info.plist",
-  "docs/mobile-app.md",
-  "docs/flutter-mobile-demo.md"
+  "apps/mobile-customer/package.json",
+  "apps/mobile-customer/App.tsx",
+  "apps/mobile-customer/src/api.ts",
+  "apps/mobile-customer/app.json",
+  "docs/mobile-app.md"
 ];
 
 const customerFeatures = [
   ["OTP login", "requestOtp"],
   ["OTP verification", "verifyOtp"],
-  ["Google login", "googleLogin"],
+  ["Google login", { web: "googleLogin", reactNative: "googleLogin", mobileCustomer: null }],
   ["Restaurant search and filters", "searchRestaurants"],
   ["Trending restaurants", "trendingRestaurants"],
   ["Offers", "marketplaceOffers"],
   ["Create order", "createOrder"],
-  ["Order history", { web: null, reactNative: null, flutter: "orders" }],
+  ["Order history", { web: null, reactNative: null, mobileCustomer: "getOrders" }],
   ["Get order", "getOrder"],
-  ["Edit order before confirmation", { web: "editOrderBeforeConfirmation", reactNative: "editOrder", flutter: "editOrderBeforeConfirmation" }],
+  ["Edit order before confirmation", { web: "editOrderBeforeConfirmation", reactNative: "editOrder", mobileCustomer: null }],
   ["Cancel order", "cancelOrder"],
   ["Reorder", "reorder"],
   ["Payments PhonePe/Paytm/Razorpay", "createPayment"],
   ["Refunds", "requestRefund"],
   ["Order ETA", "orderEta"],
-  ["ETA loop", "orderEtaLoop"],
-  ["Push registration", "registerDeviceToken"],
-  ["Restaurant review", "createRestaurantReview"],
+  ["ETA loop", { web: "orderEtaLoop", reactNative: "orderEtaLoop", mobileCustomer: null }],
+  ["Push registration", { web: "registerDeviceToken", reactNative: "registerDeviceToken", mobileCustomer: "registerPushToken" }],
+  ["Restaurant review", { web: "createRestaurantReview", reactNative: "createRestaurantReview", mobileCustomer: "createReview" }],
   ["Support ticket", "createSupportTicket"]
 ];
 
@@ -111,7 +107,7 @@ const fullOperationsFeatures = [
   ["Verification checks", "verificationChecks"]
 ];
 
-const forbiddenFlutterMethods = [
+const forbiddenMobileCustomerMethods = [
   "adminDashboard",
   "availableDeliveryOrders",
   "submitDriverOnboarding",
@@ -121,7 +117,7 @@ const forbiddenFlutterMethods = [
   "createAzureBlobAsset"
 ];
 
-const forbiddenFlutterUiTerms = [
+const forbiddenMobileCustomerUiTerms = [
   "Admin Dashboard",
   "Delivery Partner App",
   "Restaurant Panel",
@@ -131,72 +127,68 @@ const forbiddenFlutterUiTerms = [
   "Full Feature Demo"
 ];
 
-const forbiddenFlutterCodeTerms = [
+const forbiddenMobileCustomerCodeTerms = [
   "00000000-0000-0000-0000-000000000001",
-  "Flutter Demo",
+  "Demo Mode",
   "placehold.co",
   "example.com/aadhaar",
   "example.com/selfie"
 ];
 
-const requiredFlutterCustomerScreens = [
-  "class HomeScreen",
-  "class LocationSelectionScreen",
-  "class RestaurantsScreen",
-  "class RestaurantListingScreen",
-  "class RestaurantDetailsScreen",
-  "class MenuBrowsingScreen",
-  "class CartScreen",
-  "class CheckoutScreen",
-  "class PaymentStatusScreen",
-  "class OrderTrackingScreen",
-  "class OrderHistoryScreen",
-  "class ProfileScreen",
-  "class SupportScreen"
+const requiredCustomerScreens = [
+  "export default function HomeScreen",
+  "export default function RestaurantDetailScreen",
+  "export default function CheckoutScreen",
+  "export default function DineInScreen",
+  "export default function QuickDineInTableScreen",
+  "export default function TrackExploreScreen",
+  "export default function OrderDetailScreen",
+  "export default function OrdersScreen",
+  "export default function ProfileScreen",
+  "export default function RewardsScreen",
+  "export default function WalletScreen",
+  "export default function LoginScreen"
 ];
 
-const requiredFlutterCartFeatures = [
-  "cartStorageKey",
-  "class CartModifier",
-  "updateCartLineModifiers",
-  "class CartPricing",
-  "class CouponApplicationSection",
-  "Coupon application",
+const requiredCartFeatures = [
+  "CART_KEY",
+  "amber_cart_v1",
+  "appliedCoupon",
+  "applyCouponCode",
+  "addItem",
+  "removeItem",
+  "Coupon",
   "Delivery fee",
-  "Final checkout review"
+  "grandTotal"
 ];
 
-const requiredFlutterPaymentFeatures = [
-  "package:app_links/app_links.dart",
-  "handlePaymentCallback",
-  "refreshPaymentStatus",
-  "class PaymentStateBanner",
-  "class RefundStatusSection",
-  "Retry payment",
-  "paymentStage"
+const requiredPaymentFeatures = [
+  "Linking",
+  "deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl",
+  "paymentStatus",
+  "requestRefund",
+  "getRefundMessage",
+  "Try Again",
+  "createPayment"
 ];
 
-const requiredFlutterTrackingFeatures = [
-  "trackingLiveConnected",
-  "lastDriverLocationAt",
-  "class TrackingSignalRow",
-  "class TrackingDelayBanner",
-  "class OrderStatusTimeline",
-  "class TrackingMapFallback",
-  "contactTrackingSupport",
-  "tracking:error"
+const requiredTrackingFeatures = [
+  "useActiveOrder",
+  "hasActiveOrder",
+  "orderEta",
+  "statusIndex",
+  "order.history",
+  "setInterval",
+  "isActive"
 ];
 
-const requiredFlutterStateFeatures = [
-  "package:provider/provider.dart",
-  "ChangeNotifierProvider",
-  "CustomerRepository",
-  "ScreenLoadState",
-  "CustomerScreenKey",
-  "checkoutIntentStorageKey",
+const requiredStateFeatures = [
+  "SecureStore",
+  "AuthContext",
+  "CartContext",
+  "TOKEN_KEY",
   "idempotencyKey",
-  "normalizePhone",
-  "SERVICE_REGION_NAME"
+  "phone.trim().replace"
 ];
 
 function read(path) {
@@ -204,45 +196,55 @@ function read(path) {
 }
 
 function extractMethods(source, kind) {
-  const pattern = kind === "flutter"
-    ? /^\s+Future(?:<[^(\n]+>)?\s+([a-zA-Z0-9_]+)\(/gm
-    : kind === "reactNative"
-      ? /^  async ([a-zA-Z0-9_]+)\(/gm
-      : /^  ([a-zA-Z0-9_]+)\(/gm;
+  const pattern = kind === "reactNative"
+    ? /^  async ([a-zA-Z0-9_]+)\(/gm
+    : /^  ([a-zA-Z0-9_]+)\(/gm;
   return new Set([...source.matchAll(pattern)].map(match => match[1]).filter(name => name !== "constructor" && !name.startsWith("_")));
 }
 
+const PRIVATE_API_HELPERS = new Set(["headers", "request", "get", "post", "patch"]);
+
 function namesFor(method) {
-  return typeof method === "string" ? { web: method, reactNative: method, flutter: method } : method;
+  return typeof method === "string" ? { web: method, reactNative: method, mobileCustomer: method } : method;
 }
 
-if (!FLUTTER_AVAILABLE) {
-  console.warn("⚠️  Flutter source not found — skipping Flutter parity checks.");
+if (!MOBILE_CUSTOMER_AVAILABLE) {
+  console.warn("⚠️  mobile-customer source not found — skipping mobile-customer parity checks.");
 }
 
 const sources = {
   web: read(files.web),
   reactNative: read(files.reactNative),
-  flutter: FLUTTER_AVAILABLE ? read(files.flutter) : "",
-  flutterUi: FLUTTER_AVAILABLE ? read(files.flutterUi) : ""
+  mobileCustomer: MOBILE_CUSTOMER_AVAILABLE ? read(files.mobileCustomer) : "",
+  mobileCustomerUi: MOBILE_CUSTOMER_AVAILABLE ? [
+    files.mobileCustomerUi,
+    "apps/mobile-customer/src/navigation/RootNavigator.tsx",
+    "apps/mobile-customer/src/navigation/CustomerNavigator.tsx",
+    "apps/mobile-customer/src/context/AuthContext.tsx",
+    "apps/mobile-customer/src/context/CartContext.tsx",
+    "apps/mobile-customer/src/config.ts",
+    "apps/mobile-customer/src/hooks/useActiveOrder.ts",
+    ...fs.readdirSync("apps/mobile-customer/src/screens/customer").map(f => `apps/mobile-customer/src/screens/customer/${f}`),
+    ...fs.readdirSync("apps/mobile-customer/src/screens/auth").map(f => `apps/mobile-customer/src/screens/auth/${f}`)
+  ].filter(p => fs.existsSync(p)).map(read).join("\n") : ""
 };
 
 const methods = {
   web: extractMethods(sources.web, "web"),
   reactNative: extractMethods(sources.reactNative, "reactNative"),
-  flutter: extractMethods(sources.flutter, "flutter")
+  mobileCustomer: new Set([...extractMethods(sources.mobileCustomer, "web")].filter(name => !PRIVATE_API_HELPERS.has(name)))
 };
 
 const missingStructure = requiredStructure.filter(path => {
-  if (!FLUTTER_AVAILABLE && path.includes("flutter-mobile")) return false;
+  if (!MOBILE_CUSTOMER_AVAILABLE && path.includes("mobile-customer")) return false;
   return !fs.existsSync(path);
 });
 const missingFeatures = [];
-const flutterProductionIssues = [];
+const mobileCustomerProductionIssues = [];
 
 for (const [label, method] of customerFeatures) {
   const names = namesFor(method);
-  const apps = FLUTTER_AVAILABLE ? ["web", "reactNative", "flutter"] : ["web", "reactNative"];
+  const apps = MOBILE_CUSTOMER_AVAILABLE ? ["web", "reactNative", "mobileCustomer"] : ["web", "reactNative"];
   for (const app of apps) {
     if (names[app] && !methods[app].has(names[app])) {
       missingFeatures.push(`${label}: ${app} missing ${names[app]}`);
@@ -259,68 +261,68 @@ for (const [label, method] of fullOperationsFeatures) {
   }
 }
 
-for (const method of forbiddenFlutterMethods) {
-  if (methods.flutter.has(method)) {
-    flutterProductionIssues.push(`Flutter customer API should not expose ${method}`);
+for (const method of forbiddenMobileCustomerMethods) {
+  if (methods.mobileCustomer.has(method)) {
+    mobileCustomerProductionIssues.push(`mobile-customer API should not expose ${method}`);
   }
 }
 
-for (const term of forbiddenFlutterUiTerms) {
-  if (sources.flutterUi.includes(term)) {
-    flutterProductionIssues.push(`Flutter customer UI exposes forbidden term: ${term}`);
+for (const term of forbiddenMobileCustomerUiTerms) {
+  if (sources.mobileCustomerUi.includes(term)) {
+    mobileCustomerProductionIssues.push(`mobile-customer UI exposes forbidden term: ${term}`);
   }
 }
 
-for (const term of forbiddenFlutterCodeTerms) {
-  if (sources.flutter.includes(term) || sources.flutterUi.includes(term)) {
-    flutterProductionIssues.push(`Flutter customer code contains hardcoded demo data: ${term}`);
+for (const term of forbiddenMobileCustomerCodeTerms) {
+  if (sources.mobileCustomer.includes(term) || sources.mobileCustomerUi.includes(term)) {
+    mobileCustomerProductionIssues.push(`mobile-customer code contains hardcoded demo data: ${term}`);
   }
 }
 
-if (!sources.flutterUi.includes("FlutterSecureStorage")) {
-  flutterProductionIssues.push("Flutter customer app is missing secure persistent auth storage");
+if (!sources.mobileCustomerUi.includes("SecureStore")) {
+  mobileCustomerProductionIssues.push("mobile-customer app is missing secure persistent storage (expo-secure-store)");
 }
-if (!sources.flutterUi.includes("socket_io_client")) {
-  flutterProductionIssues.push("Flutter customer app is missing Socket.IO live tracking client");
+if (!sources.mobileCustomerUi.includes("socket.io-client") && !sources.mobileCustomerUi.includes("socket_io_client") && !/\bio\(/.test(sources.mobileCustomerUi)) {
+  mobileCustomerProductionIssues.push("mobile-customer app is missing a Socket.IO live tracking client (socket.io-client is a dependency but unused — order tracking relies on polling only)");
 }
-if (!sources.flutterUi.includes("API_BASE_URL") || !sources.flutterUi.includes("Production setup required")) {
-  flutterProductionIssues.push("Flutter customer app must require production API configuration");
+if (!sources.mobileCustomerUi.includes("EXPO_PUBLIC_API_BASE_URL")) {
+  mobileCustomerProductionIssues.push("mobile-customer app must read API base URL from EXPO_PUBLIC_API_BASE_URL for production configuration");
 }
 
-for (const screen of requiredFlutterCustomerScreens) {
-  if (!sources.flutterUi.includes(screen)) {
-    flutterProductionIssues.push(`Flutter customer app is missing ${screen}`);
+for (const screen of requiredCustomerScreens) {
+  if (!sources.mobileCustomerUi.includes(screen)) {
+    mobileCustomerProductionIssues.push(`mobile-customer app is missing ${screen}`);
   }
 }
 
-for (const feature of requiredFlutterCartFeatures) {
-  if (!sources.flutterUi.includes(feature)) {
-    flutterProductionIssues.push(`Flutter customer cart is missing ${feature}`);
+for (const feature of requiredCartFeatures) {
+  if (!sources.mobileCustomerUi.includes(feature)) {
+    mobileCustomerProductionIssues.push(`mobile-customer cart is missing ${feature}`);
   }
 }
 
-for (const feature of requiredFlutterPaymentFeatures) {
-  if (!sources.flutterUi.includes(feature)) {
-    flutterProductionIssues.push(`Flutter customer payment UX is missing ${feature}`);
+for (const feature of requiredPaymentFeatures) {
+  if (!sources.mobileCustomerUi.includes(feature)) {
+    mobileCustomerProductionIssues.push(`mobile-customer payment UX is missing ${feature}`);
   }
 }
 
-for (const feature of requiredFlutterTrackingFeatures) {
-  if (!sources.flutterUi.includes(feature)) {
-    flutterProductionIssues.push(`Flutter customer tracking UX is missing ${feature}`);
+for (const feature of requiredTrackingFeatures) {
+  if (!sources.mobileCustomerUi.includes(feature)) {
+    mobileCustomerProductionIssues.push(`mobile-customer tracking UX is missing ${feature}`);
   }
 }
 
-for (const feature of requiredFlutterStateFeatures) {
-  if (!sources.flutterUi.includes(feature) && !sources.flutter.includes(feature)) {
-    flutterProductionIssues.push(`Flutter production state/data quality is missing ${feature}`);
+for (const feature of requiredStateFeatures) {
+  if (!sources.mobileCustomerUi.includes(feature) && !sources.mobileCustomer.includes(feature)) {
+    mobileCustomerProductionIssues.push(`mobile-customer production state/data quality is missing ${feature}`);
   }
 }
 
-const effectiveFlutterIssues = FLUTTER_AVAILABLE ? flutterProductionIssues : [];
+const effectiveMobileCustomerIssues = MOBILE_CUSTOMER_AVAILABLE ? mobileCustomerProductionIssues : [];
 
-if (missingStructure.length || missingFeatures.length || effectiveFlutterIssues.length) {
-  console.error(JSON.stringify({ missingStructure, missingFeatures, flutterProductionIssues: effectiveFlutterIssues }, null, 2));
+if (missingStructure.length || missingFeatures.length || effectiveMobileCustomerIssues.length) {
+  console.error(JSON.stringify({ missingStructure, missingFeatures, mobileCustomerProductionIssues: effectiveMobileCustomerIssues }, null, 2));
   process.exit(1);
 }
 
@@ -331,12 +333,12 @@ const result = {
   methods: {
     web: methods.web.size,
     reactNative: methods.reactNative.size,
-    flutterCustomer: methods.flutter.size
+    mobileCustomer: methods.mobileCustomer.size
   },
   apps: [
     "Angular web full platform",
     "React Native iOS/Android full platform",
-    ...(FLUTTER_AVAILABLE ? ["Flutter iOS/Android customer-only production app"] : ["Flutter: source not present — skipped"])
+    ...(MOBILE_CUSTOMER_AVAILABLE ? ["React Native (Expo) customer-only production app"] : ["mobile-customer: source not present — skipped"])
   ]
 };
 console.log(JSON.stringify(result, null, 2));

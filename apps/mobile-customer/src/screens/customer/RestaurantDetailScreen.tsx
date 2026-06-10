@@ -6,7 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { useCart } from '../../context/CartContext';
+import { useCart, OrderMode, OrderTypeAvailability } from '../../context/CartContext';
 import { CartBar } from '../../components/CartBar';
 import { MenuItemSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
@@ -19,11 +19,22 @@ function formatCurrency(paise: number) {
 
 type Section = { title: string; data: MenuItem[] };
 
+// Order types that flow through the cart → checkout. Dine-In has its own dedicated
+// booking flow (Dine-In tab), so it is not part of this in-restaurant selector.
+const CART_ORDER_MODES: { mode: Exclude<OrderMode, 'dine_in'>; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { mode: 'delivery', label: 'Delivery', icon: 'bicycle' },
+  { mode: 'pickup', label: 'Pickup', icon: 'walk' },
+  { mode: 'quick_dine_in', label: 'Instant Table', icon: 'flash' },
+];
+
 export default function RestaurantDetailScreen({ route, navigation }: RestaurantDetailScreenProps) {
   const { restaurantId, editOrderId } = route.params;
   const isDineInEdit = !!editOrderId;
   const { token } = useAuth();
-  const { addItem, removeItem, getQty, items: cartItems, totalPaise } = useCart();
+  const {
+    addItem, removeItem, getQty, items: cartItems, totalPaise,
+    orderMode, setOrderMode, setRestaurantSupports,
+  } = useCart();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -78,7 +89,46 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     return Array.from(map.entries()).map(([title, data]) => ({ title, data }));
   }, [filteredItems]);
 
+  // Which order types this restaurant offers. Flags ride on every menu row;
+  // undefined is treated as supported for backward compatibility.
+  const availability: OrderTypeAvailability = useMemo(() => {
+    const r = items[0];
+    return {
+      delivery: r?.supports_delivery ?? true,
+      pickup: r?.supports_pickup ?? true,
+      dine_in: r?.supports_dine_in ?? true,
+      quick_dine_in: r?.supports_quick_dine_in ?? true,
+    };
+  }, [items]);
+
+  const availableCartModes = useMemo(
+    () => CART_ORDER_MODES.filter(m => availability[m.mode]),
+    [availability]
+  );
+  const canOrderOnline = availableCartModes.length > 0;
+
+  // On menu load, publish this restaurant's capabilities to the cart (so checkout
+  // can gate too) and snap the order mode to a type the restaurant actually offers.
+  useEffect(() => {
+    if (isDineInEdit || items.length === 0) return;
+    setRestaurantSupports(availability);
+    if (canOrderOnline && !availableCartModes.some(m => m.mode === orderMode)) {
+      setOrderMode(availableCartModes[0].mode);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, isDineInEdit]);
+
   function handleAdd(item: MenuItem) {
+    // During dine-in food selection the table is already booked, so adds are always allowed.
+    if (!isDineInEdit && !canOrderOnline) {
+      showToast({
+        message: availability.dine_in
+          ? 'This restaurant is dine-in only — book a table from the Dine-In tab'
+          : 'Online ordering is currently unavailable here',
+        type: 'info',
+      });
+      return;
+    }
     addItem({
       menuItemId: item.menu_item_id,
       name: item.menu_item_name,
@@ -144,7 +194,28 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
-          <View style={styles.filterRow}>
+          <View>
+            {!isDineInEdit && canOrderOnline && availableCartModes.length > 1 && (
+              <View style={styles.modeSelectorWrap}>
+                <Text style={styles.modeSelectorLabel}>Order type</Text>
+                <View style={styles.modeSelectorRow}>
+                  {availableCartModes.map(m => {
+                    const active = orderMode === m.mode;
+                    return (
+                      <Pressable
+                        key={m.mode}
+                        style={[styles.modeOption, active && styles.modeOptionActive]}
+                        onPress={() => setOrderMode(m.mode)}
+                      >
+                        <Ionicons name={m.icon} size={15} color={active ? '#000' : colors.textSub} />
+                        <Text style={[styles.modeOptionText, active && styles.modeOptionTextActive]}>{m.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+            <View style={styles.filterRow}>
             <Pressable
               style={[styles.filterChip, vegFilter === 'all' && styles.filterChipActive]}
               onPress={() => toggleVegFilter('all')}
@@ -169,6 +240,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
               </View>
               <Text style={[styles.filterChipText, vegFilter === 'non_veg' && styles.filterChipTextNonVegActive]}>Non-Veg</Text>
             </Pressable>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -250,6 +322,19 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
             <Text style={styles.dineInBarEmptyText}>Add items to confirm your food selection</Text>
           </View>
         )
+      ) : !loading && !canOrderOnline ? (
+        <View style={styles.unavailableBar}>
+          <Ionicons
+            name={availability.dine_in ? 'restaurant-outline' : 'information-circle-outline'}
+            size={16}
+            color={colors.textMuted}
+          />
+          <Text style={styles.unavailableText}>
+            {availability.dine_in
+              ? 'Dine-in only — book a table from the Dine-In tab'
+              : 'Online ordering is currently unavailable here'}
+          </Text>
+        </View>
       ) : (
         <CartBar onPress={() => navigation.navigate('Checkout')} />
       )}
@@ -351,6 +436,39 @@ const styles = StyleSheet.create({
     borderTopWidth: 1, borderTopColor: colors.border,
   },
   dineInBarEmptyText: { ...typography.sm, color: colors.textMuted, fontWeight: '600' },
+
+  modeSelectorWrap: {
+    marginBottom: spacing.md,
+    gap: spacing.xs,
+  },
+  modeSelectorLabel: {
+    fontSize: 12, fontWeight: '700', color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: 0.5,
+  },
+  modeSelectorRow: {
+    flexDirection: 'row', gap: spacing.sm,
+  },
+  modeOption: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5,
+    paddingVertical: spacing.sm, paddingHorizontal: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: 1.5, borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  modeOptionActive: {
+    borderColor: colors.primary, backgroundColor: colors.primary,
+  },
+  modeOptionText: { fontSize: 12, fontWeight: '700', color: colors.textSub },
+  modeOptionTextActive: { color: '#000' },
+
+  unavailableBar: {
+    position: 'absolute', bottom: 0, left: 0, right: 0,
+    backgroundColor: colors.surface,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    paddingVertical: spacing.md, paddingBottom: 28,
+    borderTopWidth: 1, borderTopColor: colors.border,
+  },
+  unavailableText: { ...typography.sm, color: colors.textMuted, fontWeight: '600' },
 
   filterRow: {
     flexDirection: 'row', gap: spacing.sm,
