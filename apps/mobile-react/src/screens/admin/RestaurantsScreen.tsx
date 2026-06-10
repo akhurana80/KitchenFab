@@ -19,6 +19,7 @@ import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { RestaurantCardSkeleton } from "../../components/Skeleton";
 import { titleCase, useOperation } from "../../utils";
+import { AdminRestaurantDetailScreen } from "./RestaurantDetailScreen";
 
 type Restaurant = {
   id: string;
@@ -58,6 +59,7 @@ export function AdminRestaurantsScreen() {
   const [page, setPage]         = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal]       = useState(0);
+  const [selectedRestaurant, setSelectedRestaurant] = useState<Restaurant | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async (p: number, search: string, append = false) => {
@@ -111,22 +113,16 @@ export function AdminRestaurantsScreen() {
   const pendingCount = approvalCounts["pending"] ?? 0;
 
   function handleAction(restaurant: Restaurant) {
-    if (!restaurant.is_active) {
-      Alert.alert(restaurant.name, "Offboarded. Re-approve to restore.", [
-        { text: "Re-approve", onPress: () => setApprovalStatus(restaurant, "approved") },
-        { text: "Cancel", style: "cancel" },
-      ]);
-      return;
-    }
     Alert.alert(
       restaurant.name,
       `Status: ${titleCase(restaurant.approval_status)}`,
       [
-        { text: "✓ Approve",     onPress: () => setApprovalStatus(restaurant, "approved") },
-        { text: "⟳ Set Pending", onPress: () => setApprovalStatus(restaurant, "pending") },
-        { text: "✕ Reject",      style: "destructive", onPress: () => promptReject(restaurant) },
-        { text: "Offboard",      style: "destructive", onPress: () => confirmOffboard(restaurant) },
-        { text: "Cancel",        style: "cancel" },
+        { text: "⚙️ Manage",      onPress: () => setSelectedRestaurant(restaurant) },
+        { text: "✓ Approve",      onPress: () => setApprovalStatus(restaurant, "approved") },
+        { text: "⟳ Set Pending",  onPress: () => setApprovalStatus(restaurant, "pending") },
+        { text: "✕ Reject",       style: "destructive", onPress: () => promptReject(restaurant) },
+        { text: "Offboard",       style: "destructive", onPress: () => confirmOffboard(restaurant) },
+        { text: "Cancel",         style: "cancel" },
       ]
     );
   }
@@ -265,6 +261,18 @@ export function AdminRestaurantsScreen() {
             </View>
           </View>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Restaurant detail modal */}
+      <Modal visible={!!selectedRestaurant} transparent animationType="slide" onRequestClose={() => setSelectedRestaurant(null)}>
+        <View style={{ flex: 1, backgroundColor: "#0A0A0A" }}>
+          {selectedRestaurant && (
+            <AdminRestaurantDetailScreen
+              restaurantId={selectedRestaurant.id}
+              onClose={() => setSelectedRestaurant(null)}
+            />
+          )}
+        </View>
       </Modal>
 
       <FlatList

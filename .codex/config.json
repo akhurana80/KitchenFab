@@ -1,0 +1,9 @@
+{
+  "model": "gpt-4.1",
+  "apiKeyEnvVar": "OPENAI_API_KEY",
+  "endpoint": "https://api.openai.com/v1/chat/completions",
+  "temperature": 0.2,
+  "maxTokens": 2000,
+  "backupSuffix": ".bak",
+  "description": "Separate local Codex agent config for use only by scripts/codex_agent.js. Does not affect .claude or other repo agents."
+}
