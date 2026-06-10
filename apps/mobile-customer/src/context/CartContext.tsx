@@ -15,6 +15,13 @@ export type CartLine = {
   isVeg?: boolean;
 };
 
+export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+
+// Which order types the currently-browsed restaurant offers. null = unknown
+// (e.g. cart restored from storage before visiting a restaurant) → treat all as
+// available and let the backend enforce.
+export type OrderTypeAvailability = Record<OrderMode, boolean>;
+
 type CartState = {
   items: CartLine[];
   restaurantId: string;
@@ -22,8 +29,10 @@ type CartState = {
   totalItems: number;
   totalPaise: number;
   appliedCoupon: string;
-  orderMode: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
-  setOrderMode: (mode: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in') => void;
+  orderMode: OrderMode;
+  setOrderMode: (mode: OrderMode) => void;
+  restaurantSupports: OrderTypeAvailability | null;
+  setRestaurantSupports: (support: OrderTypeAvailability | null) => void;
   addItem: (item: Omit<CartLine, 'quantity'>) => void;
   removeItem: (menuItemId: string) => void;
   getQty: (menuItemId: string) => number;
@@ -37,7 +46,8 @@ const CartContext = createContext<CartState | null>(null);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartLine[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState('');
-  const [orderMode, setOrderMode] = useState<'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in'>('delivery');
+  const [orderMode, setOrderMode] = useState<OrderMode>('delivery');
+  const [restaurantSupports, setRestaurantSupports] = useState<OrderTypeAvailability | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Always-current ref so addItem never has a stale closure
@@ -113,13 +123,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const applyCouponCode = useCallback((code: string) => setAppliedCoupon(code), []);
   const clearCouponCode = useCallback(() => setAppliedCoupon(''), []);
-  const clear = useCallback(() => { setItems([]); setAppliedCoupon(''); setOrderMode('delivery'); }, []);
+  const clear = useCallback(() => { setItems([]); setAppliedCoupon(''); setOrderMode('delivery'); setRestaurantSupports(null); }, []);
 
   return (
     <CartContext.Provider value={{
       items, restaurantId, restaurantName,
       totalItems, totalPaise, appliedCoupon,
       orderMode, setOrderMode,
+      restaurantSupports, setRestaurantSupports,
       addItem, removeItem, getQty,
       applyCouponCode, clearCouponCode, clear,
     }}>

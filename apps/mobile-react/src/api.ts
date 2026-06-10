@@ -269,11 +269,26 @@ export class ApiClient {
   }
 
   async myRestaurants(token: string) {
-    return this.get<Array<{ id: string; name: string; approval_status: string; onboarding_status: string; is_active: boolean }>>("/api/v1/restaurants/mine", { token });
+    return this.get<Array<{
+      id: string; name: string; approval_status: string; onboarding_status: string; is_active: boolean;
+      supports_delivery: boolean; supports_pickup: boolean; supports_dine_in: boolean; supports_quick_dine_in: boolean;
+    }>>("/api/v1/restaurants/mine", { token });
   }
 
   async toggleRestaurantActive(token: string, isActive: boolean) {
     return this.patch<{ isActive: boolean }>("/api/v1/restaurants/mine/active", { isActive }, { token });
+  }
+
+  async updateRestaurantOrderTypes(token: string, input: {
+    supportsDelivery?: boolean;
+    supportsPickup?: boolean;
+    supportsDineIn?: boolean;
+    supportsQuickDineIn?: boolean;
+  }) {
+    return this.patch<{
+      id: string; supports_delivery: boolean; supports_pickup: boolean;
+      supports_dine_in: boolean; supports_quick_dine_in: boolean;
+    }>("/api/v1/restaurants/mine/order-types", input, { token });
   }
 
   async getRestaurantMenu(token: string, restaurantId: string) {

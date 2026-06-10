@@ -40,7 +40,7 @@ const DINEIN_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' &&
 const QUICKDINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
-  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode } = useCart();
+  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports } = useCart();
   const { profile } = useAuth();
   const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
   const resumePollRef = useRef<(() => void) | null>(null);
@@ -57,6 +57,10 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const isPickup = orderMode === 'pickup';
   const isDineIn = orderMode === 'dine_in';
   const isQuickDineIn = orderMode === 'quick_dine_in';
+  // Gate the "Change order mode" options to what the restaurant offers.
+  // null = unknown (cart restored without visiting a restaurant) → allow; backend enforces.
+  const modeSupported = (mode: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in') =>
+    restaurantSupports ? restaurantSupports[mode] : true;
   const [modePicker, setModePicker] = useState(false);
   const [pickupInfoVisible, setPickupInfoVisible] = useState(false);
   const [dineInInfoVisible, setDineInInfoVisible] = useState(false);
@@ -262,17 +266,17 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
           </View>
           <View style={[styles.modePill,
-            isPickup ? styles.modePillPickup : isDineIn ? styles.modePillDineIn : styles.modePillDelivery
+            isPickup ? styles.modePillPickup : (isDineIn || isQuickDineIn) ? styles.modePillDineIn : styles.modePillDelivery
           ]}>
             <Ionicons
-              name={isPickup ? 'storefront' : isDineIn ? 'restaurant' : 'bicycle'}
+              name={isPickup ? 'storefront' : isDineIn ? 'restaurant' : isQuickDineIn ? 'flash' : 'bicycle'}
               size={13}
-              color={isPickup ? colors.success : isDineIn ? colors.info : colors.primary}
+              color={isPickup ? colors.success : (isDineIn || isQuickDineIn) ? colors.info : colors.primary}
             />
             <Text style={[styles.modePillText,
-              isPickup ? styles.modePillTextPickup : isDineIn ? styles.modePillTextDineIn : styles.modePillTextDelivery
+              isPickup ? styles.modePillTextPickup : (isDineIn || isQuickDineIn) ? styles.modePillTextDineIn : styles.modePillTextDelivery
             ]}>
-              {isPickup ? 'Pickup' : isDineIn ? 'Dine-In' : 'Delivery'}
+              {isPickup ? 'Pickup' : isDineIn ? 'Dine-In' : isQuickDineIn ? 'Instant Table' : 'Delivery'}
             </Text>
             <Text style={styles.modePillChange} onPress={() => setModePicker(true)}>Change</Text>
           </View>
@@ -491,6 +495,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <View style={styles.pickerHandle} />
             <Text style={styles.pickerTitle}>Change Order Mode</Text>
 
+            {modeSupported('delivery') && (
             <Pressable
               style={[styles.pickerOption, orderMode === 'delivery' && styles.pickerOptionActive]}
               onPress={() => {
@@ -508,7 +513,9 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               </View>
               {orderMode === 'delivery' && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
             </Pressable>
+            )}
 
+            {modeSupported('pickup') && (
             <Pressable
               style={[styles.pickerOption, isPickup && styles.pickerOptionActivePickup]}
               onPress={() => {
@@ -525,7 +532,9 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               </View>
               {isPickup && <Ionicons name="checkmark-circle" size={22} color={colors.success} />}
             </Pressable>
+            )}
 
+            {modeSupported('dine_in') && (
             <Pressable
               style={[styles.pickerOption, isDineIn && styles.pickerOptionActiveDineIn]}
               onPress={() => {
@@ -542,6 +551,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               </View>
               {isDineIn && <Ionicons name="checkmark-circle" size={22} color={colors.info} />}
             </Pressable>
+            )}
           </Pressable>
         </Pressable>
       </Modal>

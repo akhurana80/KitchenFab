@@ -61,6 +61,10 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
               r.address as restaurant_address,
               r.lat,
               r.lng,
+              r.supports_delivery,
+              r.supports_pickup,
+              r.supports_dine_in,
+              r.supports_quick_dine_in,
               case
                 when $6::numeric is null or $7::numeric is null or r.lat is null or r.lng is null then null
                 else (sqrt(power((r.lat - $6::numeric), 2) + power((r.lng - $7::numeric), 2)) * 111)
@@ -129,6 +133,10 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
               r.cuisine_type,
               r.lat,
               r.lng,
+              r.supports_delivery,
+              r.supports_pickup,
+              r.supports_dine_in,
+              r.supports_quick_dine_in,
               coalesce(rs.recent_orders, 0)::integer as recent_orders,
               coalesce(rs.delivered_orders, 0)::integer as delivered_orders,
               coalesce(rs.active_orders, 0)::integer as active_orders,
@@ -182,7 +190,11 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
               mi.is_available,
               r.id            AS restaurant_id,
               r.name          AS restaurant_name,
-              r.address       AS restaurant_address
+              r.address       AS restaurant_address,
+              r.supports_delivery,
+              r.supports_pickup,
+              r.supports_dine_in,
+              r.supports_quick_dine_in
        FROM   menu_items mi
        JOIN   restaurants r ON r.id = mi.restaurant_id
        WHERE  mi.restaurant_id = $1
@@ -349,6 +361,57 @@ restaurantRoutes.patch("/mine/active", async (req, res, next) => {
     );
     if (!result.rows[0]) return res.status(404).json({ error: "Restaurant not found" });
     res.json({ isActive: result.rows[0].is_active });
+  } catch (error) {
+    next(error);
+  }
+});
+
+restaurantRoutes.patch("/mine/order-types", async (req, res, next) => {
+  try {
+    const body = z.object({
+      supportsDelivery: z.boolean().optional(),
+      supportsPickup: z.boolean().optional(),
+      supportsDineIn: z.boolean().optional(),
+      supportsQuickDineIn: z.boolean().optional()
+    }).parse(req.body);
+
+    const current = await query<{
+      id: string;
+      supports_delivery: boolean;
+      supports_pickup: boolean;
+      supports_dine_in: boolean;
+      supports_quick_dine_in: boolean;
+    }>(
+      `select id, supports_delivery, supports_pickup, supports_dine_in, supports_quick_dine_in
+       from restaurants where owner_id = $1 order by is_active desc, updated_at desc limit 1`,
+      [req.user!.id]
+    );
+    if (!current.rows[0]) return res.status(404).json({ error: "Restaurant not found" });
+
+    const next_ = {
+      supports_delivery: body.supportsDelivery ?? current.rows[0].supports_delivery,
+      supports_pickup: body.supportsPickup ?? current.rows[0].supports_pickup,
+      supports_dine_in: body.supportsDineIn ?? current.rows[0].supports_dine_in,
+      supports_quick_dine_in: body.supportsQuickDineIn ?? current.rows[0].supports_quick_dine_in
+    };
+
+    // A restaurant must offer at least one order type to remain orderable.
+    if (!next_.supports_delivery && !next_.supports_pickup && !next_.supports_dine_in && !next_.supports_quick_dine_in) {
+      return res.status(400).json({ error: "At least one order type must remain enabled" });
+    }
+
+    const result = await query(
+      `update restaurants set
+         supports_delivery = $1,
+         supports_pickup = $2,
+         supports_dine_in = $3,
+         supports_quick_dine_in = $4,
+         updated_at = now()
+       where id = $5
+       returning id, supports_delivery, supports_pickup, supports_dine_in, supports_quick_dine_in`,
+      [next_.supports_delivery, next_.supports_pickup, next_.supports_dine_in, next_.supports_quick_dine_in, current.rows[0].id]
+    );
+    res.json(result.rows[0]);
   } catch (error) {
     next(error);
   }

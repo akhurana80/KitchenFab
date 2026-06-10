@@ -99,9 +99,11 @@ export default function DineInScreen({ navigation }: Props) {
     load().finally(() => setRefreshing(false));
   }, [load]);
 
+  // Only show restaurants that offer dine-in (undefined = supported, backward-compatible).
+  const dineInRestaurants = restaurants.filter(r => r.supports_dine_in !== false);
   const filtered = cuisine === 'All'
-    ? restaurants
-    : restaurants.filter(r => r.cuisine_type?.toLowerCase().includes(cuisine.toLowerCase()));
+    ? dineInRestaurants
+    : dineInRestaurants.filter(r => r.cuisine_type?.toLowerCase().includes(cuisine.toLowerCase()));
 
   const listHeader = (
     <View>

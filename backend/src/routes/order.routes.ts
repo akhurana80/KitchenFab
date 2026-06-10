@@ -135,6 +135,25 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       return res.status(400).json({ error: "At least one item is required for quick dine-in" });
     }
 
+    // Enforce per-restaurant order-type capability — a restaurant only receives
+    // order types it has been onboarded for (configured in the KREW app).
+    const orderTypeColumn = {
+      delivery: "supports_delivery",
+      pickup: "supports_pickup",
+      dine_in: "supports_dine_in",
+      quick_dine_in: "supports_quick_dine_in"
+    }[body.orderType];
+    const capability = await query<{ supported: boolean }>(
+      `select ${orderTypeColumn} as supported from restaurants where id = $1`,
+      [body.restaurantId]
+    );
+    if (!capability.rows[0]) {
+      return res.status(404).json({ error: "Restaurant not found" });
+    }
+    if (!capability.rows[0].supported) {
+      return res.status(400).json({ error: "This restaurant does not offer this order type" });
+    }
+
     const idempotencyKey = req.header("idempotency-key");
     const requestHash = hashRequestBody(body);
     if (idempotencyKey) {
@@ -408,6 +427,15 @@ orderRoutes.post("/:id/reorder", requireRole("customer", "admin", "super_admin")
     const source = original.rows[0];
     if (!source) {
       return res.status(404).json({ error: "Original order not found" });
+    }
+
+    // Reorder re-creates a delivery order — only allow it if the restaurant still offers delivery.
+    const capability = await query<{ supported: boolean }>(
+      "select supports_delivery as supported from restaurants where id = $1",
+      [source.restaurant_id]
+    );
+    if (!capability.rows[0]?.supported) {
+      return res.status(400).json({ error: "This restaurant no longer offers delivery. Browse the menu to place a new order." });
     }
 
     const items = await query<{ name: string; quantity: number; price_paise: number; modifiers: unknown }>(

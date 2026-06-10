@@ -15,8 +15,19 @@ import { useAuth } from "../../context/AuthContext";
 import { AvatarPicker } from "../../components/AvatarPicker";
 import { formatCurrency, titleCase, useOperation } from "../../utils";
 
-type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
+type Restaurant = {
+  id: string; name: string; approval_status: string; onboarding_status: string; is_active?: boolean;
+  supports_delivery?: boolean; supports_pickup?: boolean; supports_dine_in?: boolean; supports_quick_dine_in?: boolean;
+};
 type Earnings = { orders: string; gross_paise: string; estimated_payout_paise: string };
+
+type OrderTypeKey = "supports_delivery" | "supports_pickup" | "supports_dine_in" | "supports_quick_dine_in";
+const ORDER_TYPE_PARAM: Record<OrderTypeKey, "supportsDelivery" | "supportsPickup" | "supportsDineIn" | "supportsQuickDineIn"> = {
+  supports_delivery: "supportsDelivery",
+  supports_pickup: "supportsPickup",
+  supports_dine_in: "supportsDineIn",
+  supports_quick_dine_in: "supportsQuickDineIn",
+};
 
 function digitsOnly(v: string) { return v.replace(/\D/g, ""); }
 function alphaNum(v: string) { return v.replace(/[^a-zA-Z0-9]/g, "").toUpperCase(); }
@@ -58,6 +69,13 @@ export function RestaurantProfileScreen() {
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(true);
+  const [orderTypes, setOrderTypes] = useState<Record<OrderTypeKey, boolean>>({
+    supports_delivery: true,
+    supports_pickup: true,
+    supports_dine_in: true,
+    supports_quick_dine_in: true,
+  });
+  const [savingOrderType, setSavingOrderType] = useState(false);
 
   const [restaurantName, setRestaurantName] = useState("");
   const [restaurantAddress, setRestaurantAddress] = useState("");
@@ -79,6 +97,12 @@ export function RestaurantProfileScreen() {
     const r = restaurants[0];
     setRestaurant(r);
     setIsOpen(r.is_active ?? true);
+    setOrderTypes({
+      supports_delivery: r.supports_delivery ?? true,
+      supports_pickup: r.supports_pickup ?? true,
+      supports_dine_in: r.supports_dine_in ?? true,
+      supports_quick_dine_in: r.supports_quick_dine_in ?? true,
+    });
     const earningsResult = await run("Loading earnings", () => api.restaurantEarnings(token, r.id));
     if (earningsResult) setEarnings(earningsResult);
   }, [token, run]);
@@ -109,6 +133,25 @@ export function RestaurantProfileScreen() {
       });
       await load();
     });
+  }
+
+  async function handleToggleOrderType(key: OrderTypeKey, value: boolean) {
+    const proposed = { ...orderTypes, [key]: value };
+    if (!Object.values(proposed).some(Boolean)) {
+      Alert.alert("At least one required", "Your restaurant must offer at least one order type.");
+      return;
+    }
+    const prev = orderTypes;
+    setOrderTypes(proposed);
+    setSavingOrderType(true);
+    try {
+      await api.updateRestaurantOrderTypes(token, { [ORDER_TYPE_PARAM[key]]: value });
+    } catch {
+      setOrderTypes(prev);
+      Alert.alert("Error", "Could not update order types. Please try again.");
+    } finally {
+      setSavingOrderType(false);
+    }
   }
 
   const approvalColor = (s: string) =>
@@ -261,6 +304,17 @@ export function RestaurantProfileScreen() {
         </View>
       </View>
 
+      <Text style={styles.sectionLabel}>Order Types</Text>
+      <View style={styles.orderTypesCard}>
+        <Text style={styles.orderTypesHint}>
+          Choose which order types your restaurant offers. Customers only see and can place the types you enable.
+        </Text>
+        <OrderTypeRow icon="🛵" label="Delivery"      value={orderTypes.supports_delivery}       disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_delivery", v)} />
+        <OrderTypeRow icon="🥡" label="Pickup"        value={orderTypes.supports_pickup}         disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_pickup", v)} />
+        <OrderTypeRow icon="🍽️" label="Dine-In"       value={orderTypes.supports_dine_in}        disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_dine_in", v)} />
+        <OrderTypeRow icon="⚡" label="Instant Table" value={orderTypes.supports_quick_dine_in} disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_quick_dine_in", v)} last />
+      </View>
+
       {earnings && (
         <>
           <Text style={styles.sectionLabel}>Earnings</Text>
@@ -294,6 +348,24 @@ function Field({ label, error, hint, ...props }: {
       {hint && !error && <Text style={styles.hint}>{hint}</Text>}
       {error && <Text style={styles.fieldError}>{error}</Text>}
     </>
+  );
+}
+
+function OrderTypeRow({ icon, label, value, onValueChange, disabled, last }: {
+  icon: string; label: string; value: boolean; onValueChange: (v: boolean) => void; disabled?: boolean; last?: boolean;
+}) {
+  return (
+    <View style={[styles.orderTypeRow, !last && styles.orderTypeRowBorder]}>
+      <Text style={styles.orderTypeIcon}>{icon}</Text>
+      <Text style={styles.orderTypeLabel}>{label}</Text>
+      <Switch
+        value={value}
+        disabled={disabled}
+        onValueChange={onValueChange}
+        trackColor={{ false: "#3a3a3a", true: "#34C75940" }}
+        thumbColor={value ? "#34C759" : "#8E8E93"}
+      />
+    </View>
   );
 }
 
@@ -352,6 +424,12 @@ const styles = StyleSheet.create({
   openToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: "#1E1E1E" },
   openToggleLabel: { color: "#fff", fontSize: 15, fontWeight: "600" },
   sectionLabel: { color: "#48484A", fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 8 },
+  orderTypesCard: { backgroundColor: "#141414", borderRadius: 14, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E", paddingHorizontal: 16, paddingTop: 14 },
+  orderTypesHint: { color: "#8E8E93", fontSize: 12, lineHeight: 17, marginBottom: 6 },
+  orderTypeRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14 },
+  orderTypeRowBorder: { borderBottomWidth: 1, borderBottomColor: "#1E1E1E" },
+  orderTypeIcon: { fontSize: 18, width: 30 },
+  orderTypeLabel: { flex: 1, color: "#fff", fontSize: 15, fontWeight: "600" },
   earningsCard: { backgroundColor: "#141414", borderRadius: 14, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E", overflow: "hidden" },
   earningsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#1E1E1E" },
   earningsLabel: { color: "#8E8E93", fontSize: 14 },
