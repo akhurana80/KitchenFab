@@ -124,7 +124,9 @@ async function upsertUser(input: {
   );
 
   if (existing.rows[0]) {
-    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role }>(
+    // For existing users, preserve their role from the database
+    // (don't allow role changes on re-login; admins manage role changes separately)
+    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: UserRole }>(
       `update users
        set phone = coalesce($2, phone),
            email = coalesce($3, email),
