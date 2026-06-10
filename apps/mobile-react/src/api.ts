@@ -651,7 +651,13 @@ export class ApiClient {
       }
 
       const text = await response.text();
-      const body = text ? JSON.parse(text) : null;
+      let body = null;
+      try {
+        body = text ? JSON.parse(text) : null;
+      } catch (e) {
+        console.error('JSON parse error:', e, 'Response:', text.substring(0, 200));
+        throw new Error(`Invalid response from server: ${text.substring(0, 100)}`);
+      }
       if (!response.ok) {
         throw new Error(body?.error ?? `Request failed: ${response.status}`);
       }

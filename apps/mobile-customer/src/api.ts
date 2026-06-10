@@ -23,7 +23,13 @@ class ApiClient {
       headers: this.headers(init.headers as Record<string, string>),
     });
     const text = await res.text();
-    const body = text ? JSON.parse(text) : null;
+    let body = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch (e) {
+      console.error('JSON parse error:', e, 'Response:', text.substring(0, 200));
+      throw new Error(`Invalid response from server: ${text.substring(0, 100)}`);
+    }
     if (res.status === 401) {
       this.onUnauthorized?.();
     }
