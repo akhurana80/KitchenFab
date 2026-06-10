@@ -16,7 +16,7 @@ Super Admin has access to **everything** in both KREW apps. No endpoint is block
 
 ### KREW Mobile — Screens
 - `apps/mobile-react/src/screens/admin/DashboardScreen.tsx` — Platform overview: revenue, orders, active restaurants, drivers
-- `apps/mobile-react/src/screens/admin/OrdersScreen.tsx` — All orders across platform with filters (status, type: delivery/pickup/dine_in/⚡dine_now, payout status)
+- `apps/mobile-react/src/screens/admin/OrdersScreen.tsx` — All orders across platform with filters (status, type: delivery/pickup/dine_in/⚡instant_table, payout status)
 - `apps/mobile-react/src/screens/admin/UsersScreen.tsx` — Manage all users: ban/unban, change role, deactivate. Sorted: super_admin → admin → delivery_admin → restaurant → driver → customer
 - `apps/mobile-react/src/screens/admin/RestaurantsScreen.tsx` — Approve/reject/offboard restaurants. Reject shows reason modal (cross-platform)
 - `apps/mobile-react/src/screens/admin/ProfileScreen.tsx` — Super admin profile
