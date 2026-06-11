@@ -278,16 +278,18 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
 
 orderRoutes.get("/", async (req, res, next) => {
   try {
+    const isAdmin = req.user!.role === "admin" || req.user!.role === "super_admin";
     const result = await query(
       `select o.*, r.name as restaurant_name, r.address as restaurant_address,
               r.lat as restaurant_lat, r.lng as restaurant_lng
        from orders o
        left join restaurants r on r.id = o.restaurant_id
-       where o.customer_id = $1 or o.driver_id = $1 or o.restaurant_id in (
+       where $2::boolean
+          or o.customer_id = $1 or o.driver_id = $1 or o.restaurant_id in (
          select id from restaurants where owner_id = $1
        )
        order by o.created_at desc`,
-      [req.user!.id]
+      [req.user!.id, isAdmin]
     );
     res.json(result.rows);
   } catch (error) {
@@ -746,7 +748,9 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
         const msg = isPickup ? "Your order is ready. Head to the restaurant to collect it." : "Your order is packed and ready. A driver will pick it up soon.";
         sendPushToUser(custId, title, msg, { orderId: ordId, type: "order_ready" }).catch(() => {});
       } else if (body.status === "picked_up") {
-        sendPushToUser(custId, "On the Way! 🛵", "Your order has been picked up and is heading to you.", { orderId: ordId, type: "order_picked_up" }).catch(() => {});
+        const title = isPickup ? "Order Collected! ✅" : "On the Way! 🛵";
+        const msg = isPickup ? "Thanks for picking up your order. Enjoy your meal!" : "Your order has been picked up and is heading to you.";
+        sendPushToUser(custId, title, msg, { orderId: ordId, type: "order_picked_up" }).catch(() => {});
       } else if (body.status === "delivered") {
         sendPushToUser(custId, "Delivered! 🎉", "Your order has arrived. Enjoy your meal!", { orderId: ordId, type: "order_delivered" }).catch(() => {});
       }

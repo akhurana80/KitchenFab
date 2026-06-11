@@ -4,7 +4,7 @@ export async function saveDeviceToken(userId: string, token: string, platform: s
   await query(
     `insert into device_tokens (user_id, token, platform)
      values ($1, $2, $3)
-     on conflict (token) do update set platform = excluded.platform, updated_at = now()`,
+     on conflict (token) do update set user_id = excluded.user_id, platform = excluded.platform, updated_at = now()`,
     [userId, token, platform]
   );
 }

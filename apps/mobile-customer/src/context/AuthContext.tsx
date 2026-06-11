@@ -43,37 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch { /* silently ignore */ }
   }, []);
 
-  useEffect(() => {
-    api.setUnauthorizedHandler(async () => {
-      await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
-      api.clearToken();
-      setToken('');
-      setUserId('');
-      setPhone('');
-      setProfile(null);
-    });
-
-    SecureStore.getItemAsync(TOKEN_KEY).then(async saved => {
-      if (saved) {
-        const claims = decodeJwt(saved);
-        api.setToken(saved);
-        setToken(saved);
-        setUserId(claims.sub ?? '');
-        setPhone(claims.phone ?? '');
-        try { setProfile(await api.getProfile()); } catch { /* ignore */ }
-      }
-    }).finally(() => setIsLoading(false));
-  }, []);
-
-  async function login(t: string) {
-    const claims = decodeJwt(t);
-    await SecureStore.setItemAsync(TOKEN_KEY, t);
-    api.setToken(t);
-    setToken(t);
-    setUserId(claims.sub ?? '');
-    setPhone(claims.phone ?? '');
-    try { setProfile(await api.getProfile()); } catch { /* ignore */ }
-    // Register push token after login
+  async function registerPushToken() {
     try {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('orders', {
@@ -103,6 +73,40 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error('Push token registration error:', error);
     }
+  }
+
+  useEffect(() => {
+    api.setUnauthorizedHandler(async () => {
+      await SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+      api.clearToken();
+      setToken('');
+      setUserId('');
+      setPhone('');
+      setProfile(null);
+    });
+
+    SecureStore.getItemAsync(TOKEN_KEY).then(async saved => {
+      if (saved) {
+        const claims = decodeJwt(saved);
+        api.setToken(saved);
+        setToken(saved);
+        setUserId(claims.sub ?? '');
+        setPhone(claims.phone ?? '');
+        try { setProfile(await api.getProfile()); } catch { /* ignore */ }
+        registerPushToken();
+      }
+    }).finally(() => setIsLoading(false));
+  }, []);
+
+  async function login(t: string) {
+    const claims = decodeJwt(t);
+    await SecureStore.setItemAsync(TOKEN_KEY, t);
+    api.setToken(t);
+    setToken(t);
+    setUserId(claims.sub ?? '');
+    setPhone(claims.phone ?? '');
+    try { setProfile(await api.getProfile()); } catch { /* ignore */ }
+    await registerPushToken();
   }
 
   async function logout() {

@@ -119,6 +119,7 @@ async function upsertUser(input: {
      where ($1::text is not null and phone = $1)
         or ($2::text is not null and email = $2)
         or ($3::text is not null and google_id = $3)
+     order by created_at desc
      limit 1`,
     [input.phone ?? null, input.email ?? null, input.googleId ?? null]
   );
