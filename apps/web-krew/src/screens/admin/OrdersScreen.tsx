@@ -5,6 +5,7 @@ import { useToast } from '../../components/Toast';
 import { TableSkeleton } from '../../components/Skeleton';
 import OrderDetailModal from '../../components/OrderDetailModal';
 import { fmt, timeAgo, shortId } from '../../utils/format';
+import { Search, Package, Wallet, RefreshCw, ChevronLeft, ChevronRight } from '../../components/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -42,31 +43,31 @@ const ORDER_TYPES = ['all', 'delivery', 'pickup', 'dine_in', 'quick_dine_in'] as
 
 const PAYOUT_STATUSES = ['pending', 'approved', 'paid', 'rejected'] as const;
 
-const STATUS_COLOR: Record<string, string> = {
-  pending:    'bg-yellow-500/20 text-yellow-400',
-  created:    'bg-yellow-500/20 text-yellow-400',
-  accepted:   'bg-blue-500/20 text-blue-400',
-  preparing:  'bg-orange-500/20 text-orange-400',
-  ready:      'bg-green-500/20 text-green-400',
-  picked_up:  'bg-purple-500/20 text-purple-400',
-  on_the_way: 'bg-purple-500/20 text-purple-400',
-  delivered:  'bg-success/20 text-success',
-  completed:  'bg-success/20 text-success',
-  cancelled:  'bg-primary/20 text-primary',
+const STATUS_BADGE: Record<string, string> = {
+  pending:    'badge-warning',
+  created:    'badge-warning',
+  accepted:   'badge-info',
+  preparing:  'badge-orange',
+  ready:      'badge-success',
+  picked_up:  'badge-purple',
+  on_the_way: 'badge-purple',
+  delivered:  'badge-success',
+  completed:  'badge-success',
+  cancelled:  'badge-danger',
 };
 
 const TYPE_BADGE: Record<string, string> = {
-  delivery:      'bg-info/15 text-info',
-  pickup:        'bg-warning/15 text-warning',
-  dine_in:       'bg-purple/15 text-purple',
-  quick_dine_in: 'bg-amber/15 text-amber',
+  delivery:      'badge-info',
+  pickup:        'badge-warning',
+  dine_in:       'badge-purple',
+  quick_dine_in: 'badge-orange',
 };
 
-const PAYOUT_STATUS_COLOR: Record<string, string> = {
-  pending:  'bg-yellow-500/20 text-yellow-400',
-  approved: 'bg-info/15 text-info',
-  paid:     'bg-success/15 text-success',
-  rejected: 'bg-primary/15 text-primary',
+const PAYOUT_STATUS_BADGE: Record<string, string> = {
+  pending:  'badge-warning',
+  approved: 'badge-info',
+  paid:     'badge-success',
+  rejected: 'badge-danger',
 };
 
 // ─── OrdersScreen ─────────────────────────────────────────────────────────────
@@ -183,29 +184,32 @@ export default function OrdersScreen() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 space-y-6 max-w-7xl mx-auto animate-page-in">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-black text-text tracking-tight">Orders</h1>
-        <span className="bg-card border border-border text-sub text-xs font-bold px-2.5 py-1 rounded-full">
+        <span className="bg-card border border-border text-sub text-xs font-bold px-2.5 py-1 rounded-full tabular-nums">
           {total.toLocaleString()}
         </span>
       </div>
 
       {/* ── Filters ────────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap gap-3">
-        <input
-          type="text"
-          placeholder="Search by ID, restaurant, customer…"
-          value={search}
-          onChange={e => handleSearchChange(e.target.value)}
-          className="flex-1 min-w-[200px] bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
-        />
+        <div className="relative flex-1 min-w-[200px]">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search by ID, restaurant, customer…"
+            value={search}
+            onChange={e => handleSearchChange(e.target.value)}
+            className="input pl-10"
+          />
+        </div>
         <select
           value={statusFilter}
           onChange={e => handleStatusFilterChange(e.target.value)}
-          className="bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-text focus:border-info focus:outline-none transition-colors"
+          className="input w-auto cursor-pointer capitalize"
         >
           {ORDER_STATUSES.map(s => (
             <option key={s} value={s}>{s === 'all' ? 'All Statuses' : s.replace(/_/g, ' ')}</option>
@@ -214,7 +218,7 @@ export default function OrdersScreen() {
         <select
           value={typeFilter}
           onChange={e => handleTypeFilterChange(e.target.value)}
-          className="bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-text focus:border-info focus:outline-none transition-colors"
+          className="input w-auto cursor-pointer capitalize"
         >
           {ORDER_TYPES.map(t => (
             <option key={t} value={t}>{t === 'all' ? 'All Types' : t.replace(/_/g, ' ')}</option>
@@ -223,41 +227,49 @@ export default function OrdersScreen() {
       </div>
 
       {/* ── Orders table ───────────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         {loading ? (
           <div className="p-5">
             <TableSkeleton rows={8} cols={7} />
           </div>
         ) : orders.length === 0 ? (
-          <div className="px-5 py-10 text-center text-muted text-sm">No orders found.</div>
+          <div className="px-5 py-14 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+              <Package size={26} />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-text">No orders found</p>
+              <p className="text-xs text-sub mt-1">Try adjusting your search or filters.</p>
+            </div>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">ID</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Type</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Restaurant</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Customer</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Amount</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Created</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Action</th>
+                  <th className="th px-5">ID</th>
+                  <th className="th px-5">Type</th>
+                  <th className="th px-5">Status</th>
+                  <th className="th px-5">Restaurant</th>
+                  <th className="th px-5">Customer</th>
+                  <th className="th px-5 text-right">Amount</th>
+                  <th className="th px-5 text-right">Created</th>
+                  <th className="th px-5">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/60">
                 {orders.map(order => (
-                  <tr key={order.id} className="hover:bg-card/30 transition-colors">
+                  <tr key={order.id} className="hover:bg-card/60 transition-colors">
                     <td className="px-5 py-3.5">
                       <span className="font-mono text-xs text-info font-bold">#{shortId(order.id)}</span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize ${TYPE_BADGE[order.order_type] ?? 'bg-card text-sub'}`}>
+                      <span className={TYPE_BADGE[order.order_type] ?? 'badge-neutral'}>
                         {order.order_type === 'quick_dine_in' ? 'Quick Dine-In' : (order.order_type ?? '—').replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase ${STATUS_COLOR[order.status] ?? 'bg-card text-sub'}`}>
+                      <span className={STATUS_BADGE[order.status] ?? 'badge-neutral'}>
                         {order.status.replace(/_/g, ' ')}
                       </span>
                     </td>
@@ -275,7 +287,7 @@ export default function OrdersScreen() {
                         )}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-right font-bold text-text">{fmt(order.total_paise)}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-text tabular-nums">{fmt(order.total_paise)}</td>
                     <td className="px-5 py-3.5 text-right text-xs text-muted">{timeAgo(order.created_at)}</td>
                     <td className="px-5 py-3.5">
                       <button
@@ -299,32 +311,32 @@ export default function OrdersScreen() {
           <button
             disabled={page <= 1}
             onClick={() => setPage(p => p - 1)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold bg-surface border border-border text-sub hover:text-text hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="btn-secondary btn-sm"
           >
+            <ChevronLeft size={14} />
             Previous
           </button>
-          <span className="text-sm text-muted">
+          <span className="text-sm text-muted tabular-nums">
             Page <span className="text-text font-bold">{page}</span> of <span className="text-text font-bold">{totalPages}</span>
           </span>
           <button
             disabled={page >= totalPages}
             onClick={() => setPage(p => p + 1)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold bg-surface border border-border text-sub hover:text-text hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="btn-secondary btn-sm"
           >
             Next
+            <ChevronRight size={14} />
           </button>
         </div>
       )}
 
       {/* ── Payout Management ──────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         {/* Section header */}
         <div className="px-5 py-4 border-b border-border flex items-center justify-between">
           <p className="text-sm font-bold text-text">Payout Management</p>
-          <button
-            onClick={loadPayouts}
-            className="text-xs text-info hover:underline"
-          >
+          <button onClick={loadPayouts} className="btn-ghost btn-sm">
+            <RefreshCw size={14} />
             Refresh
           </button>
         </div>
@@ -342,7 +354,7 @@ export default function OrdersScreen() {
               }`}
             >
               {s}
-              <span className="ml-1.5 text-[10px] bg-card px-1.5 py-0.5 rounded-full">
+              <span className="ml-1.5 text-[10px] bg-card px-1.5 py-0.5 rounded-full tabular-nums">
                 {payouts.filter(p => p.status === s).length}
               </span>
             </button>
@@ -355,35 +367,38 @@ export default function OrdersScreen() {
             <TableSkeleton rows={4} cols={5} />
           </div>
         ) : filteredPayouts.length === 0 ? (
-          <div className="px-5 py-8 text-center text-muted text-sm">
-            No {payoutStatusTab} payouts.
+          <div className="px-5 py-12 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-12 h-12 bg-card text-muted">
+              <Wallet size={22} />
+            </span>
+            <p className="text-sm text-sub">No {payoutStatusTab} payouts.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Driver</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Amount</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Method</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Date</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Actions</th>
+                  <th className="th px-5">Driver</th>
+                  <th className="th px-5 text-right">Amount</th>
+                  <th className="th px-5">Method</th>
+                  <th className="th px-5">Status</th>
+                  <th className="th px-5 text-right">Date</th>
+                  <th className="th px-5">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/60">
                 {filteredPayouts.map(payout => (
-                  <tr key={payout.id} className="hover:bg-card/30 transition-colors">
+                  <tr key={payout.id} className="hover:bg-card/60 transition-colors">
                     <td className="px-5 py-3.5">
                       <div className="leading-tight">
                         <p className="text-text font-medium text-xs">{payout.phone ?? '—'}</p>
                         <p className="text-muted text-xs capitalize">{payout.role}</p>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-right font-bold text-text">{fmt(payout.amount_paise)}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-text tabular-nums">{fmt(payout.amount_paise)}</td>
                     <td className="px-5 py-3.5 text-sub capitalize text-xs">{payout.method}</td>
                     <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize ${PAYOUT_STATUS_COLOR[payout.status] ?? 'bg-card text-sub'}`}>
+                      <span className={PAYOUT_STATUS_BADGE[payout.status] ?? 'badge-neutral'}>
                         {payout.status}
                       </span>
                     </td>

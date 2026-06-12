@@ -3,6 +3,7 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { Skeleton } from '../../components/Skeleton';
+import { Check, Camera, Bike, FileText, Spinner, CircleX } from '../../components/icons';
 import type { DriverOnboardingApplication } from '../../types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -66,7 +67,7 @@ function StepIndicator({ step, total }: { step: number; total: number }) {
                 : 'bg-card border-2 border-border text-muted'
             }`}
           >
-            {i < step ? '✓' : i + 1}
+            {i < step ? <Check size={14} strokeWidth={2.5} /> : i + 1}
           </div>
           {i < total - 1 && (
             <div className={`h-0.5 w-8 rounded-full transition-all ${i < step ? 'bg-success' : 'bg-border'}`} />
@@ -110,7 +111,7 @@ function Field({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         maxLength={maxLength}
-        className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+        className="input"
       />
     </div>
   );
@@ -157,25 +158,25 @@ function FileUploadButton({
         />
         {doc.state === 'uploading' && (
           <>
-            <span className="text-base animate-spin">⏳</span>
+            <Spinner size={16} />
             <span className="text-sm font-semibold">Uploading…</span>
           </>
         )}
         {doc.state === 'done' && (
           <>
-            <span className="text-base">✅</span>
+            <Check size={16} strokeWidth={2.5} />
             <span className="text-sm font-semibold">Uploaded</span>
           </>
         )}
         {doc.state === 'error' && (
           <>
-            <span className="text-base">❌</span>
+            <CircleX size={16} />
             <span className="text-sm font-semibold">Failed – tap to retry</span>
           </>
         )}
         {doc.state === 'idle' && (
           <>
-            <span className="text-base">📷</span>
+            <Camera size={16} />
             <span className="text-sm font-semibold">Choose image</span>
           </>
         )}
@@ -279,11 +280,11 @@ function ApplicationStatus({
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-page-in">
       {/* Header */}
       <div className="text-center pb-2">
-        <div className="w-16 h-16 bg-card rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-border">
-          📋
+        <div className="icon-chip w-16 h-16 rounded-2xl bg-info/15 text-info mx-auto mb-4">
+          <FileText size={30} />
         </div>
         <h1 className="text-2xl font-black text-text tracking-tight">Application Status</h1>
         <p className="text-sub text-sm mt-2">
@@ -300,11 +301,11 @@ function ApplicationStatus({
       )}
 
       {/* Status checks */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="px-5 py-3 border-b border-border">
           <p className="text-xs font-bold text-sub uppercase tracking-widest">Verification Status</p>
         </div>
-        <div className="divide-y divide-border">
+        <div className="divide-y divide-border/60">
           {checks.map(({ label, status }) => (
             <div key={label} className="flex items-center justify-between px-5 py-3.5 gap-4">
               <span className="text-sm text-sub font-medium">{label}</span>
@@ -321,7 +322,7 @@ function ApplicationStatus({
 
       {/* Run background check */}
       {app.background_check_status === 'pending' && (
-        <div className="bg-surface border border-border rounded-2xl p-5 space-y-3">
+        <div className="card p-5 space-y-3">
           <div>
             <p className="text-sm font-bold text-text">Background Check</p>
             <p className="text-xs text-sub mt-0.5">
@@ -331,9 +332,16 @@ function ApplicationStatus({
           <button
             onClick={handleRunBgCheck}
             disabled={runningBgCheck}
-            className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-info hover:bg-info/90 disabled:opacity-40 transition-all"
+            className="btn-info w-full"
           >
-            {runningBgCheck ? 'Initiating…' : 'Run Background Check'}
+            {runningBgCheck ? (
+              <>
+                <Spinner size={16} />
+                <span>Initiating…</span>
+              </>
+            ) : (
+              'Run Background Check'
+            )}
           </button>
         </div>
       )}
@@ -364,9 +372,16 @@ function ApplicationStatus({
               (reuploadFront.state === 'uploading' || reuploadBack.state === 'uploading') ||
               (!reuploadFront.url && !reuploadBack.url)
             }
-            className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-success hover:bg-success/90 disabled:opacity-40 transition-all"
+            className="btn-success w-full"
           >
-            {savingDocs ? 'Saving…' : 'Save Documents'}
+            {savingDocs ? (
+              <>
+                <Spinner size={16} />
+                <span>Saving…</span>
+              </>
+            ) : (
+              'Save Documents'
+            )}
           </button>
         </div>
       )}
@@ -543,11 +558,11 @@ export default function OnboardingScreen() {
   // ── Multi-step form ───────────────────────────────────────────────────────
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-8">
+    <div className="max-w-lg mx-auto px-4 py-8 animate-page-in">
       {/* Header */}
       <div className="mb-6 text-center">
-        <div className="w-16 h-16 bg-card rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-border">
-          🛵
+        <div className="icon-chip w-16 h-16 rounded-2xl bg-primary/15 text-primary mx-auto mb-4">
+          <Bike size={30} />
         </div>
         <h1 className="text-2xl font-black text-text tracking-tight">Driver Onboarding</h1>
         <p className="text-sub text-sm mt-2">Complete KYC to start delivering.</p>
@@ -558,7 +573,7 @@ export default function OnboardingScreen() {
       {/* ── Step 1: Personal Info ──────────────────────────────────────────── */}
       {step === 0 && (
         <div className="space-y-5">
-          <div className="bg-surface border border-border rounded-2xl p-5 space-y-4">
+          <div className="card p-5 space-y-4">
             <div>
               <p className="text-base font-black text-text mb-0.5">Personal Information</p>
               <p className="text-xs text-sub">Enter your name and Aadhaar details.</p>
@@ -577,10 +592,7 @@ export default function OnboardingScreen() {
               maxLength={4}
             />
           </div>
-          <button
-            onClick={handleStep1Next}
-            className="w-full py-3 rounded-xl text-sm font-bold text-white bg-success hover:bg-success/90 active:scale-[0.98] transition-all"
-          >
+          <button onClick={handleStep1Next} className="btn-success w-full">
             Next: Upload Documents
           </button>
         </div>
@@ -589,7 +601,7 @@ export default function OnboardingScreen() {
       {/* ── Step 2: Documents Upload ───────────────────────────────────────── */}
       {step === 1 && (
         <div className="space-y-5">
-          <div className="bg-surface border border-border rounded-2xl p-5 space-y-4">
+          <div className="card p-5 space-y-4">
             <div>
               <p className="text-base font-black text-text mb-0.5">Document Upload</p>
               <p className="text-xs text-sub">Upload clear photos of your documents.</p>
@@ -611,10 +623,7 @@ export default function OnboardingScreen() {
             />
           </div>
           <div className="flex gap-3">
-            <button
-              onClick={() => setStep(0)}
-              className="flex-1 py-3 rounded-xl text-sm font-bold text-sub bg-card border border-border hover:border-muted hover:text-text active:scale-[0.98] transition-all"
-            >
+            <button onClick={() => setStep(0)} className="btn-secondary flex-1">
               Back
             </button>
             <button
@@ -624,7 +633,7 @@ export default function OnboardingScreen() {
                 aadhaarBack.state === 'uploading' ||
                 selfie.state === 'uploading'
               }
-              className="flex-1 py-3 rounded-xl text-sm font-bold text-white bg-success hover:bg-success/90 disabled:opacity-40 active:scale-[0.98] transition-all"
+              className="btn-success flex-1"
             >
               Next: Payment Info
             </button>
@@ -635,7 +644,7 @@ export default function OnboardingScreen() {
       {/* ── Step 3: Payment Info ───────────────────────────────────────────── */}
       {step === 2 && (
         <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="bg-surface border border-border rounded-2xl p-5 space-y-4">
+          <div className="card p-5 space-y-4">
             <div>
               <p className="text-base font-black text-text mb-0.5">Payment Information</p>
               <p className="text-xs text-sub">
@@ -673,19 +682,18 @@ export default function OnboardingScreen() {
             />
           </div>
           <div className="flex gap-3">
-            <button
-              type="button"
-              onClick={() => setStep(1)}
-              className="flex-1 py-3 rounded-xl text-sm font-bold text-sub bg-card border border-border hover:border-muted hover:text-text active:scale-[0.98] transition-all"
-            >
+            <button type="button" onClick={() => setStep(1)} className="btn-secondary flex-1">
               Back
             </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="flex-1 py-3 rounded-xl text-sm font-bold text-white bg-success hover:bg-success/90 disabled:opacity-40 active:scale-[0.98] transition-all"
-            >
-              {submitting ? 'Submitting…' : 'Submit Application'}
+            <button type="submit" disabled={submitting} className="btn-success flex-1">
+              {submitting ? (
+                <>
+                  <Spinner size={16} />
+                  <span>Submitting…</span>
+                </>
+              ) : (
+                'Submit Application'
+              )}
             </button>
           </div>
         </form>

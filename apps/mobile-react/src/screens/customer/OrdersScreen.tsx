@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -10,9 +9,16 @@ import {
 } from "react-native";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
-import { fmtDate, formatCurrency, orderStatusColor, titleCase, useOperation } from "../../utils";
+import { fmtDate, formatCurrency, orderStatusColor, useOperation } from "../../utils";
 import { CustomerOrderSkeleton } from "../../components/Skeleton";
 import { OrderDetailSheet } from "../../components/OrderDetailSheet";
+import { Toast } from "../../components/Toast";
+import { colors, roleAccent, type as t } from "../../theme";
+import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
+
+const ACCENT = roleAccent.customer;
+const TEXT2 = colors.sub;
 
 type Order = { id: string; status: string; total_paise: number; restaurant_name: string; created_at: string };
 
@@ -58,7 +64,15 @@ export function CustomerOrdersScreen() {
         onPress: async () => {
           await run("Reordering", async () => {
             const order = await api.reorder(token, orderId);
-            if (order) Alert.alert("Order placed!", `New order ID: ${order.id.slice(-8).toUpperCase()}`);
+            if (order) {
+              haptics.success();
+              Toast.show({
+                type: "success",
+                text1: "Order placed!",
+                text2: `New order #${order.id.slice(-8).toUpperCase()}`,
+                position: "bottom",
+              });
+            }
             await load();
           });
         },
@@ -66,33 +80,39 @@ export function CustomerOrdersScreen() {
     ]);
   }
 
-  function renderOrder({ item }: { item: Order }) {
+  function renderOrder({ item, index }: { item: Order; index: number }) {
     const statusColor = orderStatusColor(item.status);
     return (
-      <Pressable
-        style={({ pressed }) => [styles.card, { borderLeftColor: statusColor, borderLeftWidth: 3 }, pressed && { opacity: 0.9 }]}
-        onPress={() => setDetailOrderId(item.id)}
-      >
-        <View style={styles.cardRow}>
-          <Text style={styles.orderId}>#{item.id.slice(-8).toUpperCase()}</Text>
-          <View style={styles.cardRowRight}>
-            <View style={[styles.badge, { backgroundColor: statusColor + "20", borderColor: statusColor + "60", borderWidth: 1 }]}>
-              <Text style={[styles.badgeText, { color: statusColor }]}>{titleCase(item.status.replace(/_/g, " "))}</Text>
+      <FadeSlideIn index={index}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => setDetailOrderId(item.id)}>
+          <Card accent={statusColor} style={styles.card}>
+            <View style={styles.cardRow}>
+              <Text style={styles.orderId}>#{item.id.slice(-8).toUpperCase()}</Text>
+              <View style={styles.cardRowRight}>
+                <Badge status={item.status} />
+                <Text style={styles.chevron}>›</Text>
+              </View>
             </View>
-            <Text style={styles.chevron}>›</Text>
-          </View>
-        </View>
-        <Text style={styles.restaurant}>{item.restaurant_name}</Text>
-        <View style={styles.cardRow}>
-          <Text style={styles.date}>{fmtDate(item.created_at)}</Text>
-          <Text style={styles.amount}>{formatCurrency(item.total_paise)}</Text>
-        </View>
-        {["delivered", "cancelled"].includes(item.status) && (
-          <Pressable style={styles.reorderBtn} onPress={() => handleReorder(item.id)}>
-            <Text style={styles.reorderBtnText}>Reorder</Text>
-          </Pressable>
-        )}
-      </Pressable>
+            <Text style={styles.restaurant}>{item.restaurant_name}</Text>
+            <View style={styles.cardRow}>
+              <Text style={styles.date}>{fmtDate(item.created_at)}</Text>
+              <Text style={styles.amount}>{formatCurrency(item.total_paise)}</Text>
+            </View>
+            {["delivered", "cancelled"].includes(item.status) && (
+              <Button
+                title="Reorder"
+                variant="ghost"
+                accent={colors.info}
+                size="sm"
+                haptic="light"
+                onPress={() => handleReorder(item.id)}
+                style={styles.reorderBtn}
+                containerStyle={{ marginTop: 10 }}
+              />
+            )}
+          </Card>
+        </PressableScale>
+      </FadeSlideIn>
     );
   }
 
@@ -106,7 +126,7 @@ export function CustomerOrdersScreen() {
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} />}
       ListHeaderComponent={
         <Text style={styles.heading}>My Orders</Text>
       }
@@ -117,14 +137,25 @@ export function CustomerOrdersScreen() {
         loading && !refreshing ? (
           <View>{Array.from({ length: 5 }).map((_, i) => <CustomerOrderSkeleton key={i} />)}</View>
         ) : (
-          <Text style={styles.empty}>No orders yet.</Text>
+          <EmptyState
+            icon="receipt-outline"
+            title="No orders yet"
+            subtitle="Your orders will show up here once you place one."
+            tint={ACCENT}
+          />
         )
       }
       ListFooterComponent={
         orders.length > limit ? (
-          <Pressable style={styles.moreBtn} onPress={() => setLimit(l => l + 20)}>
-            <Text style={styles.moreBtnText}>Load more</Text>
-          </Pressable>
+          <Button
+            title="Load more"
+            variant="ghost"
+            accent={ACCENT}
+            size="sm"
+            haptic="light"
+            onPress={() => setLimit(l => l + 20)}
+            containerStyle={styles.moreBtn}
+          />
         ) : null
       }
     />
@@ -133,36 +164,17 @@ export function CustomerOrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
-  heading: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 16 },
-  card: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-    overflow: "hidden",
-  },
+  heading: { ...t.title, marginBottom: 16 },
+  card: { padding: 14, marginBottom: 10 },
   cardRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
   cardRowRight: { flexDirection: "row", alignItems: "center", gap: 8 },
-  orderId: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  restaurant: { color: "#888", fontSize: 13, marginBottom: 6 },
-  date: { color: "#666", fontSize: 12 },
-  amount: { color: "#E23744", fontSize: 14, fontWeight: "700" },
-  badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { fontSize: 11, fontWeight: "600" },
-  chevron: { color: "#555", fontSize: 18 },
-  reorderBtn: {
-    marginTop: 10,
-    backgroundColor: "#1e3a5f",
-    borderRadius: 7,
-    paddingVertical: 8,
-    alignItems: "center",
-  },
-  reorderBtnText: { color: "#93c5fd", fontWeight: "600", fontSize: 13 },
-  empty: { color: "#555", fontSize: 14, textAlign: "center", marginVertical: 24 },
+  orderId: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  restaurant: { color: TEXT2, fontSize: 13, marginBottom: 6 },
+  date: { color: colors.muted, fontSize: 12 },
+  amount: { color: ACCENT, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  chevron: { color: colors.faint, fontSize: 18 },
+  reorderBtn: { width: "100%" },
   moreBtn: { alignItems: "center", paddingVertical: 12 },
-  moreBtnText: { color: "#E23744", fontSize: 14 },
 });

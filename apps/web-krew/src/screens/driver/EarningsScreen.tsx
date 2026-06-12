@@ -4,6 +4,10 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { Skeleton } from '../../components/Skeleton';
 import { fmt, shortId, timeAgo } from '../../utils/format';
+import {
+  Wallet, TrendingUp, Banknote, Clock, Phone, Receipt, CreditCard, Spinner,
+} from '../../components/icons';
+import type { IconProps } from '../../components/icons';
 import type { WalletSummary } from '../../types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -33,15 +37,15 @@ function statusBadge(status: string): string {
     case 'paid':
     case 'completed':
     case 'approved':
-      return 'bg-success/15 text-success';
+      return 'badge-success';
     case 'pending':
     case 'requested':
-      return 'bg-warning/15 text-warning';
+      return 'badge-warning';
     case 'rejected':
     case 'failed':
-      return 'bg-primary/15 text-primary';
+      return 'badge-danger';
     default:
-      return 'bg-card text-sub';
+      return 'badge-neutral';
   }
 }
 
@@ -62,22 +66,31 @@ function SummaryCard({
   value,
   accent,
   loading,
+  icon: Icon,
+  tint,
 }: {
   label: string;
   value: string;
   accent?: boolean;
   loading: boolean;
+  icon: React.ComponentType<IconProps>;
+  tint: string;
 }) {
   return (
-    <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col gap-1.5">
-      <p className="text-xs font-semibold text-sub uppercase tracking-wider">{label}</p>
-      {loading ? (
-        <Skeleton className="h-8 w-24" />
-      ) : (
-        <p className={`text-2xl font-black leading-none ${accent ? 'text-success' : 'text-text'}`}>
-          {value}
-        </p>
-      )}
+    <div className={`card card-hover p-4 flex items-start justify-between gap-3 ${accent ? 'border-success/30' : ''}`}>
+      <div className="flex flex-col gap-1.5 min-w-0">
+        <p className="text-xs font-semibold text-sub uppercase tracking-wider">{label}</p>
+        {loading ? (
+          <Skeleton className="h-8 w-24" />
+        ) : (
+          <p className={`text-2xl font-black leading-none tabular-nums ${accent ? 'text-success' : 'text-text'}`}>
+            {value}
+          </p>
+        )}
+      </div>
+      <span className={`icon-chip ${tint}`}>
+        <Icon size={18} />
+      </span>
     </div>
   );
 }
@@ -112,7 +125,7 @@ function Field({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+        className="input"
       />
     </div>
   );
@@ -210,7 +223,7 @@ export default function EarningsScreen() {
     pending && parseInt(pending.requests, 10) > 0;
 
   return (
-    <div className="p-6 space-y-8 max-w-2xl">
+    <div className="p-6 space-y-8 max-w-2xl animate-page-in">
 
       {/* ── Wallet Summary ──────────────────────────────────────────────────── */}
       <section className="space-y-4">
@@ -221,28 +234,36 @@ export default function EarningsScreen() {
             value={wallet ? fmt(wallet.balance_paise) : '—'}
             accent
             loading={loading}
+            icon={Wallet}
+            tint="bg-success/15 text-success"
           />
           <SummaryCard
             label="Total Earned"
             value={wallet ? fmt(wallet.total_earnings_paise) : '—'}
             loading={loading}
+            icon={TrendingUp}
+            tint="bg-info/15 text-info"
           />
           <SummaryCard
             label="Total Payouts"
             value={wallet ? fmt(wallet.total_payouts_paise) : '—'}
             loading={loading}
+            icon={Banknote}
+            tint="bg-purple/15 text-purple"
           />
         </div>
 
         {/* Pending payouts info */}
         {!loading && hasPending && (
           <div className="bg-warning/10 border border-warning/30 rounded-xl px-4 py-3 flex items-center gap-3">
-            <span className="text-warning text-lg">⏳</span>
+            <span className="icon-chip w-9 h-9 bg-warning/15 text-warning">
+              <Clock size={18} />
+            </span>
             <div>
-              <p className="text-sm font-bold text-warning">
+              <p className="text-sm font-bold text-warning tabular-nums">
                 {pending!.requests} payout request{parseInt(pending!.requests, 10) !== 1 ? 's' : ''} pending
               </p>
-              <p className="text-xs text-sub mt-0.5">
+              <p className="text-xs text-sub mt-0.5 tabular-nums">
                 {fmt(parseInt(pending!.requested_paise, 10))} awaiting approval
               </p>
             </div>
@@ -253,7 +274,7 @@ export default function EarningsScreen() {
       {/* ── Request Payout ──────────────────────────────────────────────────── */}
       <section className="space-y-4">
         <h2 className="text-lg font-black text-text tracking-tight">Request Payout</h2>
-        <div className="bg-surface border border-border rounded-2xl p-5">
+        <div className="card p-5">
           <form onSubmit={handleRequestPayout} className="space-y-4">
 
             {/* Amount */}
@@ -288,7 +309,8 @@ export default function EarningsScreen() {
                       onChange={() => setMethod(m)}
                       className="sr-only"
                     />
-                    <span>{m === 'upi' ? '📱 UPI' : '🏦 Bank'}</span>
+                    {m === 'upi' ? <Phone size={16} /> : <Banknote size={16} />}
+                    <span>{m === 'upi' ? 'UPI' : 'Bank'}</span>
                   </label>
                 ))}
               </div>
@@ -317,9 +339,16 @@ export default function EarningsScreen() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-xl text-sm font-bold text-white bg-success hover:bg-success/90 disabled:opacity-40 active:scale-[0.98] transition-all"
+              className="btn-success w-full"
             >
-              {submitting ? 'Requesting…' : 'Request Payout'}
+              {submitting ? (
+                <>
+                  <Spinner size={16} />
+                  <span>Requesting…</span>
+                </>
+              ) : (
+                'Request Payout'
+              )}
             </button>
           </form>
         </div>
@@ -339,28 +368,29 @@ export default function EarningsScreen() {
             ))}
           </div>
         ) : earnings.length === 0 ? (
-          <div className="bg-surface border border-border rounded-xl p-8 text-center">
-            <p className="text-sm text-muted">No earnings yet.</p>
+          <div className="card p-8 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-12 h-12 bg-card text-muted">
+              <Receipt size={22} />
+            </span>
+            <p className="text-sm text-sub">No earnings yet.</p>
           </div>
         ) : (
-          <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+          <div className="card overflow-hidden">
             {/* Header */}
             <div className="grid grid-cols-4 gap-2 px-4 py-2.5 border-b border-border">
-              <p className="text-xs font-bold text-muted uppercase tracking-wider">Order</p>
-              <p className="text-xs font-bold text-muted uppercase tracking-wider">Amount</p>
-              <p className="text-xs font-bold text-muted uppercase tracking-wider">Status</p>
-              <p className="text-xs font-bold text-muted uppercase tracking-wider text-right">Date</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider">Order</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider">Amount</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider">Status</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider text-right">Date</p>
             </div>
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border/60">
               {earnings.map((e) => (
-                <div key={e.id} className="grid grid-cols-4 gap-2 px-4 py-3 items-center hover:bg-card/50 transition-colors">
+                <div key={e.id} className="grid grid-cols-4 gap-2 px-4 py-3 items-center hover:bg-card/60 transition-colors">
                   <p className="text-xs font-mono font-semibold text-sub">
                     #{shortId(e.order_id)}
                   </p>
-                  <p className="text-sm font-bold text-success">{fmt(e.amount_paise)}</p>
-                  <span
-                    className={`inline-flex w-fit text-xs font-bold px-2 py-0.5 rounded-full capitalize ${statusBadge(e.status)}`}
-                  >
+                  <p className="text-sm font-bold text-success tabular-nums">{fmt(e.amount_paise)}</p>
+                  <span className={`w-fit ${statusBadge(e.status)}`}>
                     {e.status}
                   </span>
                   <p className="text-xs text-muted text-right">{timeAgo(e.created_at)}</p>
@@ -385,28 +415,29 @@ export default function EarningsScreen() {
             ))}
           </div>
         ) : transactions.length === 0 ? (
-          <div className="bg-surface border border-border rounded-xl p-8 text-center">
-            <p className="text-sm text-muted">No transactions yet.</p>
+          <div className="card p-8 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-12 h-12 bg-card text-muted">
+              <CreditCard size={22} />
+            </span>
+            <p className="text-sm text-sub">No transactions yet.</p>
           </div>
         ) : (
-          <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+          <div className="card overflow-hidden">
             {/* Header */}
             <div className="grid grid-cols-4 gap-2 px-4 py-2.5 border-b border-border">
-              <p className="text-xs font-bold text-muted uppercase tracking-wider">Type</p>
-              <p className="text-xs font-bold text-muted uppercase tracking-wider">Amount</p>
-              <p className="text-xs font-bold text-muted uppercase tracking-wider">Status</p>
-              <p className="text-xs font-bold text-muted uppercase tracking-wider text-right">Date</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider">Type</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider">Amount</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider">Status</p>
+              <p className="text-xs font-bold text-sub uppercase tracking-wider text-right">Date</p>
             </div>
-            <div className="divide-y divide-border">
+            <div className="divide-y divide-border/60">
               {transactions.map((t) => (
-                <div key={t.id} className="grid grid-cols-4 gap-2 px-4 py-3 items-center hover:bg-card/50 transition-colors">
+                <div key={t.id} className="grid grid-cols-4 gap-2 px-4 py-3 items-center hover:bg-card/60 transition-colors">
                   <p className="text-sm font-semibold text-text capitalize truncate">{t.type.replace(/_/g, ' ')}</p>
-                  <p className={`text-sm font-bold ${txColor(t.type)}`}>
+                  <p className={`text-sm font-bold tabular-nums ${txColor(t.type)}`}>
                     {txSign(t.type)}{fmt(Math.abs(t.amount_paise))}
                   </p>
-                  <span
-                    className={`inline-flex w-fit text-xs font-bold px-2 py-0.5 rounded-full capitalize ${statusBadge(t.status)}`}
-                  >
+                  <span className={`w-fit ${statusBadge(t.status)}`}>
                     {t.status}
                   </span>
                   <p className="text-xs text-muted text-right">{timeAgo(t.created_at)}</p>

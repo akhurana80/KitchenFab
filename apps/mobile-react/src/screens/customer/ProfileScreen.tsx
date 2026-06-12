@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +9,11 @@ import { useAuth } from "../../context/AuthContext";
 import { AvatarPicker } from "../../components/AvatarPicker";
 import { api } from "../../api";
 import { titleCase } from "../../utils";
+import { colors, roleAccent, type as t } from "../../theme";
+import { Badge, Button, Card, FadeSlideIn, SectionLabel } from "../../components/ui";
+
+const ACCENT = roleAccent.customer;
+const TEXT2 = colors.sub;
 
 type JwtPayload = { id?: string; sub?: string; phone?: string; email?: string; role?: string; iat?: number; exp?: number };
 
@@ -39,43 +43,45 @@ export function CustomerProfileScreen() {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.avatarRow}>
-        <AvatarPicker
-          url={avatarUrl}
-          initials={initial}
-          size={72}
-          accentColor="#E23744"
-          onChangeUrl={setAvatarUrl}
-        />
-        <View style={styles.info}>
-          <Text style={styles.name}>{displayName}</Text>
-          {payload?.role && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{titleCase(payload.role)}</Text>
+      <FadeSlideIn index={0}>
+        <Card style={styles.profileCard}>
+          <View style={styles.avatarRow}>
+            <AvatarPicker
+              url={avatarUrl}
+              initials={initial}
+              size={72}
+              accentColor={ACCENT}
+              onChangeUrl={setAvatarUrl}
+            />
+            <View style={styles.info}>
+              <Text style={styles.name} numberOfLines={1}>{displayName}</Text>
+              {payload?.role && <Badge label={titleCase(payload.role)} color={ACCENT} size="md" />}
             </View>
-          )}
-        </View>
-      </View>
+          </View>
+        </Card>
+      </FadeSlideIn>
 
-      <Text style={styles.sectionLabel}>Account Details</Text>
-      <View style={styles.card}>
-        {payload?.phone && <DetailRow label="Phone" value={payload.phone} />}
-        {payload?.email && <DetailRow label="Email" value={payload.email} />}
-        {payload?.role && <DetailRow label="Role" value={titleCase(payload.role)} />}
-        {payload?.id && <DetailRow label="User ID" value={payload.id.slice(-12)} />}
-        {expiry && <DetailRow label="Session Expires" value={expiry} />}
-      </View>
+      <FadeSlideIn index={1}>
+        <SectionLabel line>Account Details</SectionLabel>
+        <Card unpadded style={styles.card}>
+          {payload?.phone && <DetailRow label="Phone" value={payload.phone} />}
+          {payload?.email && <DetailRow label="Email" value={payload.email} />}
+          {payload?.role && <DetailRow label="Role" value={titleCase(payload.role)} />}
+          {payload?.id && <DetailRow label="User ID" value={payload.id.slice(-12)} />}
+          {expiry && <DetailRow label="Session Expires" value={expiry} last />}
+        </Card>
+      </FadeSlideIn>
 
-      <Pressable style={styles.logoutBtn} onPress={logout}>
-        <Text style={styles.logoutBtnText}>Log Out</Text>
-      </Pressable>
+      <FadeSlideIn index={2}>
+        <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
+      </FadeSlideIn>
     </ScrollView>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={styles.rowValue}>{value}</Text>
     </View>
@@ -83,40 +89,22 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
-  avatarRow: { flexDirection: "row", alignItems: "center", marginBottom: 28, marginTop: 8, gap: 16 },
-  info: { flex: 1 },
-  name: { color: "#fff", fontSize: 20, fontWeight: "700", marginBottom: 6 },
-  badge: { alignSelf: "flex-start", backgroundColor: "#1e3a5f", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#93c5fd", fontSize: 11, fontWeight: "600" },
-  sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
-  card: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
+  profileCard: { padding: 20, marginBottom: 24, marginTop: 8 },
+  avatarRow: { flexDirection: "row", alignItems: "center", gap: 16 },
+  info: { flex: 1, gap: 8 },
+  name: { ...t.title, fontSize: 20 },
+  card: { marginBottom: 24, overflow: "hidden" },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2a2a2a",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderLight,
   },
-  rowLabel: { color: "#888", fontSize: 14 },
-  rowValue: { color: "#fff", fontSize: 14, fontWeight: "600" },
-  logoutBtn: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E23744",
-  },
-  logoutBtnText: { color: "#E23744", fontWeight: "700", fontSize: 15 },
+  rowLabel: { color: TEXT2, fontSize: 14 },
+  rowValue: { color: colors.text, fontSize: 14, fontWeight: "600" },
 });
