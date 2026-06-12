@@ -700,7 +700,7 @@ const tab = StyleSheet.create({
   },
   bannerLeft: { flex: 1, gap: spacing.sm },
   bannerValueBadge: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  bannerValueText: { fontSize: 13, fontWeight: '900', color: '#fff' },
+  bannerValueText: { fontSize: 13, fontWeight: '900', color: colors.onDark },
   bannerTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
   bannerMin: { ...typography.xs, color: colors.textMuted },
   bannerRight: { alignItems: 'center', gap: spacing.sm },
@@ -764,7 +764,7 @@ const tab = StyleSheet.create({
     backgroundColor: colors.primary, borderRadius: radius.lg,
     paddingVertical: spacing.lg, alignItems: 'center',
   },
-  submitBtnText: { fontSize: 15, fontWeight: '800', color: '#fff' },
+  submitBtnText: { fontSize: 15, fontWeight: '800', color: colors.onDark },
 
   submittedBanner: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
@@ -796,7 +796,7 @@ const s = StyleSheet.create({
 
   qrCardWrap: { padding: spacing.lg, paddingBottom: spacing.md },
   qrCard: {
-    backgroundColor: '#111', borderRadius: radius.xl,
+    backgroundColor: colors.surfaceSunken, borderRadius: radius.xl,
     borderWidth: 1.5, borderColor: colors.primary,
     padding: spacing.lg, gap: spacing.md,
     shadowColor: colors.primary, shadowOpacity: 0.3, shadowRadius: 20,
@@ -822,7 +822,7 @@ const s = StyleSheet.create({
   qrHint: { fontSize: 9, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.5 },
 
   cardInfo: { flex: 1, gap: spacing.sm },
-  cardName: { fontSize: 18, fontWeight: '900', color: '#fff', lineHeight: 22 },
+  cardName: { fontSize: 18, fontWeight: '900', color: colors.text, lineHeight: 22 },
   ptsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   ptsValue: { fontSize: 32, fontWeight: '900', color: colors.primary, lineHeight: 34 },
   ptsLabel: { fontSize: 14, fontWeight: '700', color: colors.textSub, marginBottom: 2 },

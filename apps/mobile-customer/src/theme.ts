@@ -42,6 +42,7 @@ export const colors = {
   accentPurpleFaded: 'rgba(168,85,247,0.14)',
   accentPink: '#ec4899',
   accentPinkFaded: 'rgba(236,72,153,0.14)',
+  accentPinkDeep: '#DB2777',
   accentTeal: '#0891b2',
   accentTealFaded: 'rgba(8,145,178,0.14)',
   accentRose: '#E23744',
@@ -57,6 +58,12 @@ export const colors = {
   accentAmberDeep: '#b45309',
   infoBright: '#60a5fa',
   star: '#FBBF24',
+
+  // --- Card network brand colors ---
+  brandVisa: '#1a1f71',
+  brandMastercard: '#eb001b',
+  brandRupay: '#097939',
+  brandAmex: '#006FCF',
 
   // --- Loyalty tier colors ---
   tierBronze: '#CD7F32',

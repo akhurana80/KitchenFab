@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  KeyboardAvoidingView, Platform, Pressable, StyleSheet,
+  KeyboardAvoidingView, Platform, StyleSheet,
   Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,10 +8,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { showToast } from '../../components/Toast';
 import { successFeedback } from '../../utils/haptics';
-import { colors } from '../../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
+import { Badge, Button, FadeSlideIn } from '../../components/ui';
 import type { QuickDineInTableScreenProps } from '../../navigation/types';
-
-const AMBER = '#d97706';
 
 export default function QuickDineInTableScreen({ navigation, route }: QuickDineInTableScreenProps) {
   const { orderId, totalPaise } = route.params;
@@ -41,26 +40,35 @@ export default function QuickDineInTableScreen({ navigation, route }: QuickDineI
     return (
       <SafeAreaView style={styles.safe}>
         <View style={styles.doneContainer}>
-          <View style={styles.doneIconWrap}>
-            <Text style={styles.doneEmoji}>⚡</Text>
-          </View>
-          <Text style={styles.doneTitle}>You're all set!</Text>
-          <Text style={styles.doneSub}>
-            Table {tableNumber} · ₹{Math.round(totalPaise / 100)}
-          </Text>
-          <Text style={styles.doneDesc}>
-            The kitchen has your order. Sit back — your food is on its way to your table.
-            Payment will be charged once your food is served.
-          </Text>
-          <Pressable
-            style={styles.doneBtn}
-            onPress={() => navigation.getParent()?.navigate('TrackExploreTab', {
-              screen: 'OrderDetail',
-              params: { orderId },
-            })}
-          >
-            <Text style={styles.doneBtnText}>Track Order</Text>
-          </Pressable>
+          <FadeSlideIn fromY={20} style={styles.doneInner}>
+            <View style={styles.doneIconWrap}>
+              <Text style={styles.doneEmoji}>⚡</Text>
+            </View>
+            <Badge
+              label="Order confirmed"
+              color={colors.success}
+              icon={<Ionicons name="checkmark-circle" size={12} color={colors.success} />}
+              style={styles.doneBadge}
+            />
+            <Text style={styles.doneTitle}>You're all set!</Text>
+            <Text style={styles.doneSub}>
+              Table {tableNumber} · ₹{Math.round(totalPaise / 100)}
+            </Text>
+            <Text style={styles.doneDesc}>
+              The kitchen has your order. Sit back — your food is on its way to your table.
+              Payment will be charged once your food is served.
+            </Text>
+            <Button
+              label="Track Order"
+              size="lg"
+              leftIcon={<Ionicons name="navigate-outline" size={18} color={colors.onPrimary} />}
+              style={styles.doneBtn}
+              onPress={() => navigation.getParent()?.navigate('TrackExploreTab', {
+                screen: 'OrderDetail',
+                params: { orderId },
+              })}
+            />
+          </FadeSlideIn>
         </View>
       </SafeAreaView>
     );
@@ -69,7 +77,7 @@ export default function QuickDineInTableScreen({ navigation, route }: QuickDineI
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={styles.container}>
+        <FadeSlideIn style={styles.container}>
           <View style={styles.iconRow}>
             <View style={styles.iconWrap}>
               <Text style={styles.icon}>🪑</Text>
@@ -95,20 +103,20 @@ export default function QuickDineInTableScreen({ navigation, route }: QuickDineI
             />
           </View>
 
-          <Pressable
-            style={[styles.confirmBtn, (loading || !tableNumber.trim()) && styles.confirmBtnDisabled]}
+          <Button
+            label="Confirm Table"
+            size="lg"
+            fullWidth
+            loading={loading}
+            disabled={!tableNumber.trim()}
+            style={styles.confirmBtn}
             onPress={confirmTable}
-            disabled={loading || !tableNumber.trim()}
-          >
-            <Text style={styles.confirmBtnText}>
-              {loading ? 'Confirming…' : 'Confirm Table'}
-            </Text>
-          </Pressable>
+          />
 
           <Text style={styles.hint}>
             Once confirmed, your food will be brought to this table.
           </Text>
-        </View>
+        </FadeSlideIn>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -123,68 +131,63 @@ const styles = StyleSheet.create({
   iconRow: { alignItems: 'center', marginBottom: 28 },
   iconWrap: {
     width: 80, height: 80, borderRadius: 40,
-    backgroundColor: AMBER + '18',
+    backgroundColor: colors.primaryFaded,
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: AMBER + '40',
+    borderWidth: 2, borderColor: colors.primary + '40',
+    ...shadows.glowSoft,
   },
   icon: { fontSize: 36 },
   title: {
-    fontSize: 26, fontWeight: '800', color: colors.text,
-    textAlign: 'center', marginBottom: 10, letterSpacing: -0.5,
+    fontSize: 26, fontWeight: fontWeights.heavy, color: colors.text,
+    textAlign: 'center', marginBottom: 10, letterSpacing: letterSpacing.tight,
   },
   sub: {
-    fontSize: 15, color: colors.textMuted,
-    textAlign: 'center', lineHeight: 22, marginBottom: 32,
+    ...typography.base, color: colors.textMuted,
+    textAlign: 'center', marginBottom: 32,
   },
   inputWrap: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.surface,
     borderWidth: 1.5, borderColor: colors.border,
-    borderRadius: 14, paddingHorizontal: 16, marginBottom: 20,
+    borderRadius: radius.lg, paddingHorizontal: spacing.lg, marginBottom: spacing.xl,
   },
   inputIcon: { marginRight: 10 },
   input: {
-    flex: 1, fontSize: 20, fontWeight: '700',
-    color: colors.text, paddingVertical: 16,
-    letterSpacing: 1,
+    flex: 1, fontSize: 20, fontWeight: fontWeights.bold,
+    color: colors.text, paddingVertical: spacing.lg,
+    letterSpacing: letterSpacing.widest,
   },
-  confirmBtn: {
-    backgroundColor: AMBER, borderRadius: 14,
-    paddingVertical: 17, alignItems: 'center', marginBottom: 16,
-  },
-  confirmBtnDisabled: { opacity: 0.45 },
-  confirmBtnText: { color: '#000', fontSize: 16, fontWeight: '800' },
+  confirmBtn: { marginBottom: spacing.lg },
   hint: {
-    fontSize: 13, color: colors.textMuted,
-    textAlign: 'center', lineHeight: 19,
+    ...typography.sm, color: colors.textMuted,
+    textAlign: 'center',
   },
   // Done state
   doneContainer: {
-    flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32,
+    flex: 1, justifyContent: 'center', padding: spacing.xxxl,
   },
+  doneInner: { alignItems: 'center' },
   doneIconWrap: {
     width: 100, height: 100, borderRadius: 50,
-    backgroundColor: AMBER + '18',
+    backgroundColor: colors.primaryFaded,
     alignItems: 'center', justifyContent: 'center',
-    borderWidth: 2, borderColor: AMBER + '50',
-    marginBottom: 28,
+    borderWidth: 2, borderColor: colors.primary + '50',
+    marginBottom: spacing.xxl,
+    ...shadows.glow,
   },
   doneEmoji: { fontSize: 48 },
+  doneBadge: { marginBottom: spacing.lg },
   doneTitle: {
-    fontSize: 28, fontWeight: '800', color: colors.text,
-    marginBottom: 8, letterSpacing: -0.5,
+    fontSize: 28, fontWeight: fontWeights.heavy, color: colors.text,
+    marginBottom: spacing.sm, letterSpacing: letterSpacing.tight,
   },
   doneSub: {
-    fontSize: 15, color: AMBER, fontWeight: '700',
-    marginBottom: 16,
+    ...typography.base, color: colors.primary, fontWeight: fontWeights.bold,
+    marginBottom: spacing.lg,
   },
   doneDesc: {
-    fontSize: 15, color: colors.textMuted,
+    ...typography.base, color: colors.textMuted,
     textAlign: 'center', lineHeight: 23, marginBottom: 36,
   },
-  doneBtn: {
-    backgroundColor: AMBER, borderRadius: 14,
-    paddingVertical: 16, paddingHorizontal: 40, alignItems: 'center',
-  },
-  doneBtnText: { color: '#000', fontSize: 16, fontWeight: '800' },
+  doneBtn: { minWidth: 200 },
 });

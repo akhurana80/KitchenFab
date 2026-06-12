@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Pressable, RefreshControl,
+  ActivityIndicator, FlatList, RefreshControl,
   ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +9,9 @@ import * as Location from 'expo-location';
 import { api, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import BookTableModal from '../../components/BookTableModal';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
+import { Card, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
+import { lightImpact, selectionTap } from '../../utils/haptics';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/types';
 
@@ -29,14 +31,14 @@ const CUISINES = [
 ];
 
 const CUISINE_COLORS: Record<string, string> = {
-  Biryani: '#d97706',
-  Pizza: '#dc2626',
-  Burger: '#16a34a',
-  Chinese: '#c026d3',
-  'South Indian': '#0891b2',
-  'North Indian': '#b45309',
-  Rolls: '#7c3aed',
-  default: '#3b82f6',
+  Biryani: colors.goldEnd,
+  Pizza: colors.accentRed,
+  Burger: colors.accentGreen,
+  Chinese: colors.accentMagenta,
+  'South Indian': colors.accentTeal,
+  'North Indian': colors.accentAmberDeep,
+  Rolls: colors.accentViolet,
+  default: colors.info,
 };
 
 function getCuisineColor(cuisine?: string | null) {
@@ -95,6 +97,7 @@ export default function DineInScreen({ navigation }: Props) {
   }, [load]);
 
   const onRefresh = useCallback(() => {
+    lightImpact();
     setRefreshing(true);
     load().finally(() => setRefreshing(false));
   }, [load]);
@@ -108,15 +111,17 @@ export default function DineInScreen({ navigation }: Props) {
   const listHeader = (
     <View>
       {/* Hero header */}
-      <View style={s.hero}>
-        <View style={s.heroTextBlock}>
-          <Text style={s.heroTitle}>Book a Table</Text>
-          <Text style={s.heroSub}>Pre-order your meal · kitchen-ready when you walk in</Text>
+      <FadeSlideIn>
+        <View style={s.hero}>
+          <View style={s.heroTextBlock}>
+            <Text style={s.heroTitle}>Book a Table</Text>
+            <Text style={s.heroSub}>Pre-order your meal · kitchen-ready when you walk in</Text>
+          </View>
+          <View style={s.heroBadge}>
+            <Text style={s.heroBadgeIcon}>🍽️</Text>
+          </View>
         </View>
-        <View style={s.heroBadge}>
-          <Text style={s.heroBadgeIcon}>🍽️</Text>
-        </View>
-      </View>
+      </FadeSlideIn>
 
       {/* Perks strip */}
       <ScrollView
@@ -126,17 +131,20 @@ export default function DineInScreen({ navigation }: Props) {
         contentContainerStyle={s.perksRow}
       >
         {PERKS.map((p, i) => (
-          <View key={i} style={s.perkChip}>
-            <Ionicons name={p.icon} size={13} color={colors.info} />
-            <Text style={s.perkLabel}>{p.label}</Text>
-          </View>
+          <FadeSlideIn key={i} delay={i * 60}>
+            <View style={s.perkChip}>
+              <Ionicons name={p.icon} size={13} color={colors.info} />
+              <Text style={s.perkLabel}>{p.label}</Text>
+            </View>
+          </FadeSlideIn>
         ))}
       </ScrollView>
 
       {/* Active booking banner */}
       {activeDineIn && (
-        <Pressable
+        <PressableScale
           style={s.activeBanner}
+          haptic
           onPress={() => navigation.getParent()?.navigate('TrackExploreTab', {
             screen: 'OrderDetail',
             params: { orderId: activeDineIn.id },
@@ -148,7 +156,7 @@ export default function DineInScreen({ navigation }: Props) {
             <Text style={s.activeBannerSub}>{activeDineIn.restaurant_name} · {titleCase(activeDineIn.status)}</Text>
           </View>
           <Ionicons name="chevron-forward" size={16} color={colors.info} />
-        </Pressable>
+        </PressableScale>
       )}
 
       {/* Section label */}
@@ -164,16 +172,20 @@ export default function DineInScreen({ navigation }: Props) {
         style={s.cuisineScroll}
         contentContainerStyle={s.cuisineRow}
       >
-        {CUISINES.map(c => (
-          <Pressable
-            key={c.label}
-            style={[s.cuisineChip, cuisine === c.label && s.cuisineChipActive]}
-            onPress={() => setCuisine(c.label)}
-          >
-            <Text style={s.cuisineEmoji}>{c.emoji}</Text>
-            <Text style={[s.cuisineLabel, cuisine === c.label && s.cuisineLabelActive]}>{c.label}</Text>
-          </Pressable>
-        ))}
+        {CUISINES.map(c => {
+          const active = cuisine === c.label;
+          return (
+            <PressableScale
+              key={c.label}
+              scaleTo={0.94}
+              style={[s.cuisineChip, active && s.cuisineChipActive]}
+              onPress={() => { selectionTap(); setCuisine(c.label); }}
+            >
+              <Text style={s.cuisineEmoji}>{c.emoji}</Text>
+              <Text style={[s.cuisineLabel, active && s.cuisineLabelActive]}>{c.label}</Text>
+            </PressableScale>
+          );
+        })}
       </ScrollView>
     </View>
   );
@@ -197,67 +209,72 @@ export default function DineInScreen({ navigation }: Props) {
           showsVerticalScrollIndicator={false}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.info} />}
           ListEmptyComponent={
-            <View style={s.emptyWrap}>
-              <Text style={s.emptyIcon}>🍽️</Text>
-              <Text style={s.emptyTitle}>No restaurants found</Text>
-              <Text style={s.emptySub}>Try a different cuisine or check back soon</Text>
-            </View>
+            <EmptyState
+              icon="🍽️"
+              tint={colors.info}
+              title="No restaurants found"
+              subtitle="Try a different cuisine or check back soon"
+            />
           }
-          renderItem={({ item: r }) => {
+          renderItem={({ item: r, index }) => {
             const accentColor = getCuisineColor(r.cuisine_type);
             const initial = r.name?.[0]?.toUpperCase() ?? '?';
             return (
-              <View style={s.card}>
-                {/* Colored banner */}
-                <View style={[s.cardBanner, { backgroundColor: accentColor + '22', borderBottomColor: accentColor + '33' }]}>
-                  <View style={[s.cardAvatar, { backgroundColor: accentColor + '33', borderColor: accentColor + '55' }]}>
-                    <Text style={[s.cardAvatarText, { color: accentColor }]}>{initial}</Text>
+              <FadeSlideIn delay={Math.min(index, 8) * 60}>
+                <Card elevation="md" noPadding style={s.card}>
+                  {/* Colored banner */}
+                  <View style={[s.cardBanner, { backgroundColor: accentColor + '22', borderBottomColor: accentColor + '33' }]}>
+                    <View style={[s.cardAvatar, { backgroundColor: accentColor + '33', borderColor: accentColor + '55' }]}>
+                      <Text style={[s.cardAvatarText, { color: accentColor }]}>{initial}</Text>
+                    </View>
+                    <View style={s.cardBannerRight}>
+                      {r.rating != null && (
+                        <View style={s.ratingBadge}>
+                          <Ionicons name="star" size={11} color={colors.star} />
+                          <Text style={s.ratingText}>{Number(r.rating).toFixed(1)}</Text>
+                        </View>
+                      )}
+                      {r.distance_km != null && (
+                        <View style={s.distanceBadge}>
+                          <Ionicons name="location-outline" size={11} color={colors.textMuted} />
+                          <Text style={s.distanceText}>{Number(r.distance_km).toFixed(1)} km</Text>
+                        </View>
+                      )}
+                    </View>
                   </View>
-                  <View style={s.cardBannerRight}>
-                    {r.rating != null && (
-                      <View style={s.ratingBadge}>
-                        <Ionicons name="star" size={11} color="#FBBF24" />
-                        <Text style={s.ratingText}>{Number(r.rating).toFixed(1)}</Text>
-                      </View>
-                    )}
-                    {r.distance_km != null && (
-                      <View style={s.distanceBadge}>
-                        <Ionicons name="location-outline" size={11} color={colors.textMuted} />
-                        <Text style={s.distanceText}>{Number(r.distance_km).toFixed(1)} km</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
 
-                {/* Card body */}
-                <View style={s.cardBody}>
-                  <View style={s.cardInfo}>
-                    <Text style={s.cardName} numberOfLines={1}>{r.name}</Text>
-                    <View style={s.cardMetaRow}>
-                      {r.cuisine_type && (
-                        <Text style={[s.cuisineTag, { color: accentColor }]}>{r.cuisine_type}</Text>
-                      )}
-                      {r.cuisine_type && r.starting_price_paise != null && (
-                        <Text style={s.metaDot}>·</Text>
-                      )}
-                      {r.starting_price_paise != null && (
-                        <Text style={s.metaPrice}>from {formatCurrency(r.starting_price_paise)}</Text>
-                      )}
+                  {/* Card body */}
+                  <View style={s.cardBody}>
+                    <View style={s.cardInfo}>
+                      <Text style={s.cardName} numberOfLines={1}>{r.name}</Text>
+                      <View style={s.cardMetaRow}>
+                        {r.cuisine_type && (
+                          <Text style={[s.cuisineTag, { color: accentColor }]}>{r.cuisine_type}</Text>
+                        )}
+                        {r.cuisine_type && r.starting_price_paise != null && (
+                          <Text style={s.metaDot}>·</Text>
+                        )}
+                        {r.starting_price_paise != null && (
+                          <Text style={s.metaPrice}>from {formatCurrency(r.starting_price_paise)}</Text>
+                        )}
+                      </View>
+                      <View style={s.etaRow}>
+                        <Ionicons name="time-outline" size={11} color={colors.textMuted} />
+                        <Text style={s.etaText}>~{r.predicted_eta_minutes} min prep · ready when you arrive</Text>
+                      </View>
                     </View>
-                    <View style={s.etaRow}>
-                      <Ionicons name="time-outline" size={11} color={colors.textMuted} />
-                      <Text style={s.etaText}>~{r.predicted_eta_minutes} min prep · ready when you arrive</Text>
-                    </View>
+                    <PressableScale
+                      haptic
+                      scaleTo={0.93}
+                      style={[s.bookBtn, { backgroundColor: accentColor, shadowColor: accentColor }]}
+                      onPress={() => setBookingRestaurant(r)}
+                    >
+                      <Ionicons name="restaurant-outline" size={13} color={colors.onDark} />
+                      <Text style={s.bookBtnText}>Book</Text>
+                    </PressableScale>
                   </View>
-                  <Pressable
-                    style={({ pressed }) => [s.bookBtn, { backgroundColor: accentColor }, pressed && s.bookBtnPressed]}
-                    onPress={() => setBookingRestaurant(r)}
-                  >
-                    <Ionicons name="restaurant-outline" size={13} color="#fff" />
-                    <Text style={s.bookBtnText}>Book</Text>
-                  </Pressable>
-                </View>
-              </View>
+                </Card>
+              </FadeSlideIn>
             );
           }}
         />
@@ -282,13 +299,14 @@ const s = StyleSheet.create({
     marginHorizontal: spacing.lg, marginTop: spacing.md, marginBottom: spacing.sm,
   },
   heroTextBlock: { flex: 1, gap: 4 },
-  heroTitle: { fontSize: 26, fontWeight: '900', color: colors.text, letterSpacing: -0.5 },
+  heroTitle: { fontSize: 26, fontWeight: fontWeights.black, color: colors.text, letterSpacing: letterSpacing.tight },
   heroSub: { ...typography.xs, color: colors.textSub, lineHeight: 16 },
   heroBadge: {
     width: 48, height: 48, borderRadius: radius.lg,
     backgroundColor: colors.infoFaded,
     borderWidth: 1, borderColor: colors.info + '40',
     alignItems: 'center', justifyContent: 'center',
+    ...shadows.sm,
   },
   heroBadgeIcon: { fontSize: 24 },
 
@@ -302,7 +320,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: colors.info + '30',
     paddingHorizontal: spacing.md, paddingVertical: 6,
   },
-  perkLabel: { fontSize: 12, fontWeight: '600', color: colors.info },
+  perkLabel: { fontSize: 12, fontWeight: fontWeights.semibold, color: colors.info },
 
   /* Active banner */
   activeBanner: {
@@ -311,10 +329,14 @@ const s = StyleSheet.create({
     backgroundColor: colors.infoFaded,
     borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.info,
     padding: spacing.md,
+    shadowColor: colors.info,
+    shadowOpacity: 0.25, shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 5,
   },
   activePulse: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.info },
   activeBannerText: { flex: 1 },
-  activeBannerTitle: { fontSize: 13, fontWeight: '800', color: colors.info },
+  activeBannerTitle: { fontSize: 13, fontWeight: fontWeights.heavy, color: colors.info },
   activeBannerSub: { ...typography.xs, color: colors.textSub, marginTop: 2 },
 
   /* Section label */
@@ -322,7 +344,10 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.lg, marginBottom: spacing.sm,
   },
-  sectionLabel: { fontSize: 15, fontWeight: '800', color: colors.text },
+  sectionLabel: {
+    fontSize: 12, fontWeight: fontWeights.heavy, color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
+  },
   sectionCount: { ...typography.xs, color: colors.textMuted },
 
   /* Cuisine filter */
@@ -334,19 +359,23 @@ const s = StyleSheet.create({
     borderRadius: radius.full, borderWidth: 1.5, borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  cuisineChipActive: { borderColor: colors.info, backgroundColor: colors.infoFaded },
+  cuisineChipActive: {
+    borderColor: colors.info,
+    backgroundColor: colors.infoFaded,
+    shadowColor: colors.info,
+    shadowOpacity: 0.3, shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
   cuisineEmoji: { fontSize: 14 },
-  cuisineLabel: { fontSize: 13, fontWeight: '600', color: colors.textSub },
-  cuisineLabelActive: { color: colors.info, fontWeight: '800' },
+  cuisineLabel: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.textSub },
+  cuisineLabelActive: { color: colors.info, fontWeight: fontWeights.heavy },
 
   /* List */
   listContent: { paddingHorizontal: spacing.lg, gap: spacing.md, paddingBottom: 40 },
 
   /* Restaurant card */
-  card: {
-    backgroundColor: colors.card, borderRadius: radius.xl,
-    borderWidth: 1, borderColor: colors.border, overflow: 'hidden',
-  },
+  card: { borderRadius: radius.xl, overflow: 'hidden' },
   cardBanner: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
@@ -356,30 +385,30 @@ const s = StyleSheet.create({
     width: 44, height: 44, borderRadius: radius.md,
     borderWidth: 1.5, alignItems: 'center', justifyContent: 'center',
   },
-  cardAvatarText: { fontSize: 20, fontWeight: '900' },
+  cardAvatarText: { fontSize: 20, fontWeight: fontWeights.black },
   cardBannerRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   ratingBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 3,
     backgroundColor: 'rgba(251,191,36,0.15)', borderRadius: radius.full,
     paddingHorizontal: 8, paddingVertical: 3,
   },
-  ratingText: { fontSize: 12, fontWeight: '800', color: '#FBBF24' },
+  ratingText: { fontSize: 12, fontWeight: fontWeights.heavy, color: colors.star },
   distanceBadge: {
     flexDirection: 'row', alignItems: 'center', gap: 3,
     backgroundColor: colors.surface, borderRadius: radius.full,
     paddingHorizontal: 8, paddingVertical: 3,
     borderWidth: 1, borderColor: colors.border,
   },
-  distanceText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
+  distanceText: { fontSize: 11, fontWeight: fontWeights.semibold, color: colors.textMuted },
 
   cardBody: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md, gap: spacing.md,
   },
   cardInfo: { flex: 1, gap: 3 },
-  cardName: { fontSize: 16, fontWeight: '800', color: colors.text },
+  cardName: { fontSize: 16, fontWeight: fontWeights.heavy, color: colors.text, letterSpacing: letterSpacing.snug },
   cardMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  cuisineTag: { fontSize: 12, fontWeight: '700' },
+  cuisineTag: { fontSize: 12, fontWeight: fontWeights.bold },
   metaDot: { color: colors.textMuted, fontSize: 12 },
   metaPrice: { ...typography.xs, color: colors.textMuted },
   etaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
@@ -391,15 +420,10 @@ const s = StyleSheet.create({
     paddingHorizontal: spacing.md, paddingVertical: spacing.sm + 2,
     shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 4,
   },
-  bookBtnPressed: { opacity: 0.8 },
-  bookBtnText: { fontSize: 13, fontWeight: '800', color: '#fff' },
+  bookBtnText: { fontSize: 13, fontWeight: fontWeights.heavy, color: colors.onDark },
 
   /* Loading & empty */
   loadingScreen: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md, paddingVertical: 60 },
   loadingText: { ...typography.sm, color: colors.textSub },
-  emptyWrap: { alignItems: 'center', gap: spacing.sm, paddingVertical: 48 },
-  emptyIcon: { fontSize: 48 },
-  emptyTitle: { fontSize: 16, fontWeight: '800', color: colors.textSub },
-  emptySub: { ...typography.sm, color: colors.textMuted, textAlign: 'center' },
 });

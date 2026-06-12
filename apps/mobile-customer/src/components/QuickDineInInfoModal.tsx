@@ -3,9 +3,8 @@ import {
   Animated, Modal, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
-
-const AMBER = '#d97706';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing } from '../theme';
+import { Button } from './ui';
 
 type Props = {
   visible: boolean;
@@ -19,21 +18,21 @@ const STEPS = [
     icon: '🚶',
     title: 'Walk in & pick a table',
     sub: 'Find an empty table, note the table number on the card or stand.',
-    color: AMBER,
+    color: colors.primaryDark,
   },
   {
     number: '2',
     icon: '📱',
     title: 'Browse menu & place order',
     sub: 'Select what you want and tap "Complete Order" — it goes straight to the kitchen.',
-    color: '#10B981',
+    color: colors.accentEmeraldBright,
   },
   {
     number: '3',
     icon: '🪑',
     title: 'Enter your table number',
     sub: 'Tell us where you\'re sitting so the team knows which table to bring your food to.',
-    color: '#6366F1',
+    color: colors.accentIndigo,
   },
   {
     number: '4',
@@ -115,89 +114,90 @@ export default function QuickDineInInfoModal({ visible, onConfirm, onDismiss }: 
         </View>
 
         <View style={s.noteCard}>
-          <Ionicons name="information-circle-outline" size={18} color={AMBER} />
+          <Ionicons name="information-circle-outline" size={18} color={colors.primary} />
           <Text style={s.noteText}>
             Payment is charged to your saved method when the restaurant confirms your food has been served.
           </Text>
         </View>
 
-        <Pressable style={({ pressed }) => [s.cta, pressed && s.ctaPressed]} onPress={onConfirm}>
-          <Text style={s.ctaEmoji}>⚡</Text>
-          <Text style={s.ctaText}>Got it — Start Ordering</Text>
-        </Pressable>
+        <Button
+          label="Got it — Start Ordering"
+          size="lg"
+          fullWidth
+          leftIcon={<Text style={s.ctaEmoji}>⚡</Text>}
+          style={s.cta}
+          onPress={onConfirm}
+        />
 
-        <Pressable onPress={onDismiss} style={s.dismissBtn}>
-          <Text style={s.dismissText}>Cancel</Text>
-        </Pressable>
+        <Button
+          label="Cancel"
+          variant="ghost"
+          size="sm"
+          textStyle={s.dismissText}
+          style={s.dismissBtn}
+          onPress={onDismiss}
+        />
       </Animated.ScrollView>
     </Modal>
   );
 }
 
 const s = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.75)' },
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
   overlayTouchable: { flex: 1 },
   sheet: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     backgroundColor: colors.card,
     borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    borderTopWidth: 1.5, borderColor: AMBER,
+    borderTopWidth: 1.5, borderColor: colors.primary,
     maxHeight: '90%',
+    ...shadows.lg,
   },
   sheetContent: { paddingHorizontal: spacing.xl, paddingBottom: 44, paddingTop: spacing.md },
   handle: {
-    width: 40, height: 4, borderRadius: 2,
-    backgroundColor: colors.border, alignSelf: 'center', marginBottom: spacing.lg,
+    width: 40, height: 4, borderRadius: radius.full,
+    backgroundColor: colors.borderStrong, alignSelf: 'center', marginBottom: spacing.lg,
   },
   hero: { alignItems: 'center', marginBottom: spacing.xl, gap: spacing.sm },
   heroBadge: {
-    backgroundColor: AMBER + '20', borderRadius: radius.full,
-    borderWidth: 1, borderColor: AMBER,
+    backgroundColor: colors.primaryFaded, borderRadius: radius.full,
+    borderWidth: 1, borderColor: colors.primary,
     paddingHorizontal: spacing.md, paddingVertical: 4,
   },
-  heroBadgeText: { fontSize: 10, fontWeight: '900', color: AMBER, letterSpacing: 1.5 },
-  heroTitle: { fontSize: 28, fontWeight: '900', color: colors.text, textAlign: 'center' },
+  heroBadgeText: { fontSize: 10, fontWeight: fontWeights.black, color: colors.primary, letterSpacing: letterSpacing.widest },
+  heroTitle: { fontSize: 28, fontWeight: fontWeights.black, color: colors.text, textAlign: 'center', letterSpacing: letterSpacing.tight },
   heroSub: { fontSize: 14, color: colors.textSub, textAlign: 'center', lineHeight: 21 },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center', marginTop: 4 },
   tag: {
-    backgroundColor: AMBER + '15', borderRadius: radius.full,
-    borderWidth: 1, borderColor: AMBER + '50',
+    backgroundColor: colors.goldTint, borderRadius: radius.full,
+    borderWidth: 1, borderColor: colors.primary + '50',
     paddingHorizontal: spacing.md, paddingVertical: 4,
   },
-  tagText: { fontSize: 11, fontWeight: '700', color: AMBER },
+  tagText: { fontSize: 11, fontWeight: fontWeights.bold, color: colors.primary },
   sectionHeading: {
-    fontSize: 12, fontWeight: '800', color: colors.textSub,
-    textTransform: 'uppercase', letterSpacing: 1, marginBottom: spacing.md,
+    fontSize: 12, fontWeight: fontWeights.heavy, color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider, marginBottom: spacing.md,
   },
   stepsContainer: { marginBottom: spacing.xl, paddingLeft: 4 },
   stepRow: { flexDirection: 'row', gap: spacing.lg, minHeight: 72 },
   stepLeft: { alignItems: 'center', width: 32 },
   stepCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  stepNumber: { fontSize: 14, fontWeight: '900', color: '#fff' },
+  stepNumber: { fontSize: 14, fontWeight: fontWeights.black, color: colors.onDark },
   connector: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 4 },
   stepContent: { flex: 1, paddingTop: 5, paddingBottom: spacing.xl },
   stepTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 4 },
   stepIcon: { fontSize: 18 },
-  stepTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+  stepTitle: { fontSize: 15, fontWeight: fontWeights.heavy, color: colors.text },
   stepSub: { fontSize: 13, color: colors.textSub, lineHeight: 19 },
   noteCard: {
     flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start',
-    backgroundColor: AMBER + '10', borderRadius: radius.md,
-    borderWidth: 1, borderColor: AMBER + '40',
+    backgroundColor: colors.goldTint, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.primary + '40',
     padding: spacing.md, marginBottom: spacing.xl,
   },
   noteText: { flex: 1, fontSize: 13, color: colors.textSub, lineHeight: 19 },
-  cta: {
-    backgroundColor: AMBER, borderRadius: radius.lg,
-    paddingVertical: spacing.xl,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.sm,
-    shadowColor: AMBER, shadowOpacity: 0.45, shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 }, elevation: 8,
-  },
-  ctaPressed: { opacity: 0.85 },
+  cta: { ...shadows.glow },
   ctaEmoji: { fontSize: 18 },
-  ctaText: { fontSize: 16, fontWeight: '900', color: '#000' },
-  dismissBtn: { alignItems: 'center', marginTop: spacing.lg, paddingVertical: spacing.sm },
-  dismissText: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
+  dismissBtn: { marginTop: spacing.md },
+  dismissText: { fontSize: 13, color: colors.textMuted, fontWeight: fontWeights.semibold },
 });
