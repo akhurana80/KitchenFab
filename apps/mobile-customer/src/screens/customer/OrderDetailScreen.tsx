@@ -1606,11 +1606,11 @@ const pb = StyleSheet.create({
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 13,
-    fontWeight: '500',
+    fontWeight: fontWeights.medium,
   },
   stepLabelActive: {
     color: colors.text,
-    fontWeight: '700',
+    fontWeight: fontWeights.bold,
   },
 
   callout: {
@@ -1630,7 +1630,7 @@ const pb = StyleSheet.create({
   },
   calloutText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: fontWeights.bold,
     color: colors.text,
   },
 });

@@ -3,7 +3,11 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { OrderSkeleton } from '../../components/Skeleton';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { fmt, shortId } from '../../utils/format';
+import {
+  Bike, RefreshCw, MapPin, Check, Navigation, Spinner, Clock, X, ChevronRight, Wallet, Package,
+} from '../../components/icons';
 import type { DriverOrder, WalletSummary } from '../../types';
 
 type Incentive = {
@@ -106,7 +110,7 @@ export default function OrdersScreen() {
     setAdvancing(orderId);
     try {
       await api.updateOrderStatus(token, orderId, newStatus);
-      if (newStatus === 'delivered') show('Delivery complete! 🎉', 'success');
+      if (newStatus === 'delivered') show('Delivery complete!', 'success');
       else show('Status updated', 'success');
       const allOrders = await api.myOrders(token);
       setActive((allOrders ?? []).filter(o => ACTIVE_STATUSES.includes(o.status)));
@@ -136,8 +140,10 @@ export default function OrdersScreen() {
   // ── Not approved gate ────────────────────────────────────────────────────────
   if (approvalStatus !== null && approvalStatus !== 'approved') {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] p-8 text-center gap-4">
-        <div className="text-5xl">⏳</div>
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-8 text-center gap-4 animate-page-in">
+        <div className="icon-chip w-16 h-16 rounded-2xl bg-warning/15 text-warning">
+          <Clock size={30} />
+        </div>
         <h2 className="text-xl font-black text-text">
           {approvalStatus === 'none' ? 'Complete Onboarding' : 'Approval Pending'}
         </h2>
@@ -178,17 +184,27 @@ export default function OrdersScreen() {
         />
       )}
 
-      <div className="p-6 space-y-8">
+      <div className="p-6 space-y-8 animate-page-in">
 
         {/* ── Today's stats ──────────────────────────────────────────────────── */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-surface border border-border rounded-2xl p-4">
-            <p className="text-2xl font-black text-text">{todayDeliveries}</p>
-            <p className="text-xs text-muted mt-1">Today's Deliveries</p>
+          <div className="card card-hover p-4 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-2xl font-black text-text tabular-nums">{todayDeliveries}</p>
+              <p className="text-xs text-muted mt-1">Today's Deliveries</p>
+            </div>
+            <span className="icon-chip bg-info/15 text-info">
+              <Package size={18} />
+            </span>
           </div>
-          <div className="bg-surface border border-success/30 rounded-2xl p-4">
-            <p className="text-2xl font-black text-success">{fmt(todayEarnings)}</p>
-            <p className="text-xs text-muted mt-1">Today's Earnings</p>
+          <div className="card card-hover p-4 border-success/30 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-2xl font-black text-success tabular-nums">{fmt(todayEarnings)}</p>
+              <p className="text-xs text-muted mt-1">Today's Earnings</p>
+            </div>
+            <span className="icon-chip bg-success/15 text-success">
+              <Wallet size={18} />
+            </span>
           </div>
         </div>
 
@@ -215,31 +231,29 @@ export default function OrdersScreen() {
             <div className="flex items-center gap-2">
               <h2 className="text-lg font-black text-text tracking-tight">Available Orders</h2>
               {available.length > 0 && (
-                <span className="flex items-center gap-1.5 px-2.5 py-0.5 bg-primary/15 border border-primary/30 rounded-full text-xs font-bold text-primary">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                <span className="flex items-center gap-1.5 px-2.5 py-0.5 bg-primary/15 border border-primary/30 rounded-full text-xs font-bold text-primary tabular-nums">
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary pulse-dot" />
                   {available.length}
                 </span>
               )}
             </div>
-            <button
-              onClick={() => void fetchAvailable()}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-sub border border-border hover:border-muted hover:text-text transition-all"
-            >
-              <span>🔄</span> Refresh
+            <button onClick={() => void fetchAvailable()} className="btn-secondary btn-sm">
+              <RefreshCw size={14} />
+              Refresh
             </button>
           </div>
 
           {available.length === 0 ? (
-            <div className="bg-surface border border-border rounded-2xl p-10 flex flex-col items-center gap-4 text-center">
-              <div className="text-5xl">🛵</div>
+            <div className="card p-10 flex flex-col items-center gap-4 text-center">
+              <div className="icon-chip w-16 h-16 rounded-2xl bg-card text-muted">
+                <Bike size={30} />
+              </div>
               <div>
                 <p className="text-base font-bold text-text mb-1">No orders nearby</p>
                 <p className="text-sm text-sub">Stay online — orders will appear here.</p>
               </div>
-              <button
-                onClick={() => void fetchAvailable()}
-                className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-success hover:bg-success/90 transition-all"
-              >
+              <button onClick={() => void fetchAvailable()} className="btn-success">
+                <RefreshCw size={16} />
                 Refresh
               </button>
             </div>
@@ -286,7 +300,7 @@ function AvailableOrderCard({ order, accepting, onAccept }: {
   const estimated   = BASE_PAISE + commission;
 
   return (
-    <div className="bg-surface border border-border rounded-2xl p-4 space-y-3 hover:border-muted transition-all">
+    <div className="card card-hover p-4 space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
@@ -294,19 +308,28 @@ function AvailableOrderCard({ order, accepting, onAccept }: {
             <span className="text-xs font-mono text-muted">#{shortId(order.id)}</span>
           </div>
           <p className="text-sm font-bold text-text truncate">{order.restaurant_name}</p>
-          <p className="text-xs text-sub mt-0.5 truncate">📍 {order.delivery_address}</p>
+          <p className="text-xs text-sub mt-0.5 truncate flex items-center gap-1">
+            <MapPin size={11} className="text-muted" />
+            {order.delivery_address}
+          </p>
         </div>
         <div className="flex-shrink-0 text-right">
-          <p className="text-lg font-black text-success">+{fmt(estimated)}</p>
+          <p className="text-lg font-black text-success tabular-nums">+{fmt(estimated)}</p>
           <p className="text-xs text-muted">₹25 base + 10%</p>
         </div>
       </div>
-      <button
-        onClick={onAccept}
-        disabled={accepting}
-        className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 transition-all"
-      >
-        {accepting ? 'Accepting…' : 'Accept Delivery'}
+      <button onClick={onAccept} disabled={accepting} className="btn-primary w-full">
+        {accepting ? (
+          <>
+            <Spinner size={16} />
+            <span>Accepting…</span>
+          </>
+        ) : (
+          <>
+            <Check size={16} />
+            <span>Accept Delivery</span>
+          </>
+        )}
       </button>
     </div>
   );
