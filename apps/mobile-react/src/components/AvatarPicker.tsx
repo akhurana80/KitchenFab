@@ -12,6 +12,8 @@ import {
 import * as ImagePicker from "expo-image-picker";
 import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
+import { colors, radius, alpha } from "../theme";
+import { haptics } from "../utils/haptics";
 
 type Props = {
   url: string | null | undefined;
@@ -21,7 +23,7 @@ type Props = {
   onChangeUrl: (url: string | null) => void;
 };
 
-export function AvatarPicker({ url, initials, size = 72, accentColor = "#E23744", onChangeUrl }: Props) {
+export function AvatarPicker({ url, initials, size = 72, accentColor = colors.brand, onChangeUrl }: Props) {
   const { token } = useAuth();
   const [uploading, setUploading] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
@@ -71,6 +73,7 @@ export function AvatarPicker({ url, initials, size = 72, accentColor = "#E23744"
       if (asset?.url) {
         await api.updateProfile(token, { avatar_url: asset.url });
         onChangeUrl(asset.url);
+        haptics.success();
       }
     } catch {
       Alert.alert("Upload failed", "Could not update profile photo. Please try again.");
@@ -85,6 +88,7 @@ export function AvatarPicker({ url, initials, size = 72, accentColor = "#E23744"
     try {
       await api.updateProfile(token, { avatar_url: null });
       onChangeUrl(null);
+      haptics.success();
     } catch {
       Alert.alert("Error", "Could not remove photo. Please try again.");
     } finally {
@@ -92,24 +96,39 @@ export function AvatarPicker({ url, initials, size = 72, accentColor = "#E23744"
     }
   }
 
+  // Subtle ring: a translucent accent halo just outside the avatar circle.
+  const ringSize = size + 8;
+
   return (
     <>
-      <Pressable onPress={() => !uploading && setMenuVisible(true)} style={{ position: "relative" }}>
-        <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: accentColor }]}>
-          {url ? (
-            <Image
-              source={{ uri: url }}
-              style={{ width: size, height: size, borderRadius: size / 2 }}
-              resizeMode="cover"
-            />
-          ) : (
-            <Text style={[styles.initials, { fontSize: size * 0.38 }]}>{initials.toUpperCase()}</Text>
-          )}
-          {uploading && (
-            <View style={[StyleSheet.absoluteFillObject, styles.overlay, { borderRadius: size / 2 }]}>
-              <ActivityIndicator color="#fff" />
-            </View>
-          )}
+      <Pressable onPress={() => { if (!uploading) { haptics.light(); setMenuVisible(true); } }} style={{ position: "relative" }}>
+        <View
+          style={[
+            styles.ring,
+            {
+              width: ringSize,
+              height: ringSize,
+              borderRadius: ringSize / 2,
+              borderColor: alpha(accentColor, "45"),
+            },
+          ]}
+        >
+          <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2, backgroundColor: accentColor }]}>
+            {url ? (
+              <Image
+                source={{ uri: url }}
+                style={{ width: size, height: size, borderRadius: size / 2 }}
+                resizeMode="cover"
+              />
+            ) : (
+              <Text style={[styles.initials, { fontSize: size * 0.38 }]}>{initials.toUpperCase()}</Text>
+            )}
+            {uploading && (
+              <View style={[StyleSheet.absoluteFillObject, styles.overlay, { borderRadius: size / 2 }]}>
+                <ActivityIndicator color="#fff" />
+              </View>
+            )}
+          </View>
         </View>
         <View style={styles.editBadge}>
           <Text style={styles.editIcon}>+</Text>
@@ -121,18 +140,18 @@ export function AvatarPicker({ url, initials, size = 72, accentColor = "#E23744"
           <View style={styles.sheet}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>Profile Photo</Text>
-            <Pressable style={styles.option} onPress={takePhoto}>
+            <Pressable style={styles.option} onPress={() => { haptics.light(); void takePhoto(); }}>
               <Text style={styles.optionText}>Take Photo</Text>
             </Pressable>
-            <Pressable style={styles.option} onPress={pickFromLibrary}>
+            <Pressable style={styles.option} onPress={() => { haptics.light(); void pickFromLibrary(); }}>
               <Text style={styles.optionText}>Choose from Library</Text>
             </Pressable>
             {url ? (
-              <Pressable style={[styles.option, styles.optionDanger]} onPress={removePhoto}>
+              <Pressable style={[styles.option, styles.optionDanger]} onPress={() => { haptics.warning(); void removePhoto(); }}>
                 <Text style={styles.optionDangerText}>Remove Photo</Text>
               </Pressable>
             ) : null}
-            <Pressable style={[styles.option, styles.cancelOption]} onPress={() => setMenuVisible(false)}>
+            <Pressable style={[styles.option, styles.cancelOption]} onPress={() => { haptics.light(); setMenuVisible(false); }}>
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
           </View>
@@ -143,6 +162,11 @@ export function AvatarPicker({ url, initials, size = 72, accentColor = "#E23744"
 }
 
 const styles = StyleSheet.create({
+  ring: {
+    borderWidth: 2,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   circle: {
     justifyContent: "center",
     alignItems: "center",
@@ -154,14 +178,14 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: "rgba(0,0,0,0.5)",
+    backgroundColor: colors.backdrop,
     justifyContent: "center",
     alignItems: "center",
   },
   editBadge: {
     position: "absolute",
-    bottom: 0,
-    right: 0,
+    bottom: 2,
+    right: 2,
     width: 24,
     height: 24,
     borderRadius: 12,
@@ -169,7 +193,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     borderWidth: 2,
-    borderColor: "#0f0f0f",
+    borderColor: colors.inset,
   },
   editIcon: {
     color: "#000",
@@ -179,13 +203,15 @@ const styles = StyleSheet.create({
   },
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.6)",
+    backgroundColor: colors.backdrop,
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: "#1a1a1a",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: colors.cardAlt,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
     paddingBottom: 34,
     paddingTop: 12,
   },
@@ -193,12 +219,12 @@ const styles = StyleSheet.create({
     width: 36,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#444",
+    backgroundColor: colors.borderStrong,
     alignSelf: "center",
     marginBottom: 16,
   },
   sheetTitle: {
-    color: "#888",
+    color: colors.sub,
     fontSize: 13,
     fontWeight: "600",
     textAlign: "center",
@@ -210,16 +236,16 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 24,
     borderTopWidth: 1,
-    borderTopColor: "#2a2a2a",
+    borderTopColor: colors.borderLight,
   },
   optionText: {
-    color: "#fff",
+    color: colors.text,
     fontSize: 16,
     textAlign: "center",
   },
   optionDanger: {},
   optionDangerText: {
-    color: "#FF3B30",
+    color: colors.danger,
     fontSize: 16,
     textAlign: "center",
   },
@@ -227,7 +253,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   cancelText: {
-    color: "#888",
+    color: colors.sub,
     fontSize: 16,
     textAlign: "center",
   },

@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import Avatar from '../../components/Avatar';
 import type { DriverOnboardingApplication } from '../../types';
+import { Camera, FileText, Upload, LogOut } from '../../components/icons';
 
 type Profile = {
   id: string;
@@ -19,10 +20,10 @@ type Profile = {
 
 function statusBadge(status: string): string {
   switch (status.toLowerCase()) {
-    case 'approved':  return 'bg-success/15 text-success border-success/30';
-    case 'pending':   return 'bg-warning/15 text-warning border-warning/30';
-    case 'rejected':  return 'bg-primary/15 text-primary border-primary/30';
-    default:          return 'bg-card text-sub border-border';
+    case 'approved':  return 'badge-success';
+    case 'pending':   return 'badge-warning';
+    case 'rejected':  return 'badge-danger';
+    default:          return 'badge-neutral';
   }
 }
 
@@ -47,11 +48,20 @@ function displayName(profile: Profile | null): string {
   return 'Driver';
 }
 
+function StatusBadge({ status, label }: { status: string; label?: string }) {
+  return (
+    <span className={statusBadge(status)}>
+      <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusDot(status)}`} />
+      {label ?? capitalize(status)}
+    </span>
+  );
+}
+
 // ─── Section / Row ────────────────────────────────────────────────────────────
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+    <div className="card overflow-hidden">
       <div className="px-5 py-3 border-b border-border">
         <p className="text-xs font-bold text-sub uppercase tracking-widest">{title}</p>
       </div>
@@ -85,15 +95,22 @@ function DocRow({
   onFile: (f: File) => void;
 }) {
   const previewUrl = localFile ? URL.createObjectURL(localFile) : existingUrl;
+  const hasNew = !!localFile;
 
   return (
     <div className="flex items-center gap-3 px-5 py-3.5">
-      {/* Thumbnail */}
-      <div className="w-14 h-10 rounded-lg overflow-hidden bg-card border border-border flex-shrink-0 flex items-center justify-center">
+      {/* Thumbnail tile */}
+      <div
+        className={`w-14 h-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center border transition-colors ${
+          previewUrl
+            ? 'bg-card border-border'
+            : 'bg-card border-dashed border-muted/40'
+        } ${hasNew ? '!border-info/60 ring-1 ring-info/25' : ''}`}
+      >
         {previewUrl ? (
           <img src={previewUrl} alt={label} className="w-full h-full object-cover" />
         ) : (
-          <span className="text-muted text-lg">?</span>
+          <FileText size={16} className="text-muted" />
         )}
       </div>
       <div className="flex-1 min-w-0">
@@ -104,7 +121,7 @@ function DocRow({
       </div>
       <label className="flex-shrink-0 cursor-pointer">
         <input type="file" accept="image/*" className="sr-only" disabled={uploading} onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = ''; }} />
-        <span className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-border text-sub hover:border-muted hover:text-text transition-all">
+        <span className="btn-secondary btn-sm pointer-events-none">
           {uploading ? '…' : 'Select'}
         </span>
       </label>
@@ -123,7 +140,7 @@ function ProfileSkeleton() {
         <div className="h-5 w-20 animate-pulse bg-card rounded-full" />
       </div>
       {[1, 2, 3].map(i => (
-        <div key={i} className="bg-surface border border-border rounded-2xl p-5 animate-pulse space-y-3">
+        <div key={i} className="card p-5 animate-pulse space-y-3">
           <div className="h-4 w-28 bg-card rounded-lg" />
           <div className="h-px bg-border" />
           <div className="space-y-3">
@@ -219,14 +236,16 @@ export default function ProfileScreen() {
   const approvalStatus = onboarding?.approval_status ?? 'not_submitted';
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-8 space-y-5">
+    <div className="max-w-lg mx-auto px-4 py-8 space-y-5 animate-page-in">
 
       {/* ── Profile header ─────────────────────────────────────────────────── */}
       <div className="flex flex-col items-center gap-3 pb-2">
-        <button onClick={() => avatarInputRef.current?.click()} className="relative group" title="Change avatar">
+        <button onClick={() => avatarInputRef.current?.click()} className="relative group rounded-full" title="Change avatar">
           <Avatar name={name} url={profile?.avatar_url ?? null} size={80} className="ring-4 ring-border" />
           <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-            <span className="text-white text-xs font-bold">{avatarUploading ? '…' : '📷'}</span>
+            {avatarUploading
+              ? <span className="text-white text-xs font-bold">…</span>
+              : <Camera size={20} className="text-white" />}
           </div>
         </button>
         <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
@@ -234,10 +253,7 @@ export default function ProfileScreen() {
           <h1 className="text-xl font-black text-text tracking-tight leading-tight">{name}</h1>
           {profile?.phone && <p className="text-sm text-sub mt-0.5">{profile.phone}</p>}
         </div>
-        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusBadge(approvalStatus)}`}>
-          <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusDot(approvalStatus)}`} />
-          {onboarding ? capitalize(approvalStatus) : 'Not Submitted'}
-        </span>
+        <StatusBadge status={approvalStatus} label={onboarding ? capitalize(approvalStatus) : 'Not Submitted'} />
       </div>
 
       {/* ── Account details ────────────────────────────────────────────────── */}
@@ -257,28 +273,12 @@ export default function ProfileScreen() {
         <Section title="Driver Application">
           <DetailRow label="Full Name" value={onboarding.full_name} />
           {onboarding.aadhaar_last4 && (
-            <DetailRow label="Aadhaar" value={`**** ${onboarding.aadhaar_last4}`} />
+            <DetailRow label="Aadhaar" value={<span className="tabular-nums">{`**** ${onboarding.aadhaar_last4}`}</span>} />
           )}
-          <DetailRow label="OCR Status" value={
-            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold border ${statusBadge(onboarding.ocr_status)}`}>
-              {capitalize(onboarding.ocr_status)}
-            </span>
-          } />
-          <DetailRow label="Selfie Status" value={
-            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold border ${statusBadge(onboarding.selfie_status)}`}>
-              {capitalize(onboarding.selfie_status)}
-            </span>
-          } />
-          <DetailRow label="Background Check" value={
-            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold border ${statusBadge(onboarding.background_check_status)}`}>
-              {capitalize(onboarding.background_check_status)}
-            </span>
-          } />
-          <DetailRow label="Approval" value={
-            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold border ${statusBadge(onboarding.approval_status)}`}>
-              {capitalize(onboarding.approval_status)}
-            </span>
-          } />
+          <DetailRow label="OCR Status" value={<StatusBadge status={onboarding.ocr_status} />} />
+          <DetailRow label="Selfie Status" value={<StatusBadge status={onboarding.selfie_status} />} />
+          <DetailRow label="Background Check" value={<StatusBadge status={onboarding.background_check_status} />} />
+          <DetailRow label="Approval" value={<StatusBadge status={onboarding.approval_status} />} />
           {onboarding.admin_note && (
             <div className="px-5 py-3.5">
               <p className="text-xs font-semibold text-sub uppercase tracking-wider mb-1">Admin Note</p>
@@ -290,7 +290,7 @@ export default function ProfileScreen() {
 
       {/* ── Aadhaar Documents ──────────────────────────────────────────────── */}
       {onboarding && (
-        <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+        <div className="card overflow-hidden">
           <div className="px-5 py-3 border-b border-border">
             <p className="text-xs font-bold text-sub uppercase tracking-widest">Aadhaar Documents</p>
           </div>
@@ -315,8 +315,9 @@ export default function ProfileScreen() {
               <button
                 onClick={handleUploadDocs}
                 disabled={docsUploading}
-                className="w-full py-2.5 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary/90 disabled:opacity-40 transition-all"
+                className="btn-primary w-full"
               >
+                <Upload size={16} />
                 {docsUploading ? 'Uploading…' : 'Upload Documents'}
               </button>
             </div>
@@ -328,7 +329,7 @@ export default function ProfileScreen() {
       {onboarding && (onboarding.bank_account_last4 || onboarding.upi_id) && (
         <Section title="Payment Details">
           {onboarding.bank_account_last4 && (
-            <DetailRow label="Bank Account" value={`••••${onboarding.bank_account_last4}`} />
+            <DetailRow label="Bank Account" value={<span className="tabular-nums">{`••••${onboarding.bank_account_last4}`}</span>} />
           )}
           {onboarding.upi_id && (
             <DetailRow label="UPI ID" value={onboarding.upi_id} />
@@ -348,8 +349,9 @@ export default function ProfileScreen() {
       {/* ── Logout ─────────────────────────────────────────────────────────── */}
       <button
         onClick={logout}
-        className="w-full py-3.5 rounded-2xl text-sm font-bold text-white bg-primary hover:bg-primary/90 active:scale-[0.98] transition-all"
+        className="btn-primary btn-lg w-full"
       >
+        <LogOut size={16} />
         Log Out
       </button>
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -12,6 +12,9 @@ import {
 } from "react-native";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
+import { colors, radius, alpha, type as ty } from "../../theme";
+import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
 
 type MenuItem = {
   menu_item_id: string;
@@ -74,10 +77,12 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
 
   async function handleSaveItem() {
     if (!formData.name.trim()) {
+      haptics.error();
       Alert.alert("Error", "Item name is required");
       return;
     }
     if (!formData.price.trim() || isNaN(Number(formData.price))) {
+      haptics.error();
       Alert.alert("Error", "Valid price is required");
       return;
     }
@@ -87,9 +92,11 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
 
       if (editingItem) {
         // For editing, we'd need an API endpoint - for now just show success
+        haptics.success();
         Alert.alert("Success", "Menu item updated (API endpoint needed for persistence)");
       } else {
         // For adding new items, we'd need an API endpoint
+        haptics.success();
         Alert.alert("Success", "Menu item added (API endpoint needed for persistence)");
         const newItem: MenuItem = {
           menu_item_id: Date.now().toString(),
@@ -117,6 +124,7 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
         onPress: async () => {
           try {
             // For deletion, we'd need an API endpoint
+            haptics.success();
             Alert.alert("Success", "Menu item deleted (API endpoint needed for persistence)");
             setMenuItems(menuItems.filter(m => m.menu_item_id !== item.menu_item_id));
           } catch (error) {
@@ -136,7 +144,7 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
   if (loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color="#FF3B30" size="large" />
+        <ActivityIndicator color={colors.danger} size="large" />
       </View>
     );
   }
@@ -144,8 +152,8 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Menu — {restaurantName}</Text>
-        <Pressable style={styles.closeIcon} onPress={onClose}>
+        <Text style={styles.title} numberOfLines={1}>Menu — {restaurantName}</Text>
+        <Pressable style={styles.closeIcon} onPress={() => { haptics.light(); onClose(); }} hitSlop={8}>
           <Text style={styles.closeIconText}>✕</Text>
         </Pressable>
       </View>
@@ -154,45 +162,76 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
         data={menuItems}
         keyExtractor={item => item.menu_item_id}
         contentContainerStyle={styles.listContent}
-        renderItem={({ item }) => (
-          <View style={styles.menuItemCard}>
-            <View style={styles.itemHeader}>
-              <View style={styles.itemTitleRow}>
-                {item.is_veg && <Text style={styles.vegBadge}>🟢</Text>}
-                <Text style={styles.itemName} numberOfLines={1}>{item.menu_item_name}</Text>
+        renderItem={({ item, index }) => (
+          <FadeSlideIn index={index} stagger={40}>
+            <Card style={styles.menuItemCard}>
+              <View style={styles.itemHeader}>
+                <View style={styles.itemTitleRow}>
+                  {/* Diet indicator: green = veg, red = non-veg */}
+                  <View style={[styles.dietBox, { borderColor: item.is_veg ? colors.success : colors.danger }]}>
+                    <View style={[styles.dietDot, { backgroundColor: item.is_veg ? colors.success : colors.danger }]} />
+                  </View>
+                  <Text style={styles.itemName} numberOfLines={1}>{item.menu_item_name}</Text>
+                </View>
+                <Text style={styles.price}>₹{(item.price_paise / 100).toFixed(2)}</Text>
               </View>
-              <Text style={styles.price}>₹{(item.price_paise / 100).toFixed(2)}</Text>
-            </View>
-            {item.description && <Text style={styles.description}>{item.description}</Text>}
-            {item.cuisine_type && <Text style={styles.cuisine}>{item.cuisine_type}</Text>}
-            <View style={styles.itemActions}>
-              <Pressable style={[styles.actionBtn, styles.editBtn]} onPress={() => handleEditItem(item)}>
-                <Text style={styles.actionBtnText}>✏️ Edit</Text>
-              </Pressable>
-              <Pressable style={[styles.actionBtn, styles.deleteBtn]} onPress={() => handleDeleteItem(item)}>
-                <Text style={styles.actionBtnText}>🗑️ Delete</Text>
-              </Pressable>
-            </View>
-          </View>
+              {item.description && <Text style={styles.description}>{item.description}</Text>}
+              <View style={styles.metaRow}>
+                {item.cuisine_type ? <Badge label={item.cuisine_type} color={colors.sub} /> : null}
+                {item.is_available === false && <Badge label="Unavailable" color={colors.warning} />}
+              </View>
+              <View style={styles.itemActions}>
+                <Button
+                  title="Edit"
+                  variant="ghost"
+                  accent={colors.info}
+                  size="sm"
+                  haptic="light"
+                  onPress={() => handleEditItem(item)}
+                  containerStyle={{ flex: 1 }}
+                  style={{ width: "100%" }}
+                />
+                <Button
+                  title="Delete"
+                  variant="danger"
+                  size="sm"
+                  haptic="warning"
+                  onPress={() => handleDeleteItem(item)}
+                  containerStyle={{ flex: 1 }}
+                  style={{ width: "100%" }}
+                />
+              </View>
+            </Card>
+          </FadeSlideIn>
         )}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No menu items yet</Text>
-          </View>
+          <EmptyState
+            icon="restaurant-outline"
+            title="No menu items yet"
+            subtitle="Add the first item to start building this menu."
+            tint={colors.danger}
+          />
         }
       />
 
-      <Pressable style={styles.addBtn} onPress={handleAddNew}>
-        <Text style={styles.addBtnText}>+ Add Menu Item</Text>
-      </Pressable>
+      <Button
+        title="+ Add Menu Item"
+        variant="primary"
+        accent={colors.danger}
+        haptic="medium"
+        onPress={handleAddNew}
+        containerStyle={styles.addBtn}
+        style={{ width: "100%" }}
+      />
 
       {/* Add/Edit Modal */}
       <Modal visible={isAddingNew || !!editingItem} transparent animationType="slide" onRequestClose={closeForm}>
         <View style={styles.modalContainer}>
           <View style={styles.modalContent}>
+            <View style={styles.grabber} />
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{editingItem ? "Edit Item" : "Add Menu Item"}</Text>
-              <Pressable onPress={closeForm}>
+              <Pressable onPress={() => { haptics.light(); closeForm(); }} hitSlop={8}>
                 <Text style={styles.closeText}>✕</Text>
               </Pressable>
             </View>
@@ -204,7 +243,7 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
                 value={formData.name}
                 onChangeText={text => setFormData({ ...formData, name: text })}
                 placeholder="e.g. Butter Chicken"
-                placeholderTextColor="#555"
+                placeholderTextColor={colors.muted}
               />
 
               <Text style={styles.label}>Description</Text>
@@ -213,7 +252,7 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
                 value={formData.description}
                 onChangeText={text => setFormData({ ...formData, description: text })}
                 placeholder="Optional item description"
-                placeholderTextColor="#555"
+                placeholderTextColor={colors.muted}
                 multiline
                 numberOfLines={3}
               />
@@ -224,7 +263,7 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
                 value={formData.price}
                 onChangeText={text => setFormData({ ...formData, price: text })}
                 placeholder="e.g. 299.99"
-                placeholderTextColor="#555"
+                placeholderTextColor={colors.muted}
                 keyboardType="decimal-pad"
               />
 
@@ -234,26 +273,43 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
                 value={formData.cuisine}
                 onChangeText={text => setFormData({ ...formData, cuisine: text })}
                 placeholder="e.g. North Indian"
-                placeholderTextColor="#555"
+                placeholderTextColor={colors.muted}
               />
 
-              <View style={styles.vegCheckbox}>
-                <Pressable
-                  style={[styles.checkbox, formData.isVeg && styles.checkboxChecked]}
-                  onPress={() => setFormData({ ...formData, isVeg: !formData.isVeg })}
-                >
+              <PressableScale
+                haptic="selection"
+                scaleTo={0.97}
+                style={styles.vegCheckbox}
+                onPress={() => setFormData({ ...formData, isVeg: !formData.isVeg })}
+              >
+                <View style={[styles.checkbox, formData.isVeg && styles.checkboxChecked]}>
                   {formData.isVeg && <Text style={styles.checkmark}>✓</Text>}
-                </Pressable>
-                <Text style={styles.checkboxLabel}>Vegetarian 🟢</Text>
-              </View>
+                </View>
+                <Text style={styles.checkboxLabel}>Vegetarian</Text>
+                <View style={[styles.dietBox, { borderColor: formData.isVeg ? colors.success : colors.borderStrong }]}>
+                  <View style={[styles.dietDot, { backgroundColor: formData.isVeg ? colors.success : colors.borderStrong }]} />
+                </View>
+              </PressableScale>
 
               <View style={styles.formActions}>
-                <Pressable style={styles.cancelBtn} onPress={closeForm}>
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
-                </Pressable>
-                <Pressable style={styles.saveBtn} onPress={handleSaveItem}>
-                  <Text style={styles.saveBtnText}>Save Item</Text>
-                </Pressable>
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  haptic="light"
+                  onPress={closeForm}
+                  containerStyle={{ flex: 1 }}
+                  style={{ width: "100%" }}
+                  textStyle={{ color: colors.sub }}
+                />
+                <Button
+                  title="Save Item"
+                  variant="primary"
+                  accent={colors.danger}
+                  haptic="medium"
+                  onPress={handleSaveItem}
+                  containerStyle={{ flex: 1 }}
+                  style={{ width: "100%" }}
+                />
               </View>
             </View>
           </View>
@@ -264,47 +320,91 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0A0A0A" },
-  centered: { flex: 1, backgroundColor: "#0A0A0A", justifyContent: "center", alignItems: "center" },
-  header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: "#2a2a2a" },
-  title: { color: "#fff", fontSize: 18, fontWeight: "700" },
+  container: { flex: 1, backgroundColor: colors.bg },
+  centered: { flex: 1, backgroundColor: colors.bg, justifyContent: "center", alignItems: "center" },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderLight,
+  },
+  title: { ...ty.heading, fontSize: 18, flex: 1, marginRight: 12 },
   closeIcon: { padding: 8 },
-  closeIconText: { color: "#8E8E93", fontSize: 24, fontWeight: "bold" },
+  closeIconText: { color: colors.sub, fontSize: 24, fontWeight: "bold" },
   listContent: { padding: 16, paddingBottom: 100 },
-  menuItemCard: { backgroundColor: "#141414", borderRadius: 12, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: "#2a2a2a" },
+
+  menuItemCard: { padding: 14, marginBottom: 12 },
   itemHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
   itemTitleRow: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  vegBadge: { fontSize: 14 },
-  itemName: { color: "#fff", fontSize: 16, fontWeight: "600", flex: 1 },
-  price: { color: "#34C759", fontSize: 16, fontWeight: "700" },
-  description: { color: "#8E8E93", fontSize: 13, marginBottom: 6 },
-  cuisine: { color: "#666", fontSize: 12, marginBottom: 10 },
+  dietBox: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  dietDot: { width: 7, height: 7, borderRadius: 3.5 },
+  itemName: { color: colors.text, fontSize: 16, fontWeight: "600", flex: 1 },
+  price: { color: colors.success, fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  description: { ...ty.sub, marginBottom: 8 },
+  metaRow: { flexDirection: "row", gap: 6, marginBottom: 10 },
   itemActions: { flexDirection: "row", gap: 8 },
-  actionBtn: { flex: 1, paddingVertical: 8, borderRadius: 8, alignItems: "center" },
-  editBtn: { backgroundColor: "#0A84FF25", borderWidth: 1, borderColor: "#0A84FF" },
-  deleteBtn: { backgroundColor: "#FF3B3025", borderWidth: 1, borderColor: "#FF3B30" },
-  actionBtnText: { color: "#fff", fontSize: 13, fontWeight: "600" },
-  addBtn: { position: "absolute", bottom: 20, left: 16, right: 16, backgroundColor: "#FF3B30", borderRadius: 10, paddingVertical: 14, alignItems: "center" },
-  addBtnText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  empty: { justifyContent: "center", alignItems: "center", paddingVertical: 60 },
-  emptyText: { color: "#8E8E93", fontSize: 16 },
-  modalContainer: { flex: 1, backgroundColor: "rgba(0,0,0,0.9)", justifyContent: "flex-end" },
-  modalContent: { backgroundColor: "#0A0A0A", borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 20, paddingBottom: 40, maxHeight: "90%" },
+
+  addBtn: { position: "absolute", bottom: 20, left: 16, right: 16 },
+
+  modalContainer: { flex: 1, backgroundColor: colors.backdropHeavy, justifyContent: "flex-end" },
+  modalContent: {
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    paddingTop: 10,
+    paddingBottom: 40,
+    maxHeight: "90%",
+  },
+  grabber: {
+    alignSelf: "center",
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.borderStrong,
+    marginBottom: 14,
+  },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, marginBottom: 20 },
-  modalTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },
-  closeText: { color: "#8E8E93", fontSize: 28 },
+  modalTitle: { ...ty.heading, fontSize: 18 },
+  closeText: { color: colors.sub, fontSize: 28 },
   form: { paddingHorizontal: 20 },
-  label: { color: "#8E8E93", fontSize: 12, fontWeight: "600", marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.5 },
-  input: { backgroundColor: "#141414", color: "#fff", borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, borderWidth: 1, borderColor: "#2a2a2a", marginBottom: 16 },
+  label: { ...ty.label, marginBottom: 6 },
+  input: {
+    backgroundColor: colors.surface,
+    color: colors.text,
+    borderRadius: radius.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 15,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    marginBottom: 16,
+  },
   textArea: { minHeight: 80, textAlignVertical: "top" },
   vegCheckbox: { flexDirection: "row", alignItems: "center", marginBottom: 20, gap: 10 },
-  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: "#34C759", alignItems: "center", justifyContent: "center" },
-  checkboxChecked: { backgroundColor: "#34C75925" },
-  checkmark: { color: "#34C759", fontSize: 14, fontWeight: "bold" },
-  checkboxLabel: { color: "#fff", fontSize: 15, fontWeight: "500" },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.xs,
+    borderWidth: 2,
+    borderColor: colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkboxChecked: { backgroundColor: alpha(colors.success, "25") },
+  checkmark: { color: colors.success, fontSize: 14, fontWeight: "bold" },
+  checkboxLabel: { color: colors.text, fontSize: 15, fontWeight: "500" },
   formActions: { flexDirection: "row", gap: 12, marginTop: 8 },
-  cancelBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: "#2a2a2a", alignItems: "center" },
-  cancelBtnText: { color: "#fff", fontSize: 15, fontWeight: "600" },
-  saveBtn: { flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: "#FF3B30", alignItems: "center" },
-  saveBtnText: { color: "#fff", fontSize: 15, fontWeight: "600" },
 });
