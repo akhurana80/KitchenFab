@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Pressable,
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +10,9 @@ import { useAuth } from "../../context/AuthContext";
 import { AvatarPicker } from "../../components/AvatarPicker";
 import { api } from "../../api";
 import { titleCase } from "../../utils";
+import { colors, spacing, type as t, accentForRole } from "../../theme";
+import { Badge, Button, Card, FadeSlideIn, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
 
 type JwtPayload = { id?: string; sub?: string; phone?: string; email?: string; role?: string; iat?: number; exp?: number };
 
@@ -30,6 +33,7 @@ export function AdminProfileScreen() {
   const initial = (payload?.phone ?? payload?.email ?? "A")[0].toUpperCase();
   const displayName = payload?.phone ?? payload?.email ?? "Admin";
   const expiry = payload?.exp ? new Date(payload.exp * 1000).toLocaleDateString() : null;
+  const roleColor = accentForRole(payload?.role);
 
   useEffect(() => {
     api.getProfile(token)
@@ -37,45 +41,55 @@ export function AdminProfileScreen() {
       .catch(() => {});
   }, [token]);
 
+  function confirmLogout() {
+    haptics.warning();
+    Alert.alert("Log out?", "You will need to sign in again to access the admin console.", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Log Out", style: "destructive", onPress: logout },
+    ]);
+  }
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.avatarRow}>
-        <AvatarPicker
-          url={avatarUrl}
-          initials={initial}
-          size={72}
-          accentColor="#E23744"
-          onChangeUrl={setAvatarUrl}
-        />
-        <View style={styles.info}>
-          <Text style={styles.name}>{displayName}</Text>
-          {payload?.role && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{titleCase(payload.role)}</Text>
-            </View>
-          )}
+      <FadeSlideIn index={0}>
+        <View style={styles.avatarRow}>
+          <AvatarPicker
+            url={avatarUrl}
+            initials={initial}
+            size={72}
+            accentColor={colors.brand}
+            onChangeUrl={setAvatarUrl}
+          />
+          <View style={styles.info}>
+            <Text style={styles.name}>{displayName}</Text>
+            {payload?.role && (
+              <Badge label={titleCase(payload.role)} color={roleColor} dot size="md" />
+            )}
+          </View>
         </View>
-      </View>
+      </FadeSlideIn>
 
-      <Text style={styles.sectionLabel}>Account Details</Text>
-      <View style={styles.card}>
-        {payload?.phone && <DetailRow label="Phone" value={payload.phone} />}
-        {payload?.email && <DetailRow label="Email" value={payload.email} />}
-        {payload?.role && <DetailRow label="Role" value={titleCase(payload.role)} />}
-        {payload?.id && <DetailRow label="User ID" value={payload.id.slice(-12)} />}
-        {expiry && <DetailRow label="Session Expires" value={expiry} />}
-      </View>
+      <FadeSlideIn index={1}>
+        <SectionLabel line>Account Details</SectionLabel>
+        <Card unpadded style={styles.card}>
+          {payload?.phone && <DetailRow label="Phone" value={payload.phone} />}
+          {payload?.email && <DetailRow label="Email" value={payload.email} />}
+          {payload?.role && <DetailRow label="Role" value={titleCase(payload.role)} />}
+          {payload?.id && <DetailRow label="User ID" value={payload.id.slice(-12)} />}
+          {expiry && <DetailRow label="Session Expires" value={expiry} last />}
+        </Card>
+      </FadeSlideIn>
 
-      <Pressable style={styles.logoutBtn} onPress={logout}>
-        <Text style={styles.logoutBtnText}>Log Out</Text>
-      </Pressable>
+      <FadeSlideIn index={2}>
+        <Button title="Log Out" variant="danger" haptic="warning" onPress={confirmLogout} />
+      </FadeSlideIn>
     </ScrollView>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value, last = false }: { label: string; value: string; last?: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, !last && styles.rowBorder]}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={styles.rowValue}>{value}</Text>
     </View>
@@ -83,40 +97,23 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
-  content: { padding: 16, paddingBottom: 40 },
-  avatarRow: { flexDirection: "row", alignItems: "center", marginBottom: 28, marginTop: 8, gap: 16 },
-  info: { flex: 1 },
-  name: { color: "#fff", fontSize: 20, fontWeight: "700", marginBottom: 6 },
-  badge: { alignSelf: "flex-start", backgroundColor: "#1e3a5f", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#93c5fd", fontSize: 11, fontWeight: "600" },
-  sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8 },
-  card: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 24,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
+  container: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: spacing.lg, paddingBottom: 40 },
+  avatarRow: { flexDirection: "row", alignItems: "center", marginBottom: 28, marginTop: spacing.sm, gap: spacing.lg },
+  info: { flex: 1, gap: spacing.sm },
+  name: { ...t.title, fontSize: 20 },
+  card: { marginBottom: spacing.xxl },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2a2a2a",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 13,
   },
-  rowLabel: { color: "#888", fontSize: 14 },
-  rowValue: { color: "#fff", fontSize: 14, fontWeight: "600" },
-  logoutBtn: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#E23744",
+  rowBorder: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
   },
-  logoutBtnText: { color: "#E23744", fontWeight: "700", fontSize: 15 },
+  rowLabel: { ...t.sub, fontSize: 14 },
+  rowValue: { ...t.body, fontWeight: "600" },
 });

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius, spacing } from '../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../theme';
+import { PressableScale } from './ui';
 import { useCart } from '../context/CartContext';
 
 function formatCurrency(paise: number) {
@@ -19,7 +20,9 @@ export function CartBar({ onPress }: Props) {
   if (totalItems === 0) return null;
 
   return (
-    <Pressable
+    <PressableScale
+      scaleTo={0.97}
+      haptic
       style={[styles.bar, { marginBottom: Math.max(spacing.md, bottom) }]}
       onPress={onPress}
     >
@@ -33,7 +36,7 @@ export function CartBar({ onPress }: Props) {
         </View>
       </View>
       <Text style={styles.total}>{formatCurrency(totalPaise)}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -47,23 +50,38 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     marginHorizontal: spacing.lg,
     borderRadius: radius.lg,
-    shadowColor: colors.primary,
-    shadowOpacity: 0.4,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    ...shadows.glow,
   },
   left: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   badge: {
-    backgroundColor: 'rgba(255,255,255,0.25)',
+    backgroundColor: 'rgba(0,0,0,0.18)',
     borderRadius: radius.sm,
     width: 28,
     height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  label: { color: '#fff', fontWeight: '800', fontSize: 15 },
-  sub: { color: 'rgba(255,255,255,0.8)', fontSize: 12, maxWidth: 180 },
-  total: { color: '#fff', fontWeight: '900', fontSize: 16 },
+  badgeText: {
+    color: colors.onPrimary,
+    fontWeight: fontWeights.heavy,
+    fontSize: 13,
+  },
+  label: {
+    color: colors.onPrimary,
+    fontWeight: fontWeights.heavy,
+    fontSize: 15,
+    letterSpacing: letterSpacing.snug,
+  },
+  sub: {
+    ...typography.xs,
+    color: 'rgba(0,0,0,0.6)',
+    fontWeight: fontWeights.semibold,
+    maxWidth: 180,
+  },
+  total: {
+    color: colors.onPrimary,
+    fontWeight: fontWeights.black,
+    fontSize: 16,
+    letterSpacing: letterSpacing.snug,
+  },
 });

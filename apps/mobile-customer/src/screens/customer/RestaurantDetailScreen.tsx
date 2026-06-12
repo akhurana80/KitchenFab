@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {
-  ActivityIndicator, Pressable, RefreshControl, SectionList, StyleSheet, Text, View,
+  ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
@@ -10,7 +10,9 @@ import { useCart, OrderMode, OrderTypeAvailability } from '../../context/CartCon
 import { CartBar } from '../../components/CartBar';
 import { MenuItemSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
+import { Badge, Card, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
+import { selectionTap } from '../../utils/haptics';
 import type { RestaurantDetailScreenProps } from '../../navigation/types';
 
 function formatCurrency(paise: number) {
@@ -49,6 +51,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   }, []);
 
   function toggleVegFilter(next: 'all' | 'veg' | 'non_veg') {
+    selectionTap();
     setVegFilter(next);
     SecureStore.setItemAsync('amber_veg_filter', next).catch(() => {});
   }
@@ -174,12 +177,15 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   if (error) {
     return (
       <View style={[styles.root, styles.errorView]}>
-        <Ionicons name="wifi-outline" size={52} color={colors.textMuted} />
-        <Text style={styles.errorTitle}>Menu unavailable</Text>
-        <Text style={styles.errorSub}>{error}</Text>
-        <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
-          <Text style={styles.retryText}>Try Again</Text>
-        </Pressable>
+        <EmptyState
+          icon={<Ionicons name="wifi-outline" size={36} color={colors.textMuted} />}
+          title="Menu unavailable"
+          subtitle={error}
+          cta={{
+            label: 'Try Again',
+            onPress: () => { setLoading(true); load().finally(() => setLoading(false)); },
+          }}
+        />
       </View>
     );
   }
@@ -194,7 +200,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
-          <View>
+          <FadeSlideIn>
             {!isDineInEdit && canOrderOnline && availableCartModes.length > 1 && (
               <View style={styles.modeSelectorWrap}>
                 <Text style={styles.modeSelectorLabel}>Order type</Text>
@@ -202,27 +208,27 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                   {availableCartModes.map(m => {
                     const active = orderMode === m.mode;
                     return (
-                      <Pressable
+                      <PressableScale
                         key={m.mode}
                         style={[styles.modeOption, active && styles.modeOptionActive]}
-                        onPress={() => setOrderMode(m.mode)}
+                        onPress={() => { selectionTap(); setOrderMode(m.mode); }}
                       >
-                        <Ionicons name={m.icon} size={15} color={active ? '#000' : colors.textSub} />
+                        <Ionicons name={m.icon} size={15} color={active ? colors.onPrimary : colors.textSub} />
                         <Text style={[styles.modeOptionText, active && styles.modeOptionTextActive]}>{m.label}</Text>
-                      </Pressable>
+                      </PressableScale>
                     );
                   })}
                 </View>
               </View>
             )}
             <View style={styles.filterRow}>
-            <Pressable
+            <PressableScale
               style={[styles.filterChip, vegFilter === 'all' && styles.filterChipActive]}
               onPress={() => toggleVegFilter('all')}
             >
               <Text style={[styles.filterChipText, vegFilter === 'all' && styles.filterChipTextActive]}>All</Text>
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
               style={[styles.filterChip, vegFilter === 'veg' && styles.filterChipActive]}
               onPress={() => toggleVegFilter('veg')}
             >
@@ -230,8 +236,8 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                 <View style={[styles.vegInner, { backgroundColor: colors.success }]} />
               </View>
               <Text style={[styles.filterChipText, vegFilter === 'veg' && styles.filterChipTextActive]}>Veg Only</Text>
-            </Pressable>
-            <Pressable
+            </PressableScale>
+            <PressableScale
               style={[styles.filterChip, vegFilter === 'non_veg' && styles.filterChipNonVegActive]}
               onPress={() => toggleVegFilter('non_veg')}
             >
@@ -239,83 +245,92 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                 <View style={[styles.vegInner, { backgroundColor: colors.error }]} />
               </View>
               <Text style={[styles.filterChipText, vegFilter === 'non_veg' && styles.filterChipTextNonVegActive]}>Non-Veg</Text>
-            </Pressable>
+            </PressableScale>
             </View>
-          </View>
+          </FadeSlideIn>
         }
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Ionicons name="fast-food-outline" size={48} color={colors.textMuted} />
-            <Text style={styles.emptyTitle}>Menu not available</Text>
-            <Text style={styles.emptySub}>Check back soon</Text>
-          </View>
+          <EmptyState
+            icon={<Ionicons name="fast-food-outline" size={36} color={colors.primary} />}
+            title="Menu not available"
+            subtitle="Check back soon"
+          />
         }
         renderSectionHeader={({ section }) => (
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>{section.title}</Text>
           </View>
         )}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const qty = getQty(item.menu_item_id);
           return (
-            <View style={styles.menuItem}>
-              {/* Veg/Non-veg indicator */}
-              <View style={[styles.vegDot, { borderColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]}>
-                <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
-              </View>
-
-              <View style={styles.itemInfo}>
-                <Text style={styles.itemName}>{item.menu_item_name}</Text>
-                {item.description ? (
-                  <Text style={styles.itemDesc} numberOfLines={2}>{item.description}</Text>
-                ) : null}
-                <View style={styles.itemFooter}>
-                  <Text style={styles.itemPrice}>{formatCurrency(item.price_paise)}</Text>
-                  {item.rating != null && (
-                    <Text style={styles.itemRating}>⭐ {Number(item.rating).toFixed(1)}</Text>
-                  )}
+            <FadeSlideIn delay={Math.min(index, 8) * 60}>
+              <Card elevation="sm" style={styles.menuItem}>
+                {/* Veg/Non-veg indicator */}
+                <View style={[styles.vegDot, { borderColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]}>
+                  <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
                 </View>
-              </View>
 
-              {qty > 0 ? (
-                <View style={styles.qtyCtrl}>
-                  <Pressable style={styles.qtyBtn} onPress={() => removeItem(item.menu_item_id)}>
-                    <Text style={styles.qtyBtnText}>−</Text>
-                  </Pressable>
-                  <Text style={styles.qtyCount}>{qty}</Text>
-                  <Pressable style={styles.qtyBtn} onPress={() => handleAdd(item)}>
-                    <Text style={styles.qtyBtnText}>+</Text>
-                  </Pressable>
+                <View style={styles.itemInfo}>
+                  <Text style={styles.itemName}>{item.menu_item_name}</Text>
+                  {item.description ? (
+                    <Text style={styles.itemDesc} numberOfLines={2}>{item.description}</Text>
+                  ) : null}
+                  <View style={styles.itemFooter}>
+                    <Text style={styles.itemPrice}>{formatCurrency(item.price_paise)}</Text>
+                    {item.rating != null && (
+                      <Badge
+                        label={`★ ${Number(item.rating).toFixed(1)}`}
+                        color={colors.star}
+                        size="sm"
+                        uppercase={false}
+                      />
+                    )}
+                  </View>
                 </View>
-              ) : (
-                <Pressable style={styles.addBtn} onPress={() => handleAdd(item)}>
-                  <Text style={styles.addBtnText}>ADD</Text>
-                </Pressable>
-              )}
-            </View>
+
+                {qty > 0 ? (
+                  <View style={styles.qtyCtrl}>
+                    <PressableScale style={styles.qtyBtn} scaleTo={0.9} haptic onPress={() => removeItem(item.menu_item_id)}>
+                      <Text style={styles.qtyBtnText}>−</Text>
+                    </PressableScale>
+                    <Text style={styles.qtyCount}>{qty}</Text>
+                    <PressableScale style={styles.qtyBtn} scaleTo={0.9} haptic onPress={() => handleAdd(item)}>
+                      <Text style={styles.qtyBtnText}>+</Text>
+                    </PressableScale>
+                  </View>
+                ) : (
+                  <PressableScale style={styles.addBtn} scaleTo={0.92} haptic onPress={() => handleAdd(item)}>
+                    <Text style={styles.addBtnText}>ADD</Text>
+                  </PressableScale>
+                )}
+              </Card>
+            </FadeSlideIn>
           );
         }}
       />
 
       {isDineInEdit ? (
         cartItems.length > 0 ? (
-          <Pressable
+          <PressableScale
             style={[styles.dineInBar, submittingFood && { opacity: 0.65 }]}
+            scaleTo={0.98}
+            haptic
             onPress={confirmFoodForTable}
             disabled={submittingFood}
           >
             {submittingFood ? (
-              <ActivityIndicator color="#fff" size="small" />
+              <ActivityIndicator color={colors.onDark} size="small" />
             ) : (
               <>
                 <View>
                   <Text style={styles.dineInBarLabel}>Confirm Food for Table</Text>
                   <Text style={styles.dineInBarSub}>{cartItems.length} items · ₹{Math.round(totalPaise / 100)}</Text>
                 </View>
-                <Ionicons name="checkmark-circle-outline" size={22} color="#fff" />
+                <Ionicons name="checkmark-circle-outline" size={22} color={colors.onDark} />
               </>
             )}
-          </Pressable>
+          </PressableScale>
         ) : (
           <View style={styles.dineInBarEmpty}>
             <Ionicons name="restaurant-outline" size={16} color={colors.textMuted} />
@@ -353,13 +368,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginHorizontal: -spacing.lg,
   },
-  sectionTitle: { fontSize: 16, fontWeight: '800', color: colors.primary },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: fontWeights.heavy,
+    color: colors.primary,
+    textTransform: 'uppercase',
+    letterSpacing: letterSpacing.widest,
+  },
 
   menuItem: {
-    backgroundColor: colors.card,
     borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
@@ -378,11 +396,10 @@ const styles = StyleSheet.create({
   vegInner: { width: 8, height: 8, borderRadius: 4 },
 
   itemInfo: { flex: 1, gap: 4 },
-  itemName: { fontSize: 15, fontWeight: '700', color: colors.text },
+  itemName: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.text, letterSpacing: letterSpacing.snug },
   itemDesc: { ...typography.sm, color: colors.textSub, lineHeight: 18 },
   itemFooter: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginTop: 2 },
-  itemPrice: { fontSize: 15, fontWeight: '800', color: colors.primary },
-  itemRating: { ...typography.sm, color: colors.textSub },
+  itemPrice: { fontSize: 15, fontWeight: fontWeights.heavy, color: colors.primary },
 
   qtyCtrl: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   qtyBtn: {
@@ -395,8 +412,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qtyBtnText: { color: colors.primary, fontSize: 18, fontWeight: '800' },
-  qtyCount: { minWidth: 24, textAlign: 'center', fontWeight: '800', color: colors.text, fontSize: 15 },
+  qtyBtnText: { color: colors.primary, fontSize: 18, fontWeight: fontWeights.heavy },
+  qtyCount: { minWidth: 24, textAlign: 'center', fontWeight: fontWeights.heavy, color: colors.text, fontSize: 15 },
 
   addBtn: {
     borderWidth: 1.5,
@@ -405,28 +422,19 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     paddingHorizontal: spacing.md,
   },
-  addBtnText: { color: colors.primary, fontWeight: '800', fontSize: 13, letterSpacing: 0.5 },
+  addBtnText: { color: colors.primary, fontWeight: fontWeights.heavy, fontSize: 13, letterSpacing: letterSpacing.wide },
 
-  errorView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxxl, gap: spacing.md },
-  errorTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  errorSub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
-  retryBtn: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
-  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
-
-  empty: { alignItems: 'center', paddingVertical: spacing.xxxl, gap: spacing.sm },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  emptySub: { ...typography.sm, color: colors.textSub },
+  errorView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
 
   dineInBar: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    backgroundColor: '#6366F1',
+    backgroundColor: colors.accentIndigo,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     paddingHorizontal: spacing.xl, paddingVertical: spacing.lg,
     paddingBottom: 32,
-    shadowColor: '#6366F1', shadowOpacity: 0.4, shadowRadius: 12,
-    shadowOffset: { width: 0, height: -4 }, elevation: 10,
+    ...shadows.glowIndigo,
   },
-  dineInBarLabel: { fontSize: 15, fontWeight: '900', color: '#fff' },
+  dineInBarLabel: { fontSize: 15, fontWeight: fontWeights.black, color: colors.onDark, letterSpacing: letterSpacing.snug },
   dineInBarSub: { ...typography.xs, color: 'rgba(255,255,255,0.75)', marginTop: 2 },
   dineInBarEmpty: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
@@ -435,15 +443,15 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md, paddingBottom: 28,
     borderTopWidth: 1, borderTopColor: colors.border,
   },
-  dineInBarEmptyText: { ...typography.sm, color: colors.textMuted, fontWeight: '600' },
+  dineInBarEmptyText: { ...typography.sm, color: colors.textMuted, fontWeight: fontWeights.semibold },
 
   modeSelectorWrap: {
     marginBottom: spacing.md,
     gap: spacing.xs,
   },
   modeSelectorLabel: {
-    fontSize: 12, fontWeight: '700', color: colors.textSub,
-    textTransform: 'uppercase', letterSpacing: 0.5,
+    fontSize: 11, fontWeight: fontWeights.bold, color: colors.textMuted,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
   },
   modeSelectorRow: {
     flexDirection: 'row', gap: spacing.sm,
@@ -457,9 +465,10 @@ const styles = StyleSheet.create({
   },
   modeOptionActive: {
     borderColor: colors.primary, backgroundColor: colors.primary,
+    ...shadows.glowSoft,
   },
-  modeOptionText: { fontSize: 12, fontWeight: '700', color: colors.textSub },
-  modeOptionTextActive: { color: '#000' },
+  modeOptionText: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.textSub },
+  modeOptionTextActive: { color: colors.onPrimary },
 
   unavailableBar: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
@@ -468,7 +477,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md, paddingBottom: 28,
     borderTopWidth: 1, borderTopColor: colors.border,
   },
-  unavailableText: { ...typography.sm, color: colors.textMuted, fontWeight: '600' },
+  unavailableText: { ...typography.sm, color: colors.textMuted, fontWeight: fontWeights.semibold },
 
   filterRow: {
     flexDirection: 'row', gap: spacing.sm,
@@ -487,7 +496,7 @@ const styles = StyleSheet.create({
   filterChipNonVegActive: {
     borderColor: colors.error, backgroundColor: colors.errorFaded,
   },
-  filterChipText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  filterChipText: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.textSub },
   filterChipTextActive: { color: colors.primary },
   filterChipTextNonVegActive: { color: colors.error },
 });

@@ -48,5 +48,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 9998,
   },
-  text: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  text: { color: colors.onDark, fontWeight: '700', fontSize: 13 },
 });

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, Text, View } from 'react-native';
-import { colors, radius, spacing } from '../theme';
+import { Ionicons } from '@expo/vector-icons';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing } from '../theme';
 
 type ToastType = 'success' | 'error' | 'info';
 
@@ -16,15 +17,19 @@ export function showToast(data: ToastData) {
   globalShow?.(data);
 }
 
-const typeConfig: Record<ToastType, { bg: string; icon: string }> = {
-  success: { bg: colors.success, icon: '✓' },
-  error: { bg: colors.error, icon: '✕' },
-  info: { bg: colors.info, icon: 'i' },
+type ToastConfig = { accent: string; icon: keyof typeof Ionicons.glyphMap };
+
+const typeConfig: Record<ToastType, ToastConfig> = {
+  success: { accent: colors.success, icon: 'checkmark-circle' },
+  error: { accent: colors.error, icon: 'alert-circle' },
+  info: { accent: colors.info, icon: 'information-circle' },
 };
+
+const defaultConfig: ToastConfig = { accent: colors.primary, icon: 'information-circle' };
 
 export function ToastProvider() {
   const [current, setCurrent] = useState<ToastData | null>(null);
-  const opacity = useRef(new Animated.Value(0)).current;
+  const progress = useRef(new Animated.Value(0)).current;
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queue = useRef<ToastData[]>([]);
   const active = useRef(false);
@@ -37,16 +42,21 @@ export function ToastProvider() {
     }
     active.current = true;
     setCurrent(next);
-    opacity.setValue(0);
-    Animated.spring(opacity, { toValue: 1, useNativeDriver: true, speed: 20 }).start();
+    progress.setValue(0);
+    Animated.spring(progress, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 18,
+      bounciness: 6,
+    }).start();
     if (hideTimer.current) clearTimeout(hideTimer.current);
     hideTimer.current = setTimeout(() => {
-      Animated.timing(opacity, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+      Animated.timing(progress, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => {
         setCurrent(null);
         setTimeout(showNext, 120);
       });
     }, next.duration ?? 3000);
-  }, [opacity]);
+  }, [progress]);
 
   useEffect(() => {
     globalShow = (data) => {
@@ -60,14 +70,21 @@ export function ToastProvider() {
   }, [showNext]);
 
   if (!current) return null;
-  const cfg = typeConfig[current.type];
+  const cfg = typeConfig[current.type] ?? defaultConfig;
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-14, 0],
+  });
 
   return (
-    <Animated.View style={[styles.container, { opacity }]} pointerEvents="none">
-      <View style={[styles.toast, { backgroundColor: cfg.bg }]}>
-        <View style={styles.icon}>
-          <Text style={styles.iconText}>{cfg.icon}</Text>
-        </View>
+    <Animated.View
+      style={[styles.container, { opacity: progress, transform: [{ translateY }] }]}
+      pointerEvents="none"
+    >
+      <View style={styles.toast}>
+        <View style={[styles.accentBar, { backgroundColor: cfg.accent }]} />
+        <Ionicons name={cfg.icon} size={20} color={cfg.accent} style={styles.icon} />
         <Text style={styles.message} numberOfLines={2}>{current.message}</Text>
       </View>
     </Animated.View>
@@ -86,23 +103,28 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    borderRadius: radius.md,
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.lg,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    shadowColor: '#000',
-    shadowOpacity: 0.3,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 8,
+    paddingHorizontal: spacing.md,
+    overflow: 'hidden',
+    ...shadows.lg,
+  },
+  accentBar: {
+    width: 4,
+    alignSelf: 'stretch',
+    borderRadius: radius.full,
   },
   icon: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexShrink: 0,
   },
-  iconText: { color: '#fff', fontWeight: '800', fontSize: 13 },
-  message: { flex: 1, color: '#fff', fontWeight: '600', fontSize: 14 },
+  message: {
+    flex: 1,
+    color: colors.text,
+    fontWeight: fontWeights.semibold,
+    fontSize: 14,
+    letterSpacing: letterSpacing.snug,
+  },
 });

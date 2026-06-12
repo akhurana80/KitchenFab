@@ -18,18 +18,20 @@ import { DriverOrder, WalletSummary } from "../../types";
 import { formatCurrency, useOperation } from "../../utils";
 import { DriverOrderSkeleton, DriverIncentiveSkeleton } from "../../components/Skeleton";
 import { Toast } from "../../components/Toast";
+import { colors, radius, alpha, type as t } from "../../theme";
+import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel, StatCard, StatRow } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
 
-const BG = "#0A0A0A";
-const CARD = "#141414";
-const BORDER = "#1E1E1E";
-const RED = "#FF3B30";
-const GREEN = "#34C759";
-const AMBER = "#FF9F0A";
-const TEAL = "#32D74B";
-const BLUE = "#0A84FF";
-const TEXT = "#FFFFFF";
-const TEXT2 = "#8E8E93";
-const TEXT3 = "#48484A";
+const BG = colors.bg;
+const BORDER = colors.border;
+const RED = colors.danger;
+const GREEN = colors.success;
+const AMBER = colors.warning;
+const TEAL = colors.teal;
+const BLUE = colors.info;
+const TEXT = colors.text;
+const TEXT2 = colors.sub;
+const TEXT3 = colors.faint;
 
 type Incentive = { id: string; title: string; target_deliveries: number; reward_paise: number; status: string };
 
@@ -56,6 +58,27 @@ function PulsingDot({ color }: { color: string }) {
   return <Animated.View style={[{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, opacity: anim }]} />;
 }
 
+/** "NEW" chip with a gentle scale + opacity pulse to draw the eye. */
+function PulsingNewBadge() {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(anim, { toValue: 1, duration: 750, useNativeDriver: true }),
+        Animated.timing(anim, { toValue: 0, duration: 750, useNativeDriver: true }),
+      ])
+    ).start();
+  }, [anim]);
+  const opacity = anim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.55] });
+  const scale = anim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.07] });
+  return (
+    <Animated.View style={[styles.newBadge, { opacity, transform: [{ scale }] }]}>
+      <Text style={styles.newBadgeText}>NEW</Text>
+    </Animated.View>
+  );
+}
+
+/** Delivery tracker: step circles joined by a connecting progress line (done = green fill). */
 function DeliveryProgress({ status }: { status: string }) {
   const current = stepIndex(status);
   return (
@@ -63,7 +86,11 @@ function DeliveryProgress({ status }: { status: string }) {
       {DELIVERY_STEPS.map((step, i) => (
         <React.Fragment key={step}>
           <View style={styles.progressStep}>
-            <View style={[styles.progressCircle, i <= current && styles.progressCircleActive]}>
+            <View style={[
+              styles.progressCircle,
+              i < current && styles.progressCircleDone,
+              i === current && styles.progressCircleCurrent,
+            ]}>
               {i < current
                 ? <Text style={styles.progressTick}>✓</Text>
                 : i === current
@@ -73,10 +100,29 @@ function DeliveryProgress({ status }: { status: string }) {
             <Text style={[styles.progressLabel, i <= current && styles.progressLabelActive]}>{step}</Text>
           </View>
           {i < DELIVERY_STEPS.length - 1 && (
-            <View style={[styles.progressLine, i < current && styles.progressLineActive]} />
+            <View style={styles.progressLine}>
+              <View style={[styles.progressLineFill, { width: i < current ? "100%" : "0%" }]} />
+            </View>
           )}
         </React.Fragment>
       ))}
+    </View>
+  );
+}
+
+/** Rounded, layered progress bar with a soft track and a glowing fill. */
+function LayeredProgressBar({ progress, color, height = 8 }: { progress: number; color: string; height?: number }) {
+  const pct = Math.round(Math.min(Math.max(progress, 0), 1) * 100);
+  return (
+    <View style={[styles.layeredTrack, { height, borderRadius: height / 2 }]}>
+      <View
+        style={[
+          styles.layeredFill,
+          { width: `${pct}%`, backgroundColor: color, borderRadius: height / 2 },
+        ]}
+      >
+        <View style={[styles.layeredHighlight, { borderRadius: height / 2 }]} />
+      </View>
     </View>
   );
 }
@@ -139,6 +185,7 @@ export function DriverOrdersScreen() {
   async function markPickedUp(orderId: string) {
     await run("Marking picked up", async () => {
       await api.updateOrderStatus(token, orderId, "picked_up");
+      haptics.success();
       Toast.show({ type: "success", text1: "Marked as picked up", position: "bottom" });
       await load();
     });
@@ -150,6 +197,7 @@ export function DriverOrdersScreen() {
       { text: "Delivered ✓", onPress: async () => {
         await run("Marking delivered", async () => {
           await api.updateOrderStatus(token, orderId, "delivered");
+          haptics.success();
           Toast.show({ type: "success", text1: "Delivery complete! 🎉", position: "bottom" });
           await load();
         });
@@ -160,6 +208,7 @@ export function DriverOrdersScreen() {
   async function acceptOrder(orderId: string) {
     await run("Accepting", async () => {
       await api.acceptDeliveryOrder(token, orderId);
+      haptics.success();
       Toast.show({ type: "success", text1: "Order accepted", position: "bottom" });
       await load();
     });
@@ -171,133 +220,156 @@ export function DriverOrdersScreen() {
   function renderActiveOrder() {
     if (!activeOrder) return null;
     return (
-      <View style={[styles.card, { borderColor: GREEN + "60", borderWidth: 1.5 }]}>
-        <View style={styles.activeHeader}>
-          <View style={styles.activeHeaderLeft}>
-            <PulsingDot color={GREEN} />
-            <View>
-              <Text style={styles.activeTitle}>Active Delivery</Text>
-              <Text style={styles.activeOrderId}>#{activeOrder.id.slice(-6).toUpperCase()}</Text>
+      <FadeSlideIn index={1}>
+        <Card glow={GREEN} style={styles.activeCard}>
+          <View style={styles.activeHeader}>
+            <View style={styles.activeHeaderLeft}>
+              <PulsingDot color={GREEN} />
+              <View>
+                <Text style={styles.activeTitle}>ACTIVE DELIVERY</Text>
+                <Text style={styles.activeOrderId}>#{activeOrder.id.slice(-6).toUpperCase()}</Text>
+              </View>
+            </View>
+            <Text style={styles.activeAmount}>{formatCurrency(activeOrder.total_paise)}</Text>
+          </View>
+
+          <DeliveryProgress status={activeOrder.status} />
+
+          <View style={styles.addressBlock}>
+            <View style={styles.addressRow}>
+              <View style={[styles.addressDot, { backgroundColor: AMBER }]} />
+              <View style={styles.addressText}>
+                <Text style={styles.addressLabel}>PICK UP</Text>
+                <Text style={styles.addressValue}>{activeOrder.restaurant_name}</Text>
+                <Text style={styles.addressSub}>{activeOrder.restaurant_address}</Text>
+              </View>
+            </View>
+            <View style={styles.addressLine} />
+            <View style={styles.addressRow}>
+              <View style={[styles.addressDot, { backgroundColor: GREEN }]} />
+              <View style={styles.addressText}>
+                <Text style={styles.addressLabel}>DROP OFF</Text>
+                <Text style={styles.addressValue}>{activeOrder.delivery_address}</Text>
+              </View>
             </View>
           </View>
-          <Text style={styles.activeAmount}>{formatCurrency(activeOrder.total_paise)}</Text>
-        </View>
 
-        <DeliveryProgress status={activeOrder.status} />
-
-        <View style={styles.addressBlock}>
-          <View style={styles.addressRow}>
-            <View style={[styles.addressDot, { backgroundColor: AMBER }]} />
-            <View style={styles.addressText}>
-              <Text style={styles.addressLabel}>PICK UP</Text>
-              <Text style={styles.addressValue}>{activeOrder.restaurant_name}</Text>
-              <Text style={styles.addressSub}>{activeOrder.restaurant_address}</Text>
-            </View>
+          <View style={styles.actionRow}>
+            <Button
+              title="📍 Location"
+              variant="secondary"
+              size="sm"
+              haptic="light"
+              containerStyle={{ flex: 0.9 }}
+              onPress={() => shareLocation(activeOrder.id)}
+            />
+            {(activeOrder.status === "accepted" || activeOrder.status === "ready") && (
+              <Button
+                title="Picked Up ✓"
+                variant="ghost"
+                accent={AMBER}
+                size="sm"
+                haptic="medium"
+                containerStyle={{ flex: 1 }}
+                onPress={() => markPickedUp(activeOrder.id)}
+              />
+            )}
+            {activeOrder.status === "picked_up" && (
+              <Button
+                title="En Route ✓"
+                variant="ghost"
+                accent={BLUE}
+                size="sm"
+                haptic="medium"
+                containerStyle={{ flex: 1 }}
+                onPress={async () => {
+                  await run("Marking en route", async () => {
+                    await api.updateOrderStatus(token, activeOrder.id, "out_for_delivery");
+                    await load();
+                  });
+                }}
+              />
+            )}
+            {activeOrder.status === "out_for_delivery" && (
+              <Button
+                title="Delivered ✓"
+                variant="ghost"
+                accent={GREEN}
+                size="sm"
+                haptic="success"
+                containerStyle={{ flex: 1 }}
+                onPress={() => markDelivered(activeOrder.id)}
+              />
+            )}
           </View>
-          <View style={[styles.addressLine, { backgroundColor: BORDER }]} />
-          <View style={styles.addressRow}>
-            <View style={[styles.addressDot, { backgroundColor: GREEN }]} />
-            <View style={styles.addressText}>
-              <Text style={styles.addressLabel}>DROP OFF</Text>
-              <Text style={styles.addressValue}>{activeOrder.delivery_address}</Text>
-            </View>
-          </View>
-        </View>
-
-        <View style={styles.actionRow}>
-          <Pressable style={[styles.btn, { backgroundColor: CARD, borderWidth: 1, borderColor: BORDER, flex: 0.9 }]}
-            onPress={() => shareLocation(activeOrder.id)}>
-            <Text style={[styles.btnText, { color: TEXT2 }]}>📍  Share Location</Text>
-          </Pressable>
-          {(activeOrder.status === "accepted" || activeOrder.status === "ready") && (
-            <Pressable style={[styles.btn, { backgroundColor: AMBER + "20", borderWidth: 1, borderColor: AMBER + "60" }]}
-              onPress={() => markPickedUp(activeOrder.id)}>
-              <Text style={[styles.btnText, { color: AMBER }]}>Picked Up ✓</Text>
-            </Pressable>
-          )}
-          {activeOrder.status === "picked_up" && (
-            <Pressable style={[styles.btn, { backgroundColor: BLUE + "20", borderWidth: 1, borderColor: BLUE + "60" }]}
-              onPress={async () => {
-                await run("Marking en route", async () => {
-                  await api.updateOrderStatus(token, activeOrder.id, "out_for_delivery");
-                  await load();
-                });
-              }}>
-              <Text style={[styles.btnText, { color: BLUE }]}>En Route ✓</Text>
-            </Pressable>
-          )}
-          {activeOrder.status === "out_for_delivery" && (
-            <Pressable style={[styles.btn, { backgroundColor: GREEN + "20", borderWidth: 1, borderColor: GREEN + "60" }]}
-              onPress={() => markDelivered(activeOrder.id)}>
-              <Text style={[styles.btnText, { color: GREEN }]}>Delivered ✓</Text>
-            </Pressable>
-          )}
-        </View>
-      </View>
+        </Card>
+      </FadeSlideIn>
     );
   }
 
-  function renderOrder({ item }: { item: DriverOrder }) {
+  function renderOrder({ item, index }: { item: DriverOrder; index: number }) {
     const BASE_PAISE = 2500;
     const commission = Math.round(item.total_paise * 0.1);
     const estimatedEarning = BASE_PAISE + commission;
     const shortId = item.id.slice(-6).toUpperCase();
     return (
-      <View style={styles.availableCard}>
-        <View style={styles.availableHeader}>
-          <View style={styles.availableHeaderLeft}>
-            <View style={styles.newBadge}>
-              <Text style={styles.newBadgeText}>NEW</Text>
+      <FadeSlideIn index={index}>
+        <Card style={styles.availableCard}>
+          <View style={styles.availableHeader}>
+            <View style={styles.availableHeaderLeft}>
+              <PulsingNewBadge />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.availableRestaurant} numberOfLines={1}>{item.restaurant_name}</Text>
+                <Text style={styles.availableOrderId}>#{shortId}</Text>
+              </View>
             </View>
-            <View>
-              <Text style={styles.availableRestaurant} numberOfLines={1}>{item.restaurant_name}</Text>
-              <Text style={styles.availableOrderId}>#{shortId}</Text>
-            </View>
+            <Text style={styles.availableEarning}>+{formatCurrency(estimatedEarning)}</Text>
           </View>
-          <Text style={styles.availableEarning}>+{formatCurrency(estimatedEarning)}</Text>
-        </View>
-        <Text style={styles.availableBreakdown}>₹25 base + 10% of order</Text>
-        <Text style={styles.availableAddress} numberOfLines={2}>📍 {item.delivery_address}</Text>
-        <Pressable style={styles.acceptBtn} onPress={() => acceptOrder(item.id)}>
-          <Text style={styles.acceptBtnText}>Accept Delivery</Text>
-        </Pressable>
-      </View>
+          <Text style={styles.availableBreakdown}>₹25 base + 10% of order</Text>
+          <Text style={styles.availableAddress} numberOfLines={2}>📍 {item.delivery_address}</Text>
+          <Button
+            title="Accept Delivery"
+            haptic="success"
+            onPress={() => acceptOrder(item.id)}
+          />
+        </Card>
+      </FadeSlideIn>
     );
   }
 
-  function renderIncentive({ item }: { item: Incentive }) {
+  function renderIncentive({ item, index }: { item: Incentive; index: number }) {
     const isActive = item.status === "active";
     const progress = Math.min(todayDeliveries / Math.max(item.target_deliveries, 1), 1);
-    const remaining = Math.max(item.target_deliveries - todayDeliveries, 0);
     return (
-      <Pressable
-        style={({ pressed }) => [styles.incentiveCard, isActive && { borderColor: TEAL + "50" }, pressed && { opacity: 0.85 }]}
-        onPress={() => setSelectedIncentive(item)}
-      >
-        <View style={styles.incentiveHeader}>
-          <Text style={styles.incentiveTitle}>{item.title}</Text>
-          <Text style={styles.incentiveReward}>{formatCurrency(item.reward_paise)}</Text>
-        </View>
-        <Text style={styles.incentiveSub}>
-          Complete {item.target_deliveries} deliveries to earn this reward
-        </Text>
-        {isActive && (
-          <View style={styles.progressBarWrap}>
-            <View style={styles.progressBarBg}>
-              <View style={[styles.progressBarFill, { width: `${Math.round(progress * 100)}%` as any }]} />
+      <FadeSlideIn index={index}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => setSelectedIncentive(item)}>
+          <Card style={[styles.incentiveCard, isActive && { borderColor: alpha(TEAL, "50") }]}>
+            <View style={styles.incentiveHeader}>
+              <Text style={styles.incentiveTitle}>{item.title}</Text>
+              <Text style={styles.incentiveReward}>{formatCurrency(item.reward_paise)}</Text>
             </View>
-            <Text style={styles.progressBarText}>{todayDeliveries}/{item.target_deliveries}</Text>
-          </View>
-        )}
-        <View style={styles.incentiveBottom}>
-          <View style={[styles.incentiveChip, { backgroundColor: isActive ? TEAL + "20" : TEXT3 + "30" }]}>
-            <Text style={[styles.incentiveChipText, { color: isActive ? TEAL : TEXT2 }]}>
-              {isActive ? "● Active" : "✓ Completed"}
+            <Text style={styles.incentiveSub}>
+              Complete {item.target_deliveries} deliveries to earn this reward
             </Text>
-          </View>
-          <Text style={styles.incentiveTap}>Tap for details ›</Text>
-        </View>
-      </Pressable>
+            {isActive && (
+              <View style={styles.progressBarWrap}>
+                <View style={{ flex: 1 }}>
+                  <LayeredProgressBar progress={progress} color={TEAL} height={8} />
+                </View>
+                <Text style={styles.progressBarText}>{todayDeliveries}/{item.target_deliveries}</Text>
+              </View>
+            )}
+            <View style={styles.incentiveBottom}>
+              <Badge
+                label={isActive ? "Active" : "Completed"}
+                color={isActive ? TEAL : TEXT2}
+                dot={isActive}
+              />
+              <Text style={styles.incentiveTap}>Tap for details ›</Text>
+            </View>
+          </Card>
+        </PressableScale>
+      </FadeSlideIn>
     );
   }
 
@@ -315,7 +387,7 @@ export function DriverOrdersScreen() {
             <View style={styles.modalHandle} />
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>{item.title}</Text>
-              <Pressable onPress={() => setSelectedIncentive(null)} hitSlop={16}>
+              <Pressable onPress={() => { haptics.light(); setSelectedIncentive(null); }} hitSlop={16}>
                 <Text style={styles.modalClose}>✕</Text>
               </Pressable>
             </View>
@@ -328,14 +400,15 @@ export function DriverOrdersScreen() {
               </View>
 
               {/* Status */}
-              <View style={[styles.incentiveDetailChip, { backgroundColor: isActive ? TEAL + "20" : GREEN + "20", borderColor: isActive ? TEAL + "50" : GREEN + "50" }]}>
-                <Text style={[styles.incentiveDetailChipText, { color: isActive ? TEAL : GREEN }]}>
-                  {isActive ? "● Active — Earn this reward today!" : "✓ Completed"}
-                </Text>
-              </View>
+              <Badge
+                label={isActive ? "● Active — Earn this reward today!" : "✓ Completed"}
+                color={isActive ? TEAL : GREEN}
+                size="md"
+                style={styles.incentiveDetailChip}
+              />
 
               {/* Target */}
-              <View style={styles.detailCard}>
+              <Card unpadded elevated={false} style={styles.detailCard}>
                 <View style={styles.detailRow}>
                   <Text style={styles.detailLabel}>Target Deliveries</Text>
                   <Text style={styles.detailValue}>{item.target_deliveries}</Text>
@@ -345,20 +418,20 @@ export function DriverOrdersScreen() {
                   <Text style={[styles.detailValue, { color: TEAL }]}>{todayDeliveries}</Text>
                 </View>
                 {isActive && (
-                  <View style={styles.detailRow}>
+                  <View style={[styles.detailRow, { borderBottomWidth: 0 }]}>
                     <Text style={styles.detailLabel}>Remaining</Text>
                     <Text style={[styles.detailValue, { color: remaining === 0 ? GREEN : AMBER }]}>
                       {remaining === 0 ? "Done! 🎉" : `${remaining} more`}
                     </Text>
                   </View>
                 )}
-              </View>
+              </Card>
 
               {/* Progress bar */}
               {isActive && (
                 <View style={styles.bigProgressWrap}>
-                  <View style={styles.bigProgressBg}>
-                    <View style={[styles.bigProgressFill, { width: `${progressPct}%` as any, backgroundColor: remaining === 0 ? GREEN : TEAL }]} />
+                  <View style={{ width: "100%" }}>
+                    <LayeredProgressBar progress={progress} color={remaining === 0 ? GREEN : TEAL} height={10} />
                   </View>
                   <Text style={[styles.bigProgressLabel, { color: remaining === 0 ? GREEN : TEAL }]}>
                     {progressPct}% complete
@@ -376,16 +449,15 @@ export function DriverOrdersScreen() {
 
   if (approvalStatus !== null && approvalStatus !== "approved") {
     return (
-      <View style={[styles.container, { justifyContent: "center", alignItems: "center", padding: 32 }]}>
-        <Text style={{ fontSize: 48, marginBottom: 16 }}>⏳</Text>
-        <Text style={{ color: TEXT, fontSize: 20, fontWeight: "800", marginBottom: 8, textAlign: "center" }}>
-          {approvalStatus === "none" ? "Complete Onboarding" : "Approval Pending"}
-        </Text>
-        <Text style={{ color: TEXT2, fontSize: 14, textAlign: "center", lineHeight: 22 }}>
-          {approvalStatus === "none"
+      <View style={[styles.container, { justifyContent: "center" }]}>
+        <EmptyState
+          icon="hourglass-outline"
+          tint={AMBER}
+          title={approvalStatus === "none" ? "Complete Onboarding" : "Approval Pending"}
+          subtitle={approvalStatus === "none"
             ? "Go to the Onboarding tab to submit your details before accepting deliveries."
             : "Your application is under review. You'll be notified once approved — usually within 24 hours."}
-        </Text>
+        />
       </View>
     );
   }
@@ -400,22 +472,29 @@ export function DriverOrdersScreen() {
       ListHeaderComponent={
         <>
           {/* Today's stats */}
-          <View style={styles.statsRow}>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{todayDeliveries}</Text>
-              <Text style={styles.statLabel}>Today's Deliveries</Text>
-            </View>
-            <View style={[styles.statCard, { borderColor: GREEN + "40" }]}>
-              <Text style={[styles.statValue, { color: GREEN }]}>{formatCurrency(todayEarnings)}</Text>
-              <Text style={styles.statLabel}>Today's Earnings</Text>
-            </View>
-          </View>
+          <FadeSlideIn index={0}>
+            <StatRow style={styles.statsRow}>
+              <StatCard
+                value={String(todayDeliveries)}
+                label="Today's Deliveries"
+                tint={BLUE}
+                icon="bicycle-outline"
+              />
+              <StatCard
+                value={formatCurrency(todayEarnings)}
+                label="Today's Earnings"
+                tint={GREEN}
+                icon="cash-outline"
+                glow={todayEarnings > 0}
+              />
+            </StatRow>
+          </FadeSlideIn>
 
           {renderActiveOrder()}
 
           {/* Available orders header */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionLabel}>Available Orders</Text>
+            <SectionLabel style={{ marginBottom: 0 }}>Available Orders</SectionLabel>
             {available.length > 0 && (
               <View style={styles.countBadge}>
                 <PulsingDot color={RED} />
@@ -428,11 +507,13 @@ export function DriverOrdersScreen() {
             <View>{Array.from({ length: 3 }).map((_, i) => <DriverOrderSkeleton key={i} />)}</View>
           )}
           {available.length === 0 && !loading && (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyIcon}>🛵</Text>
-              <Text style={styles.emptyTitle}>No orders nearby</Text>
-              <Text style={styles.emptySub}>Stay online — orders will appear here.</Text>
-            </View>
+            <EmptyState
+              icon="bicycle-outline"
+              tint={BLUE}
+              title="No orders nearby"
+              subtitle="Stay online — orders will appear here."
+              style={styles.emptyBox}
+            />
           )}
         </>
       }
@@ -442,7 +523,7 @@ export function DriverOrdersScreen() {
       ListFooterComponent={
         <>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionLabel}>Incentives</Text>
+            <SectionLabel line style={{ marginBottom: 0, flex: 1 }}>Incentives</SectionLabel>
           </View>
           {loading && !refreshing && incentives.length === 0 && (
             <View>{Array.from({ length: 2 }).map((_, i) => <DriverIncentiveSkeleton key={i} />)}</View>
@@ -452,15 +533,15 @@ export function DriverOrdersScreen() {
               <Text style={styles.emptySub}>No active incentives right now.</Text>
             </View>
           )}
-          {incentives.slice(0, incentivesLimit).map(item => (
+          {incentives.slice(0, incentivesLimit).map((item, i) => (
             <React.Fragment key={item.id}>
-              {renderIncentive({ item })}
+              {renderIncentive({ item, index: i })}
             </React.Fragment>
           ))}
           {incentives.length > incentivesLimit && (
-            <Pressable style={styles.moreBtn} onPress={() => setIncentivesLimit(l => l + 5)}>
+            <PressableScale haptic="light" style={styles.moreBtn} onPress={() => setIncentivesLimit(l => l + 5)}>
               <Text style={styles.moreBtnText}>Load more</Text>
-            </Pressable>
+            </PressableScale>
           )}
         </>
       }
@@ -473,98 +554,86 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
   content: { padding: 16, paddingBottom: 40 },
 
-  statsRow: { flexDirection: "row", gap: 10, marginBottom: 16 },
-  statCard: { flex: 1, backgroundColor: CARD, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: BORDER },
-  statValue: { color: TEXT, fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
-  statLabel: { color: TEXT2, fontSize: 11, marginTop: 2 },
+  statsRow: { marginBottom: 16 },
 
-  card: { backgroundColor: CARD, borderRadius: 14, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: BORDER },
+  activeCard: { marginBottom: 14 },
   activeHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 14 },
   activeHeaderLeft: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  activeTitle: { color: GREEN, fontSize: 13, fontWeight: "700", letterSpacing: 0.5 },
+  activeTitle: { color: GREEN, fontSize: 12, fontWeight: "800", letterSpacing: 1.2 },
   activeOrderId: { color: TEXT2, fontSize: 11, marginTop: 2 },
-  activeAmount: { color: TEXT, fontSize: 17, fontWeight: "800" },
+  activeAmount: { color: TEXT, fontSize: 18, fontWeight: "800", letterSpacing: -0.5, fontVariant: ["tabular-nums"] },
 
   progressRow: { flexDirection: "row", alignItems: "center", marginBottom: 16 },
   progressStep: { alignItems: "center", gap: 4 },
   progressCircle: { width: 26, height: 26, borderRadius: 13, backgroundColor: BORDER, borderWidth: 2, borderColor: TEXT3, justifyContent: "center", alignItems: "center" },
-  progressCircleActive: { backgroundColor: GREEN, borderColor: GREEN },
+  progressCircleDone: { backgroundColor: GREEN, borderColor: GREEN },
+  progressCircleCurrent: { backgroundColor: GREEN, borderColor: alpha(GREEN, "70") },
   progressTick: { color: BG, fontSize: 12, fontWeight: "800" },
-  progressLine: { flex: 1, height: 2, backgroundColor: BORDER, marginBottom: 16 },
-  progressLineActive: { backgroundColor: GREEN },
+  progressLine: { flex: 1, height: 3, borderRadius: 2, backgroundColor: BORDER, marginBottom: 16, overflow: "hidden" },
+  progressLineFill: { height: 3, borderRadius: 2, backgroundColor: GREEN },
   progressLabel: { color: TEXT3, fontSize: 10, fontWeight: "600" },
   progressLabelActive: { color: GREEN },
 
-  addressBlock: { backgroundColor: BG, borderRadius: 10, padding: 12, marginBottom: 12 },
+  addressBlock: { backgroundColor: colors.inset, borderRadius: radius.md, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: BORDER },
   addressRow: { flexDirection: "row", gap: 10, paddingVertical: 6 },
   addressDot: { width: 10, height: 10, borderRadius: 5, marginTop: 4 },
-  addressLine: { width: 2, height: 20, marginLeft: 4, marginVertical: 2 },
+  addressLine: { width: 2, height: 20, marginLeft: 4, marginVertical: 2, backgroundColor: colors.borderLight, borderRadius: 1 },
   addressText: { flex: 1 },
   addressLabel: { color: TEXT3, fontSize: 9, fontWeight: "700", letterSpacing: 1 },
   addressValue: { color: TEXT, fontSize: 13, fontWeight: "600" },
   addressSub: { color: TEXT2, fontSize: 11 },
 
   actionRow: { flexDirection: "row", gap: 8 },
-  btn: { flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: "center" },
-  btnText: { color: TEXT, fontWeight: "700", fontSize: 13 },
 
-  availableCard: { backgroundColor: CARD, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: BORDER },
+  availableCard: { marginBottom: 10 },
   availableHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
   availableHeaderLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  availableRestaurant: { color: TEXT, fontSize: 15, fontWeight: "600" },
+  availableRestaurant: { color: TEXT, fontSize: 15, fontWeight: "700", letterSpacing: -0.2 },
   availableOrderId: { color: TEXT2, fontSize: 11, marginTop: 2 },
-  availableEarning: { color: GREEN, fontSize: 15, fontWeight: "800" },
+  availableEarning: { color: GREEN, fontSize: 16, fontWeight: "800", letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
   availableBreakdown: { color: TEXT3, fontSize: 11, marginBottom: 6 },
   availableAddress: { color: TEXT2, fontSize: 12, marginBottom: 12 },
-  newBadge: { backgroundColor: RED + "25", borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: RED + "50" },
+  newBadge: { backgroundColor: alpha(RED, "25"), borderRadius: radius.xs, paddingHorizontal: 6, paddingVertical: 2, borderWidth: 1, borderColor: alpha(RED, "50") },
   newBadgeText: { color: RED, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },
-  acceptBtn: { backgroundColor: RED, borderRadius: 10, paddingVertical: 11, alignItems: "center" },
-  acceptBtnText: { color: TEXT, fontWeight: "700", fontSize: 14 },
 
-  incentiveCard: { backgroundColor: CARD, borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: BORDER },
+  incentiveCard: { marginBottom: 10, padding: 14 },
   incentiveHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4 },
-  incentiveTitle: { color: TEXT, fontSize: 14, fontWeight: "600", flex: 1, marginRight: 8 },
-  incentiveReward: { color: GREEN, fontSize: 15, fontWeight: "800" },
-  incentiveSub: { color: TEXT2, fontSize: 12, marginBottom: 8 },
+  incentiveTitle: { color: TEXT, fontSize: 14, fontWeight: "700", flex: 1, marginRight: 8, letterSpacing: -0.2 },
+  incentiveReward: { color: GREEN, fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  incentiveSub: { color: TEXT2, fontSize: 12, marginBottom: 10 },
   incentiveBottom: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  incentiveChip: { alignSelf: "flex-start", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  incentiveChipText: { fontSize: 11, fontWeight: "700" },
   incentiveTap: { color: TEXT3, fontSize: 11 },
-  progressBarWrap: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
-  progressBarBg: { flex: 1, height: 4, backgroundColor: BORDER, borderRadius: 2, overflow: "hidden" },
-  progressBarFill: { height: 4, backgroundColor: TEAL, borderRadius: 2 },
-  progressBarText: { color: TEXT2, fontSize: 11, width: 40, textAlign: "right" },
+  progressBarWrap: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10 },
+  progressBarText: { color: TEXT2, fontSize: 11, width: 40, textAlign: "right", fontVariant: ["tabular-nums"] },
+
+  layeredTrack: { backgroundColor: colors.inset, borderWidth: 1, borderColor: colors.borderLight, overflow: "hidden", width: "100%" },
+  layeredFill: { height: "100%", overflow: "hidden" },
+  layeredHighlight: { position: "absolute", top: 1, left: 2, right: 2, height: 2, backgroundColor: "rgba(255,255,255,0.35)" },
 
   // Incentive modal
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" },
-  modalSheet: { backgroundColor: CARD, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 12, paddingHorizontal: 20, paddingBottom: 32 },
-  modalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#333", alignSelf: "center", marginBottom: 20 },
+  modalBackdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: "flex-end" },
+  modalSheet: { backgroundColor: colors.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet, paddingTop: 12, paddingHorizontal: 20, paddingBottom: 32, borderWidth: 1, borderColor: BORDER },
+  modalHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, alignSelf: "center", marginBottom: 20 },
   modalHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 },
-  modalTitle: { color: TEXT, fontSize: 18, fontWeight: "700", flex: 1, marginRight: 16 },
+  modalTitle: { ...t.heading, fontSize: 18, flex: 1, marginRight: 16 },
   modalClose: { color: TEXT2, fontSize: 16 },
-  rewardHero: { alignItems: "center", backgroundColor: BG, borderRadius: 16, padding: 24, marginBottom: 16 },
-  rewardLabel: { color: TEXT3, fontSize: 11, fontWeight: "700", letterSpacing: 1.5, marginBottom: 8 },
-  rewardAmount: { color: GREEN, fontSize: 36, fontWeight: "800" },
-  incentiveDetailChip: { alignSelf: "center", borderRadius: 20, paddingHorizontal: 16, paddingVertical: 8, borderWidth: 1, marginBottom: 16 },
-  incentiveDetailChipText: { fontSize: 13, fontWeight: "600" },
-  detailCard: { backgroundColor: BG, borderRadius: 14, borderWidth: 1, borderColor: BORDER, marginBottom: 16 },
-  detailRow: { flexDirection: "row", justifyContent: "space-between", padding: 14, borderBottomWidth: 1, borderBottomColor: BORDER },
+  rewardHero: { alignItems: "center", backgroundColor: colors.inset, borderRadius: radius.xl, padding: 24, marginBottom: 16, borderWidth: 1, borderColor: alpha(GREEN, "30") },
+  rewardLabel: { ...t.label, marginBottom: 8 },
+  rewardAmount: { color: GREEN, fontSize: 36, fontWeight: "800", letterSpacing: -1, fontVariant: ["tabular-nums"] },
+  incentiveDetailChip: { alignSelf: "center", marginBottom: 16, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 8 },
+  detailCard: { marginBottom: 16 },
+  detailRow: { flexDirection: "row", justifyContent: "space-between", padding: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: BORDER },
   detailLabel: { color: TEXT2, fontSize: 14 },
   detailValue: { color: TEXT, fontSize: 14, fontWeight: "700" },
   bigProgressWrap: { alignItems: "center", gap: 10 },
-  bigProgressBg: { width: "100%", height: 8, backgroundColor: BORDER, borderRadius: 4, overflow: "hidden" },
-  bigProgressFill: { height: 8, borderRadius: 4 },
   bigProgressLabel: { fontSize: 13, fontWeight: "600" },
 
   sectionHeader: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 10, marginTop: 4 },
-  sectionLabel: { color: TEXT3, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
-  countBadge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: RED + "20", borderRadius: 12, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: RED + "40" },
+  countBadge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: alpha(RED, "20"), borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1, borderColor: alpha(RED, "40") },
   countBadgeText: { color: RED, fontSize: 11, fontWeight: "700" },
 
-  emptyBox: { alignItems: "center", paddingVertical: 24 },
-  emptyIcon: { fontSize: 36, marginBottom: 8 },
-  emptyTitle: { color: TEXT, fontSize: 15, fontWeight: "600", marginBottom: 4 },
-  emptySub: { color: TEXT2, fontSize: 13, textAlign: "center" },
+  emptyBox: { paddingVertical: 24 },
+  emptySub: { color: TEXT2, fontSize: 13, textAlign: "center", paddingVertical: 24 },
 
   moreBtn: { alignItems: "center", paddingVertical: 14 },
   moreBtnText: { color: RED, fontSize: 14, fontWeight: "600" },

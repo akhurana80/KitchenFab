@@ -1,26 +1,29 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { useFocusTrap } from '../hooks/useFocusTrap';
 import { fmt, timeAgo } from '../utils/format';
+import { Spinner, X, Zap } from './icons';
 import type { OrderSummary } from '../types';
 
-const STATUS_COLOR: Record<string, string> = {
-  pending:    'bg-yellow-500/20 text-yellow-400',
-  created:    'bg-yellow-500/20 text-yellow-400',
-  accepted:   'bg-blue-500/20 text-blue-400',
-  preparing:  'bg-orange-500/20 text-orange-400',
-  ready:      'bg-green-500/20 text-green-400',
-  picked_up:  'bg-purple-500/20 text-purple-400',
-  on_the_way: 'bg-purple-500/20 text-purple-400',
-  delivered:  'bg-success/20 text-success',
-  completed:  'bg-success/20 text-success',
-  cancelled:  'bg-primary/20 text-primary',
+const STATUS_BADGE: Record<string, string> = {
+  pending:    'badge-warning',
+  created:    'badge-warning',
+  accepted:   'badge-info',
+  preparing:  'badge-orange',
+  ready:      'badge-success',
+  picked_up:  'badge-purple',
+  on_the_way: 'badge-purple',
+  delivered:  'badge-success',
+  completed:  'badge-success',
+  cancelled:  'badge-danger',
 };
 
 export default function OrderDetailModal({ orderId, onClose }: { orderId: string; onClose: () => void }) {
   const { token } = useAuth();
   const [order, setOrder] = useState<OrderSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const panelRef = useFocusTrap<HTMLDivElement>(true);
 
   useEffect(() => {
     if (!token || !orderId) return;
@@ -34,16 +37,20 @@ export default function OrderDetailModal({ orderId, onClose }: { orderId: string
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto shadow-2xl">
-        <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-surface z-10">
+    <div className="modal-overlay flex items-center justify-center p-4" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Order details" className="modal-panel w-full max-w-lg max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between p-5 border-b border-border sticky top-0 bg-surface z-10 rounded-t-2xl">
           <h2 className="text-lg font-bold text-text">Order Details</h2>
-          <button onClick={onClose} className="text-muted hover:text-text text-2xl leading-none">×</button>
+          <button onClick={onClose} aria-label="Close" className="btn-ghost btn-sm !min-h-[32px] !px-2 rounded-lg">
+            <X size={18} />
+          </button>
         </div>
 
         {loading ? (
-          <div className="p-8 text-center text-sub">Loading…</div>
+          <div className="p-10 flex flex-col items-center gap-3 text-sub">
+            <Spinner size={24} className="text-info" />
+            <span className="text-sm">Loading order…</span>
+          </div>
         ) : !order ? (
           <div className="p-8 text-center text-sub">Order not found</div>
         ) : (
@@ -62,7 +69,7 @@ export default function OrderDetailModal({ orderId, onClose }: { orderId: string
                   <p className="text-xs text-muted mt-0.5">Subtotal {fmt(order.total_paise)}</p>
                 )}
               </div>
-              <span className={`text-xs font-bold px-3 py-1 rounded-full uppercase ${STATUS_COLOR[order.status] ?? 'bg-card text-sub'}`}>
+              <span className={STATUS_BADGE[order.status] ?? 'badge-neutral'}>
                 {order.status.replace(/_/g, ' ')}
               </span>
             </div>
@@ -70,8 +77,14 @@ export default function OrderDetailModal({ orderId, onClose }: { orderId: string
             {/* Order type badge */}
             {order.order_type && (
               <div className="flex gap-2 flex-wrap">
-                <span className="text-xs bg-card border border-border px-2 py-1 rounded-full text-sub capitalize">
-                  {order.order_type === 'quick_dine_in' ? '⚡ Quick Dine-In' : order.order_type.replace(/_/g, ' ')}
+                <span className="inline-flex items-center gap-1 text-xs bg-card border border-border px-2.5 py-1 rounded-full text-sub capitalize">
+                  {order.order_type === 'quick_dine_in' ? (
+                    <>
+                      <Zap size={12} className="text-warning" /> Quick Dine-In
+                    </>
+                  ) : (
+                    order.order_type.replace(/_/g, ' ')
+                  )}
                   {order.table_number ? ` · T${order.table_number}` : ''}
                   {order.party_size ? ` · ${order.party_size} guests` : ''}
                   {order.scheduled_at

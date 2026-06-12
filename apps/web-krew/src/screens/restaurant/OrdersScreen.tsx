@@ -3,8 +3,15 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import OrderDetailModal from '../../components/OrderDetailModal';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import { OrderSkeleton } from '../../components/Skeleton';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { fmt, timeAgo, elapsedMinutes, toWhatsApp, shortId } from '../../utils/format';
+import {
+  Bike, Store, UtensilsCrossed, Zap, Clock, Check, X, Phone, MessageCircle,
+  RefreshCw, CreditCard, Eye, ChevronUp, ChevronDown, ChefHat, Spinner,
+  AlertTriangle, Receipt, User, Navigation, type IconProps,
+} from '../../components/icons';
 import type { RestaurantOrder } from '../../types';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -24,18 +31,25 @@ type HistoryPage = {
 const POLL_INTERVAL = 15_000;
 const PREP_TIME_OPTIONS = [5, 10, 15, 20, 30];
 
-const STATUS_COLOR: Record<string, string> = {
-  pending:    'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  created:    'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  table_requested: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
-  accepted:   'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  preparing:  'bg-blue-500/20 text-blue-400 border-blue-500/30',
-  ready:      'bg-green-500/20 text-green-400 border-green-500/30',
-  completed:  'bg-green-500/20 text-green-400 border-green-500/30',
-  delivered:  'bg-green-500/20 text-green-400 border-green-500/30',
-  cancelled:  'bg-red-500/20 text-red-400 border-red-500/30',
-  picked_up:  'bg-purple-500/20 text-purple-400 border-purple-500/30',
-  on_the_way: 'bg-purple-500/20 text-purple-400 border-purple-500/30',
+const STATUS_BADGE: Record<string, string> = {
+  pending:    'badge-warning',
+  created:    'badge-warning',
+  table_requested: 'badge-warning',
+  accepted:   'badge-info',
+  preparing:  'badge-info',
+  ready:      'badge-success',
+  completed:  'badge-success',
+  delivered:  'badge-success',
+  cancelled:  'badge-danger',
+  picked_up:  'badge-purple',
+  on_the_way: 'badge-purple',
+};
+
+const TYPE_ICON: Record<string, React.ComponentType<IconProps>> = {
+  delivery:      Bike,
+  pickup:        Store,
+  dine_in:       UtensilsCrossed,
+  quick_dine_in: Zap,
 };
 
 function needsAction(o: RestaurantOrder): boolean {
@@ -46,10 +60,10 @@ function needsAction(o: RestaurantOrder): boolean {
 
 function orderTypeLabel(o: RestaurantOrder): string {
   switch (o.order_type) {
-    case 'delivery':      return '🛵 Delivery';
-    case 'pickup':        return '🏪 Pickup';
+    case 'delivery':      return 'Delivery';
+    case 'pickup':        return 'Pickup';
     case 'dine_in': {
-      const parts = ['🍽️ Dine-In'];
+      const parts = ['Dine-In'];
       if (o.party_size)  parts.push(`${o.party_size} guests`);
       if (o.scheduled_at) {
         const d = new Date(o.scheduled_at);
@@ -58,12 +72,24 @@ function orderTypeLabel(o: RestaurantOrder): string {
       return parts.join(' · ');
     }
     case 'quick_dine_in': {
-      const parts = ['⚡ Quick Dine-In'];
+      const parts = ['Quick Dine-In'];
       if (o.table_number) parts.push(`T${o.table_number}`);
       return parts.join(' · ');
     }
     default: return '';
   }
+}
+
+function OrderTypeChip({ order }: { order: RestaurantOrder }) {
+  const Icon = TYPE_ICON[order.order_type ?? ''];
+  const label = orderTypeLabel(order);
+  if (!label) return null;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs text-sub bg-card border border-border px-2 py-0.5 rounded-full">
+      {Icon && <Icon size={12} className="text-muted" />}
+      {label}
+    </span>
+  );
 }
 
 function isDeliveryOrPickup(o: RestaurantOrder): boolean {
@@ -72,6 +98,34 @@ function isDeliveryOrPickup(o: RestaurantOrder): boolean {
 
 function isDineIn(o: RestaurantOrder): boolean {
   return o.order_type === 'dine_in' || o.order_type === 'quick_dine_in';
+}
+
+// ─── Contact chip (call / WhatsApp) ───────────────────────────────────────────
+
+function ContactChips({ phone, message, label }: { phone: string; message: string; label?: string }) {
+  return (
+    <div className="flex items-center gap-1.5">
+      <a
+        href={`tel:${phone}`}
+        title="Call"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold
+                   bg-info/10 text-info border border-info/25 hover:bg-info/20 transition-colors"
+      >
+        <Phone size={12} />
+        <span>Call</span>
+      </a>
+      <button
+        type="button"
+        onClick={() => toWhatsApp(phone, message)}
+        title="Open WhatsApp"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold
+                   bg-success/10 text-success border border-success/25 hover:bg-success/20 transition-colors"
+      >
+        <MessageCircle size={12} />
+        <span className="tabular-nums">{label ?? phone}</span>
+      </button>
+    </div>
+  );
 }
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
@@ -334,7 +388,7 @@ export default function OrdersScreen() {
 
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
-    <div className="flex flex-col h-full min-h-screen bg-bg">
+    <div className="flex flex-col h-full min-h-screen bg-bg animate-page-in">
       {/* ── Page Header ── */}
       <div className="px-6 pt-6 pb-0">
         <div className="flex items-center justify-between mb-1">
@@ -347,9 +401,9 @@ export default function OrdersScreen() {
               onClick={() => fetchOrders(false)}
               disabled={loading || refreshing}
               title="Refresh now"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-sub border border-border hover:border-muted hover:text-text transition-all disabled:opacity-40"
+              className="btn-secondary btn-sm"
             >
-              <span className={refreshing ? 'animate-spin inline-block' : ''}>↻</span>
+              <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
               <span>Refresh</span>
             </button>
           </div>
@@ -360,27 +414,29 @@ export default function OrdersScreen() {
         <div className="flex gap-1 border-b border-border overflow-x-auto">
           {(
             [
-              { key: 'delivery',      label: '🛵 Delivery',   type: 'delivery'      },
-              { key: 'pickup',        label: '🏪 Pickup',     type: 'pickup'        },
-              { key: 'dine_in',       label: '🍽️ Dine-In',   type: 'dine_in'       },
-              { key: 'quick_dine_in', label: '⚡ Quick',      type: 'quick_dine_in' },
-              { key: 'history',       label: '🕐 History',    type: null            },
-            ] as { key: Tab; label: string; type: string | null }[]
+              { key: 'delivery',      label: 'Delivery', icon: Bike,            type: 'delivery'      },
+              { key: 'pickup',        label: 'Pickup',   icon: Store,           type: 'pickup'        },
+              { key: 'dine_in',       label: 'Dine-In',  icon: UtensilsCrossed, type: 'dine_in'       },
+              { key: 'quick_dine_in', label: 'Quick',    icon: Zap,             type: 'quick_dine_in' },
+              { key: 'history',       label: 'History',  icon: Clock,           type: null            },
+            ] as { key: Tab; label: string; icon: React.ComponentType<IconProps>; type: string | null }[]
           ).map(tab => {
             const count = tab.type ? actionCountByType(tab.type) : 0;
+            const TabIcon = tab.icon;
             return (
               <button
                 key={tab.key}
                 onClick={() => setActiveTab(tab.key)}
-                className={`relative px-4 py-2.5 text-sm font-semibold transition-all whitespace-nowrap flex-shrink-0 ${
+                className={`relative inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold transition-all whitespace-nowrap flex-shrink-0 ${
                   activeTab === tab.key
                     ? 'text-warning border-b-2 border-warning -mb-px'
                     : 'text-sub hover:text-text'
                 }`}
               >
+                <TabIcon size={15} />
                 {tab.label}
                 {count > 0 && (
-                  <span className="ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-primary text-white text-[10px] font-black rounded-full">
+                  <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 bg-primary text-white text-[10px] font-black rounded-full tabular-nums">
                     {count}
                   </span>
                 )}
@@ -399,26 +455,30 @@ export default function OrdersScreen() {
             <div className="flex gap-1.5 mb-4 flex-wrap items-center">
               {(
                 [
-                  { key: 'all',           label: 'All'          },
-                  { key: 'delivery',      label: '🛵 Delivery'  },
-                  { key: 'pickup',        label: '🏪 Pickup'    },
-                  { key: 'dine_in',       label: '🍽️ Dine-In'  },
-                  { key: 'quick_dine_in', label: '⚡ Quick'     },
-                ] as { key: HistoryFilter; label: string }[]
-              ).map(f => (
-                <button
-                  key={f.key}
-                  onClick={() => setHistoryTypeFilter(f.key)}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
-                    historyTypeFilter === f.key
-                      ? 'bg-warning/15 text-warning border-warning/40'
-                      : 'border-border text-sub hover:border-muted hover:text-text'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-              <span className="text-xs text-muted ml-1">
+                  { key: 'all',           label: 'All',      icon: null            },
+                  { key: 'delivery',      label: 'Delivery', icon: Bike            },
+                  { key: 'pickup',        label: 'Pickup',   icon: Store           },
+                  { key: 'dine_in',       label: 'Dine-In',  icon: UtensilsCrossed },
+                  { key: 'quick_dine_in', label: 'Quick',    icon: Zap             },
+                ] as { key: HistoryFilter; label: string; icon: React.ComponentType<IconProps> | null }[]
+              ).map(f => {
+                const FilterIcon = f.icon;
+                return (
+                  <button
+                    key={f.key}
+                    onClick={() => setHistoryTypeFilter(f.key)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
+                      historyTypeFilter === f.key
+                        ? 'bg-warning/15 text-warning border-warning/40'
+                        : 'border-border text-sub hover:border-muted hover:text-text'
+                    }`}
+                  >
+                    {FilterIcon && <FilterIcon size={12} />}
+                    {f.label}
+                  </button>
+                );
+              })}
+              <span className="text-xs text-muted ml-1 tabular-nums">
                 {historyTotal} total · showing {filteredHistory.length}
               </span>
             </div>
@@ -498,16 +558,15 @@ export default function OrdersScreen() {
       </div>
 
       {/* ── Serve & Charge Confirm Dialog ── */}
-      {serveConfirmId && (
-        <ConfirmDialog
-          title="Serve & Charge"
-          message="Are you sure you want to serve this order and charge the customer? This will complete the order."
-          confirmLabel="Yes, Serve & Charge"
-          confirmClass="bg-amber-600 hover:bg-amber-500 text-white"
-          onConfirm={() => handleServeAndCharge(serveConfirmId)}
-          onCancel={() => setServeConfirmId(null)}
-        />
-      )}
+      <ConfirmDialog
+        open={!!serveConfirmId}
+        title="Serve & Charge"
+        message="Are you sure you want to serve this order and charge the customer? This will complete the order."
+        confirmLabel="Yes, Serve & Charge"
+        icon={<Zap size={24} />}
+        onConfirm={() => serveConfirmId && handleServeAndCharge(serveConfirmId)}
+        onCancel={() => setServeConfirmId(null)}
+      />
 
       {/* ── Send Bill Modal ── */}
       {billOrderId && (
@@ -574,12 +633,15 @@ function OrderCard({
   const elapsed = elapsedMinutes(order.created_at);
   const isUrgent   = elapsed >= 10 && elapsed < 20;
   const isCritical = elapsed >= 20;
+  const actionNeeded = needsAction(order);
 
   const borderClass = isCritical
-    ? 'border-red-500/60 shadow-red-900/20 shadow-lg'
+    ? 'border-primary/60 shadow-[0_4px_24px_-8px_rgba(226,55,68,0.35)]'
     : isUrgent
-    ? 'border-orange-500/50 shadow-orange-900/20 shadow-md'
+    ? 'border-orange/50 shadow-[0_4px_20px_-8px_rgba(255,107,53,0.3)]'
     : 'border-border';
+
+  const accentClass = actionNeeded ? 'border-l-4 border-l-warning' : '';
 
   const isPendingOrCreated   = order.status === 'pending' || order.status === 'created';
   const isTableRequested     = order.status === 'table_requested';
@@ -606,10 +668,10 @@ function OrderCard({
     !order.driver_phone;
 
   const statusLabel = (order.status ?? '').replace(/_/g, ' ');
-  const statusColor = STATUS_COLOR[order.status] ?? 'bg-card text-sub border-border';
+  const statusBadge = STATUS_BADGE[order.status] ?? 'badge-neutral';
 
   return (
-    <div className={`bg-surface border rounded-2xl p-4 transition-all ${borderClass}`}>
+    <div className={`card card-hover p-4 ${borderClass} ${accentClass}`}>
       {/* ── Top Row ── */}
       <div className="flex items-start justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 flex-wrap">
@@ -617,60 +679,44 @@ function OrderCard({
           <span className="font-mono text-sm font-black text-text">#{shortId(order.id)}</span>
 
           {/* Elapsed */}
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+          <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full tabular-nums ${
             isCritical
-              ? 'bg-red-500/20 text-red-400 animate-pulse'
+              ? 'bg-primary/15 text-primary animate-pulse'
               : isUrgent
-              ? 'bg-orange-500/20 text-orange-400'
+              ? 'bg-orange/15 text-orange'
               : 'bg-card text-muted'
           }`}>
+            {(isCritical || isUrgent) && <AlertTriangle size={11} />}
             {timeAgo(order.created_at)}
-            {isCritical && ' 🔴'}
-            {isUrgent && !isCritical && ' ⚠️'}
           </span>
 
           {/* Order type label */}
-          {order.order_type && (
-            <span className="text-xs text-sub bg-card border border-border px-2 py-0.5 rounded-full">
-              {orderTypeLabel(order)}
-            </span>
-          )}
+          {order.order_type && <OrderTypeChip order={order} />}
         </div>
 
         {/* Status badge */}
-        <span className={`flex-shrink-0 text-xs font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wide ${statusColor}`}>
+        <span className={`${statusBadge} flex-shrink-0`}>
           {statusLabel}
         </span>
       </div>
 
       {/* ── Amount ── */}
-      <p className="text-xl font-black text-text mb-2">{fmt(order.total_paise)}</p>
+      <p className="text-xl font-black text-text mb-2 tabular-nums">{fmt(order.total_paise)}</p>
 
       {/* ── Customer ── */}
       {(order.customer_name || order.customer_phone) && (
         <div className="flex items-center gap-3 mb-1.5 flex-wrap">
           {order.customer_name && (
-            <span className="text-sm text-sub font-medium">{order.customer_name}</span>
+            <span className="inline-flex items-center gap-1.5 text-sm text-sub font-medium">
+              <User size={14} className="text-muted" />
+              {order.customer_name}
+            </span>
           )}
           {order.customer_phone && (
-            <div className="flex items-center gap-2">
-              <a
-                href={`tel:${order.customer_phone}`}
-                className="flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 font-semibold transition-colors"
-                title="Call customer"
-              >
-                <span>📞</span>
-                <span>Call</span>
-              </a>
-              <button
-                onClick={() => toWhatsApp(order.customer_phone!, `Hi, your order #${shortId(order.id)} update:`)}
-                className="flex items-center gap-1 text-xs text-green-400 hover:text-green-300 font-semibold transition-colors"
-                title="Open WhatsApp"
-              >
-                <span>💬</span>
-                <span>{order.customer_phone}</span>
-              </button>
-            </div>
+            <ContactChips
+              phone={order.customer_phone}
+              message={`Hi, your order #${shortId(order.id)} update:`}
+            />
           )}
         </div>
       )}
@@ -685,29 +731,17 @@ function OrderCard({
                 <span className="text-sm text-sub font-medium">{order.driver_name}</span>
               )}
               {order.driver_phone && (
-                <div className="flex items-center gap-2">
-                  <a
-                    href={`tel:${order.driver_phone}`}
-                    className="flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300 font-semibold transition-colors"
-                    title="Call driver"
-                  >
-                    <span>📞</span>
-                    <span>Call</span>
-                  </a>
-                  <button
-                    onClick={() => toWhatsApp(order.driver_phone!, `Hi, order #${shortId(order.id)} update:`)}
-                    className="flex items-center gap-1 text-xs text-green-400 hover:text-green-300 font-semibold transition-colors"
-                    title="Open WhatsApp"
-                  >
-                    <span>💬</span>
-                    <span>WhatsApp</span>
-                  </button>
-                </div>
+                <ContactChips
+                  phone={order.driver_phone}
+                  message={`Hi, order #${shortId(order.id)} update:`}
+                  label="WhatsApp"
+                />
               )}
             </div>
           ) : missingDriver ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold bg-yellow-500/15 text-yellow-400 border border-yellow-500/30 px-2 py-0.5 rounded-full animate-pulse">
-              🟡 No driver assigned
+            <span className="badge-warning animate-pulse normal-case tracking-normal font-semibold">
+              <AlertTriangle size={11} />
+              No driver assigned
             </span>
           ) : null}
         </div>
@@ -716,7 +750,7 @@ function OrderCard({
       {/* ── Customer is on the way (pickup) ── */}
       {isPickupOnTheWay && (
         <div className="mt-2 flex items-center gap-2 bg-warning/10 border border-warning/30 rounded-xl px-3 py-2">
-          <span className="text-base">🚶</span>
+          <Navigation size={16} className="text-warning" />
           <span className="text-sm font-semibold text-warning">Customer is on the way · deposit paid</span>
         </div>
       )}
@@ -724,7 +758,7 @@ function OrderCard({
       {/* ── dine_in_arrived notice ── */}
       {isDineInArrived && (
         <div className="mt-2 flex items-center gap-2 bg-info/10 border border-info/30 rounded-xl px-3 py-2">
-          <span className="text-base">🍽️</span>
+          <UtensilsCrossed size={16} className="text-info" />
           <span className="text-sm font-semibold text-info">Guests have arrived</span>
         </div>
       )}
@@ -735,34 +769,35 @@ function OrderCard({
         {/* pending/created + NOT quick_dine_in: Accept + Cancel */}
         {isPendingOrCreated && !isQuickDineIn && (
           <>
-            <ActionBtn label="✓ Accept"  className="bg-green-600 hover:bg-green-500 text-white" onClick={onAccept}  busy={busy} />
-            <ActionBtn label="✗ Cancel"  className="bg-primary hover:bg-primary/80 text-white"  onClick={onCancel}  busy={busy} />
+            <ActionBtn icon={<Check size={14} />} label="Accept" className="btn-success btn-sm" onClick={onAccept} busy={busy} />
+            <ActionBtn icon={<X size={14} />} label="Cancel" className="btn-danger btn-sm" onClick={onCancel} busy={busy} />
           </>
         )}
 
         {/* pending/created + quick_dine_in: Start Preparing */}
         {isPendingOrCreated && isQuickDineIn && (
-          <ActionBtn label="⚡ Start Preparing" className="bg-amber-600 hover:bg-amber-500 text-white" onClick={onStartPreparing} busy={busy} />
+          <ActionBtn icon={<Zap size={14} />} label="Start Preparing" className="btn btn-sm bg-amber text-white hover:bg-warning" onClick={onStartPreparing} busy={busy} />
         )}
 
         {/* dine_in + table_requested: Confirm Table + Decline */}
         {isDineInType && isTableRequested && (
           <>
-            <ActionBtn label="✓ Confirm Table" className="bg-green-600 hover:bg-green-500 text-white" onClick={onTableConfirm} busy={busy} />
-            <ActionBtn label="✗ Decline"       className="bg-primary hover:bg-primary/80 text-white"  onClick={onTableDecline} busy={busy} />
+            <ActionBtn icon={<Check size={14} />} label="Confirm Table" className="btn-success btn-sm" onClick={onTableConfirm} busy={busy} />
+            <ActionBtn icon={<X size={14} />} label="Decline" className="btn-danger btn-sm" onClick={onTableDecline} busy={busy} />
           </>
         )}
 
         {/* dine_in_arrived: Send Bill */}
         {isDineInArrived && (
-          <ActionBtn label="💳 Send Bill" className="bg-amber-600 hover:bg-amber-500 text-white" onClick={onSendBill} busy={busy} />
+          <ActionBtn icon={<CreditCard size={14} />} label="Send Bill" className="btn btn-sm bg-amber text-white hover:bg-warning" onClick={onSendBill} busy={busy} />
         )}
 
         {/* Pickup + accepted (waiting for deposit): disabled Start Preparing */}
         {isPickupWaitingDeposit && (
           <div className="flex flex-col gap-0.5">
-            <button disabled className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-card border border-border text-muted opacity-50 cursor-not-allowed">
-              🍳 Start Preparing
+            <button disabled className="btn-secondary btn-sm opacity-50 cursor-not-allowed">
+              <ChefHat size={14} />
+              Start Preparing
             </button>
             <span className="text-xs text-muted">Waiting for 50% deposit</span>
           </div>
@@ -770,17 +805,17 @@ function OrderCard({
 
         {/* Pickup + on_the_way, delivery/dine_in + accepted (non-quick): Start Preparing */}
         {!isQuickDineIn && !isPickupWaitingDeposit && (isAccepted || isPickupOnTheWay) && (
-          <ActionBtn label="🍳 Start Preparing" className="bg-green-700/80 hover:bg-green-700 text-white" onClick={onMarkPreparing} busy={busy} />
+          <ActionBtn icon={<ChefHat size={14} />} label="Start Preparing" className="btn-success btn-sm" onClick={onMarkPreparing} busy={busy} />
         )}
 
         {/* preparing + non-quick-dine-in: Mark Ready */}
         {isPreparing && !isQuickDineIn && (
-          <ActionBtn label="✓ Mark Ready" className="bg-green-600/90 hover:bg-green-600 text-white" onClick={onMarkReady} busy={busy} />
+          <ActionBtn icon={<Check size={14} />} label="Mark Ready" className="btn-success btn-sm" onClick={onMarkReady} busy={busy} />
         )}
 
         {/* quick_dine_in accepted/preparing/ready: Serve & Charge */}
         {isQuickDineIn && (isAcceptedOrPreparing || isReady) && (
-          <ActionBtn label="⚡ Serve & Charge" className="bg-amber-600 hover:bg-amber-500 text-white" onClick={onServeAndCharge} busy={busy} />
+          <ActionBtn icon={<Zap size={14} />} label="Serve & Charge" className="btn btn-sm bg-amber text-white hover:bg-warning" onClick={onServeAndCharge} busy={busy} />
         )}
 
         {/* accepted/preparing: Set Prep Time dropdown (not for pickup waiting deposit) */}
@@ -789,16 +824,23 @@ function OrderCard({
             <button
               disabled={busy}
               onClick={onTogglePrepDropdown}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-sub bg-card border border-border hover:border-muted hover:text-text transition-all disabled:opacity-40"
+              aria-expanded={prepDropdownOpen}
+              className="btn-secondary btn-sm"
             >
-              <span>⏱️</span><span>Set Prep Time</span>
-              <span className="text-muted">{prepDropdownOpen ? '▲' : '▼'}</span>
+              <Clock size={14} />
+              <span>Set Prep Time</span>
+              {prepDropdownOpen ? <ChevronUp size={13} className="text-muted" /> : <ChevronDown size={13} className="text-muted" />}
             </button>
             {prepDropdownOpen && (
-              <div className="absolute bottom-full left-0 mb-1 z-20 bg-surface border border-border rounded-xl shadow-2xl overflow-hidden min-w-[130px]">
+              <div className="absolute bottom-full left-0 mb-1.5 z-20 modal-panel !rounded-xl overflow-hidden min-w-[140px] py-1">
                 {PREP_TIME_OPTIONS.map(min => (
-                  <button key={min} onClick={() => onSetPrepTime(min)} className="w-full text-left px-4 py-2 text-sm text-text hover:bg-card transition-colors">
-                    {min} min
+                  <button
+                    key={min}
+                    onClick={() => onSetPrepTime(min)}
+                    className="w-full text-left px-4 py-2 text-sm text-text hover:bg-card transition-colors flex items-center gap-2"
+                  >
+                    <Clock size={13} className="text-muted" />
+                    <span className="tabular-nums">{min} min</span>
                   </button>
                 ))}
               </div>
@@ -808,16 +850,16 @@ function OrderCard({
 
         {/* Send Bill for dine_in/quick_dine_in (not dine_in_arrived — that has dedicated button above) */}
         {isDineIn(order) && !isDineInArrived && (
-          <ActionBtn label="💳 Send Bill" className="bg-card border border-border text-sub hover:text-text hover:border-muted" onClick={onSendBill} busy={busy} />
+          <ActionBtn icon={<CreditCard size={14} />} label="Send Bill" className="btn-secondary btn-sm" onClick={onSendBill} busy={busy} />
         )}
 
         {/* Send Bill for delivery/pickup */}
         {isDelivPickup && !isDineInArrived && (
-          <ActionBtn label="💳 Send Bill" className="bg-card border border-border text-sub hover:text-text hover:border-muted" onClick={onSendBill} busy={busy} />
+          <ActionBtn icon={<CreditCard size={14} />} label="Send Bill" className="btn-secondary btn-sm" onClick={onSendBill} busy={busy} />
         )}
 
         {/* View Details — always */}
-        <ActionBtn label="🔍 View Details" className="bg-card border border-border text-sub hover:text-text hover:border-muted" onClick={onViewDetail} busy={false} />
+        <ActionBtn icon={<Eye size={14} />} label="View Details" className="btn-ghost btn-sm border border-border" onClick={onViewDetail} busy={false} />
       </div>
     </div>
   );
@@ -826,28 +868,31 @@ function OrderCard({
 // ─── Action Button ────────────────────────────────────────────────────────────
 
 function ActionBtn({
+  icon,
   label,
   className,
   onClick,
   busy,
 }: {
+  icon?: React.ReactNode;
   label: string;
   className: string;
   onClick: () => void;
   busy: boolean;
 }) {
   return (
-    <button
-      disabled={busy}
-      onClick={onClick}
-      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all disabled:opacity-40 ${className}`}
-    >
+    <button disabled={busy} onClick={onClick} className={className}>
       {busy ? (
-        <span className="flex items-center gap-1">
-          <span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+        <>
+          <Spinner size={14} />
           <span>Working…</span>
-        </span>
-      ) : label}
+        </>
+      ) : (
+        <>
+          {icon}
+          <span>{label}</span>
+        </>
+      )}
     </button>
   );
 }
@@ -880,7 +925,9 @@ function HistoryList({
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
-        <div className="text-4xl opacity-50">📋</div>
+        <div className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+          <Receipt size={26} />
+        </div>
         <p className="text-sub font-medium">No order history yet</p>
         <p className="text-muted text-sm">Completed orders will appear here.</p>
       </div>
@@ -890,35 +937,30 @@ function HistoryList({
   return (
     <div className="space-y-2">
       {items.map(order => {
-        const statusColor = STATUS_COLOR[order.status] ?? 'bg-card text-sub border-border';
-        const typeLabel = orderTypeLabel(order);
+        const statusBadge = STATUS_BADGE[order.status] ?? 'badge-neutral';
         return (
           <div
             key={order.id}
-            className="bg-surface border border-border rounded-xl px-4 py-3 flex items-center justify-between gap-4"
+            className="card card-hover px-4 py-3 !rounded-xl flex items-center justify-between gap-4"
           >
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap mb-0.5">
+              <div className="flex items-center gap-2 flex-wrap mb-1">
                 <span className="font-mono text-sm font-black text-text">#{shortId(order.id)}</span>
-                {typeLabel && (
-                  <span className="text-xs text-muted">{typeLabel}</span>
-                )}
+                <OrderTypeChip order={order} />
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full border uppercase ${statusColor}`}>
+                <span className={statusBadge}>
                   {order.status.replace(/_/g, ' ')}
                 </span>
                 {order.created_at && (
-                  <span className="text-xs text-muted">{timeAgo(order.created_at)}</span>
+                  <span className="text-xs text-muted tabular-nums">{timeAgo(order.created_at)}</span>
                 )}
               </div>
             </div>
             <div className="flex items-center gap-3 flex-shrink-0">
-              <span className="text-base font-black text-text">{fmt(order.total_paise)}</span>
-              <button
-                onClick={() => onViewDetail(order.id)}
-                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-card border border-border text-sub hover:text-text hover:border-muted transition-all"
-              >
+              <span className="text-base font-black text-text tabular-nums">{fmt(order.total_paise)}</span>
+              <button onClick={() => onViewDetail(order.id)} className="btn-secondary btn-sm">
+                <Eye size={13} />
                 Details
               </button>
             </div>
@@ -928,14 +970,10 @@ function HistoryList({
 
       {hasMore && (
         <div className="pt-2 flex justify-center">
-          <button
-            onClick={onLoadMore}
-            disabled={loadingMore}
-            className="px-6 py-2.5 rounded-xl text-sm font-semibold border border-border text-sub hover:text-text hover:border-muted transition-all disabled:opacity-40 flex items-center gap-2"
-          >
+          <button onClick={onLoadMore} disabled={loadingMore} className="btn-secondary">
             {loadingMore ? (
               <>
-                <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                <Spinner size={16} />
                 <span>Loading…</span>
               </>
             ) : 'Load more'}
@@ -949,85 +987,41 @@ function HistoryList({
 // ─── Empty State ──────────────────────────────────────────────────────────────
 
 function EmptyState({ tab }: { tab: Tab }) {
-  const messages: Record<Tab, { icon: string; title: string; body: string }> = {
+  const messages: Record<Tab, { icon: React.ComponentType<IconProps>; title: string; body: string }> = {
     delivery: {
-      icon: '🛵',
+      icon: Bike,
       title: 'No delivery orders',
       body: 'Delivery orders will appear here automatically.',
     },
     pickup: {
-      icon: '🏪',
+      icon: Store,
       title: 'No pickup orders',
       body: 'Pickup orders will appear here automatically.',
     },
     dine_in: {
-      icon: '🍽️',
+      icon: UtensilsCrossed,
       title: 'No dine-in orders',
       body: 'Dine-in orders will appear here automatically.',
     },
     quick_dine_in: {
-      icon: '⚡',
+      icon: Zap,
       title: 'No quick dine-in orders',
       body: 'Quick dine-in orders will appear here automatically.',
     },
     history: {
-      icon: '📋',
+      icon: Receipt,
       title: 'No order history',
       body: 'Completed orders will appear here.',
     },
   };
-  const { icon, title, body } = messages[tab];
+  const { icon: Icon, title, body } = messages[tab];
   return (
-    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
-      <div className="text-5xl opacity-40">{icon}</div>
+    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center animate-fade-in">
+      <div className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+        <Icon size={26} />
+      </div>
       <p className="text-text font-semibold">{title}</p>
       <p className="text-muted text-sm max-w-xs">{body}</p>
-    </div>
-  );
-}
-
-// ─── Confirm Dialog ───────────────────────────────────────────────────────────
-
-function ConfirmDialog({
-  title,
-  message,
-  confirmLabel,
-  confirmClass,
-  onConfirm,
-  onCancel,
-}: {
-  title: string;
-  message: string;
-  confirmLabel: string;
-  confirmClass: string;
-  onConfirm: () => void;
-  onCancel: () => void;
-}) {
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-      onClick={e => { if (e.target === e.currentTarget) onCancel(); }}
-    >
-      <div className="bg-surface border border-border rounded-2xl w-full max-w-sm shadow-2xl">
-        <div className="px-6 pt-6 pb-4">
-          <h3 className="text-base font-black text-text mb-2">{title}</h3>
-          <p className="text-sm text-sub leading-relaxed">{message}</p>
-        </div>
-        <div className="flex gap-3 px-6 pb-6">
-          <button
-            onClick={onCancel}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-sub border border-border hover:border-muted hover:text-text transition-all"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition-all ${confirmClass}`}
-          >
-            {confirmLabel}
-          </button>
-        </div>
-      </div>
     </div>
   );
 }
@@ -1050,6 +1044,13 @@ function SendBillModal({
   const [extraRupees, setExtraRupees] = useState('');
   const [extraNote, setExtraNote] = useState('');
   const [sending, setSending] = useState(false);
+  const panelRef = useFocusTrap<HTMLDivElement>(true);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
 
   async function handleSend() {
     if (!token) return;
@@ -1070,13 +1071,26 @@ function SendBillModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
+      className="modal-overlay flex items-center justify-center p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="bg-surface border border-border rounded-2xl w-full max-w-sm shadow-2xl">
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Send bill"
+        className="modal-panel w-full max-w-sm"
+      >
         <div className="flex items-center justify-between px-6 py-4 border-b border-border">
-          <h3 className="text-base font-black text-text">Send Bill</h3>
-          <button onClick={onClose} className="text-muted hover:text-sub text-2xl leading-none">×</button>
+          <div className="flex items-center gap-2.5">
+            <span className="icon-chip w-8 h-8 rounded-lg bg-info/15 text-info">
+              <CreditCard size={16} />
+            </span>
+            <h3 className="text-base font-black text-text">Send Bill</h3>
+          </div>
+          <button onClick={onClose} aria-label="Close" className="btn-ghost btn-sm !min-h-[32px] !px-2 rounded-lg">
+            <X size={18} />
+          </button>
         </div>
         <div className="px-6 py-5 space-y-4">
           <div>
@@ -1092,7 +1106,7 @@ function SendBillModal({
                 placeholder="0"
                 value={extraRupees}
                 onChange={e => setExtraRupees(e.target.value)}
-                className="w-full bg-card border border-border rounded-xl pl-8 pr-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+                className="input !pl-8 tabular-nums"
               />
             </div>
           </div>
@@ -1105,29 +1119,26 @@ function SendBillModal({
               placeholder="e.g. Extra service charge"
               value={extraNote}
               onChange={e => setExtraNote(e.target.value)}
-              className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+              className="input"
             />
           </div>
         </div>
         <div className="flex gap-3 px-6 pb-6">
-          <button
-            onClick={onClose}
-            disabled={sending}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-sub border border-border hover:border-muted hover:text-text transition-all disabled:opacity-40"
-          >
+          <button onClick={onClose} disabled={sending} className="btn-secondary flex-1">
             Cancel
           </button>
-          <button
-            onClick={handleSend}
-            disabled={sending}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary/90 transition-all disabled:opacity-40 flex items-center justify-center gap-2"
-          >
+          <button onClick={handleSend} disabled={sending} className="btn-primary flex-1">
             {sending ? (
               <>
-                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <Spinner size={16} />
                 <span>Sending…</span>
               </>
-            ) : '💳 Send Bill'}
+            ) : (
+              <>
+                <CreditCard size={16} />
+                <span>Send Bill</span>
+              </>
+            )}
           </button>
         </div>
       </div>

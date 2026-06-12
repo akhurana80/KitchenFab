@@ -3,7 +3,12 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { TableSkeleton } from '../../components/Skeleton';
+import ConfirmDialog from '../../components/ConfirmDialog';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { fmt } from '../../utils/format';
+import {
+  Store, Search, UtensilsCrossed, Plus, Pencil, Trash, X, Download, Spinner,
+} from '../../components/icons';
 
 type MenuItem = {
   id: string;
@@ -64,6 +69,8 @@ export default function MenuScreen() {
   const [saving, setSaving] = useState(false);
 
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<MenuItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // ── Load restaurant first, then menu ──────────────────────────────────────
   useEffect(() => {
@@ -212,14 +219,16 @@ export default function MenuScreen() {
   // ── Delete ─────────────────────────────────────────────────────────────────
   async function handleDelete(item: MenuItem) {
     if (!token) return;
-    const confirmed = window.confirm(`Delete "${item.name}"? This cannot be undone.`);
-    if (!confirmed) return;
+    setDeleting(true);
     try {
       await api.deleteMenuItem(token, item.id);
       setItems(prev => prev.filter(i => i.id !== item.id));
       show('Item deleted', 'success');
+      setDeleteTarget(null);
     } catch (e) {
       show(e instanceof Error ? e.message : 'Failed to delete item', 'error');
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -250,8 +259,10 @@ export default function MenuScreen() {
   // ── No restaurant ──────────────────────────────────────────────────────────
   if (!restaurantLoading && noRestaurant) {
     return (
-      <div className="flex flex-col items-center justify-center h-full min-h-[60vh] gap-4 text-center p-8">
-        <div className="text-5xl">🏪</div>
+      <div className="flex flex-col items-center justify-center h-full min-h-[60vh] gap-4 text-center p-8 animate-page-in">
+        <div className="icon-chip w-16 h-16 rounded-2xl bg-card text-muted">
+          <Store size={30} />
+        </div>
         <h2 className="text-xl font-bold text-text">No restaurant found</h2>
         <p className="text-sub text-sm max-w-xs">
           You don't have a restaurant profile yet. Complete onboarding to get started.
@@ -291,7 +302,7 @@ export default function MenuScreen() {
 
   // ── Main render ────────────────────────────────────────────────────────────
   return (
-    <div className="p-6 space-y-5 min-h-full">
+    <div className="p-6 space-y-5 min-h-full animate-page-in">
 
       {/* ── Header ── */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -299,23 +310,17 @@ export default function MenuScreen() {
           <h1 className="text-xl font-black text-text tracking-tight truncate">
             {restaurant?.name ?? 'Menu'}
           </h1>
-          <span className="flex-shrink-0 bg-warning/15 text-warning text-xs font-bold px-2.5 py-1 rounded-full">
+          <span className="badge-warning flex-shrink-0 tabular-nums">
             {items.length} item{items.length !== 1 ? 's' : ''}
           </span>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
-          <button
-            onClick={handleImport}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-sub border border-border hover:border-muted hover:text-text transition-all"
-          >
-            <span className="text-sm">📍</span>
+          <button onClick={handleImport} className="btn-secondary">
+            <Download size={16} />
             <span>Import</span>
           </button>
-          <button
-            onClick={openAdd}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary/90 active:scale-95 transition-all"
-          >
-            <span className="text-base leading-none font-black">+</span>
+          <button onClick={openAdd} className="btn-primary">
+            <Plus size={16} />
             <span>Add Item</span>
           </button>
         </div>
@@ -389,25 +394,27 @@ export default function MenuScreen() {
 
       {/* ── Empty state: no items at all ── */}
       {items.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-24 gap-4 text-center">
-          <div className="text-5xl select-none">🍽️</div>
+        <div className="flex flex-col items-center justify-center py-24 gap-4 text-center animate-fade-in">
+          <div className="icon-chip w-16 h-16 rounded-2xl bg-card text-muted">
+            <UtensilsCrossed size={30} />
+          </div>
           <div>
             <h3 className="text-lg font-bold text-text mb-1">No menu items yet</h3>
             <p className="text-sub text-sm">Add your first item to start accepting orders.</p>
           </div>
-          <button
-            onClick={openAdd}
-            className="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary/90 active:scale-95 transition-all"
-          >
-            + Add First Item
+          <button onClick={openAdd} className="btn-primary">
+            <Plus size={16} />
+            Add First Item
           </button>
         </div>
       )}
 
       {/* ── Empty state: filters active but no match ── */}
       {items.length > 0 && filtered.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
-          <div className="text-4xl select-none">🔍</div>
+        <div className="flex flex-col items-center justify-center py-16 gap-3 text-center animate-fade-in">
+          <div className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+            <Search size={26} />
+          </div>
           <p className="text-sub text-sm">No items match the current filters.</p>
           <button
             onClick={clearFilters}
@@ -428,7 +435,7 @@ export default function MenuScreen() {
               toggling={togglingId === item.id}
               onToggle={() => toggleAvailability(item)}
               onEdit={() => openEdit(item)}
-              onDelete={() => handleDelete(item)}
+              onDelete={() => setDeleteTarget(item)}
             />
           ))}
         </div>
@@ -445,6 +452,19 @@ export default function MenuScreen() {
           onClose={closeModal}
         />
       )}
+
+      {/* ── Delete confirm ── */}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        title="Delete item?"
+        message={deleteTarget ? `Delete "${deleteTarget.name}"? This cannot be undone.` : ''}
+        confirmLabel="Delete"
+        variant="danger"
+        icon={<Trash size={24} />}
+        busy={deleting}
+        onConfirm={() => deleteTarget && handleDelete(deleteTarget)}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </div>
   );
 }
@@ -464,9 +484,9 @@ function VegDot({ isVeg }: { isVeg: boolean | null }) {
     return (
       <span
         title="Veg"
-        className="inline-flex items-center justify-center w-4 h-4 rounded border-2 border-success flex-shrink-0"
+        className="inline-flex items-center justify-center w-5 h-5 rounded-md border-2 border-success flex-shrink-0"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-success block" />
+        <span className="w-2 h-2 rounded-full bg-success block" />
       </span>
     );
   }
@@ -474,18 +494,18 @@ function VegDot({ isVeg }: { isVeg: boolean | null }) {
     return (
       <span
         title="Non-Veg"
-        className="inline-flex items-center justify-center w-4 h-4 rounded border-2 border-primary flex-shrink-0"
+        className="inline-flex items-center justify-center w-5 h-5 rounded-md border-2 border-primary flex-shrink-0"
       >
-        <span className="w-1.5 h-1.5 rounded-full bg-primary block" />
+        <span className="w-2 h-2 rounded-full bg-primary block" />
       </span>
     );
   }
   return (
     <span
       title="Type not specified"
-      className="inline-flex items-center justify-center w-4 h-4 rounded border-2 border-border flex-shrink-0"
+      className="inline-flex items-center justify-center w-5 h-5 rounded-md border-2 border-border flex-shrink-0"
     >
-      <span className="w-1.5 h-1.5 rounded-full bg-muted block" />
+      <span className="w-2 h-2 rounded-full bg-muted block" />
     </span>
   );
 }
@@ -517,25 +537,21 @@ function ToggleSwitch({ on, disabled, onToggle, label }: {
 
 function MenuItemCard({ item, toggling, onToggle, onEdit, onDelete }: CardProps) {
   return (
-    <div className="relative bg-surface border border-border rounded-2xl p-4 transition-all hover:border-muted group">
+    <div className="relative card card-hover p-4 group">
       {/* Hover action buttons — revealed via group-hover */}
-      <div className="absolute top-3 right-3 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity z-10">
+      <div className="absolute top-3 right-3 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
         <button
           onClick={e => { e.stopPropagation(); onEdit(); }}
           className="flex items-center gap-1 px-2.5 py-1.5 bg-info/15 text-info text-xs font-semibold rounded-lg hover:bg-info/30 transition-all"
         >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M16.862 4.487a2.1 2.1 0 1 1 2.97 2.97L7.5 19.79l-4 1 1-4 12.362-12.303z" />
-          </svg>
+          <Pencil size={12} />
           Edit
         </button>
         <button
           onClick={e => { e.stopPropagation(); onDelete(); }}
           className="flex items-center gap-1 px-2.5 py-1.5 bg-primary/15 text-primary text-xs font-semibold rounded-lg hover:bg-primary/30 transition-all"
         >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-          </svg>
+          <Trash size={12} />
           Delete
         </button>
       </div>
@@ -555,7 +571,7 @@ function MenuItemCard({ item, toggling, onToggle, onEdit, onDelete }: CardProps)
             )}
           </div>
         </div>
-        <p className="flex-shrink-0 text-sm font-black text-warning">{fmt(item.price_paise)}</p>
+        <p className="flex-shrink-0 text-sm font-black text-warning tabular-nums">{fmt(item.price_paise)}</p>
       </div>
 
       {/* Description */}
@@ -593,24 +609,27 @@ type ModalProps = {
 };
 
 function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalProps) {
+  const panelRef = useFocusTrap<HTMLDivElement>(true);
+
   function set<K extends keyof FormState>(key: K, val: FormState[K]) {
     onChange({ ...form, [key]: val });
   }
 
-  function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Escape') onClose();
-  }
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={editing ? 'Edit menu item' : 'Add menu item'}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-      onKeyDown={handleKeyDown}
+      className="modal-overlay flex items-center justify-center p-4"
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="bg-surface border border-border rounded-2xl w-full max-w-md shadow-2xl flex flex-col max-h-[90vh]">
+      <div ref={panelRef} className="modal-panel w-full max-w-md flex flex-col max-h-[90vh]">
 
         {/* Modal header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border flex-shrink-0">
@@ -620,9 +639,9 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalPr
           <button
             onClick={onClose}
             aria-label="Close"
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-sub hover:bg-card text-xl leading-none transition-all"
+            className="btn-ghost btn-sm !min-h-[32px] !px-2 rounded-lg"
           >
-            ×
+            <X size={18} />
           </button>
         </div>
 
@@ -640,7 +659,7 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalPr
               onChange={e => set('name', e.target.value)}
               placeholder="e.g. Paneer Butter Masala"
               autoFocus
-              className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+              className="input"
             />
           </div>
 
@@ -660,7 +679,7 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalPr
                 value={form.price}
                 onChange={e => set('price', e.target.value)}
                 placeholder="0"
-                className="w-full bg-card border border-border rounded-xl pl-8 pr-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+                className="input !pl-8 tabular-nums"
               />
             </div>
           </div>
@@ -675,7 +694,7 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalPr
               onChange={e => set('description', e.target.value)}
               placeholder="Short description of the dish…"
               rows={2}
-              className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors resize-none"
+              className="input resize-none"
             />
           </div>
 
@@ -689,7 +708,7 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalPr
               value={form.cuisineType}
               onChange={e => set('cuisineType', e.target.value)}
               placeholder="e.g. North Indian, Chinese…"
-              className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+              className="input"
             />
           </div>
 
@@ -739,21 +758,16 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalPr
 
         {/* Modal footer */}
         <div className="flex gap-3 px-6 py-4 border-t border-border flex-shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-sub border border-border hover:border-muted hover:text-text transition-all disabled:opacity-40"
-          >
+          <button type="button" onClick={onClose} disabled={saving} className="btn-secondary flex-1">
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={onSave}
-            disabled={saving}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-primary hover:bg-primary/90 active:scale-95 transition-all disabled:opacity-40 disabled:active:scale-100"
-          >
-            {saving ? 'Saving…' : 'Save'}
+          <button type="button" onClick={onSave} disabled={saving} className="btn-primary flex-1">
+            {saving ? (
+              <>
+                <Spinner size={16} />
+                <span>Saving…</span>
+              </>
+            ) : 'Save'}
           </button>
         </div>
       </div>

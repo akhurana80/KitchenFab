@@ -4,7 +4,16 @@
 
 @layer base {
   * { box-sizing: border-box; }
-  body { background-color: #0A0A0A; color: #FFFFFF; }
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background-color: #0A0A0A;
+    color: #FFFFFF;
+    font-feature-settings: 'cv11', 'ss01';
+  }
   input[type=number]::-webkit-outer-spin-button,
   input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
   input[type=number] { -moz-appearance: textfield; }
@@ -12,6 +21,101 @@
   ::-webkit-scrollbar-track { background: #0A0A0A; }
   ::-webkit-scrollbar-thumb { background: #2A2A2A; border-radius: 3px; }
   ::-webkit-scrollbar-thumb:hover { background: #3A3A3A; }
+  ::selection { background: rgba(226, 55, 68, 0.35); }
+
+  /* Global keyboard focus affordance */
+  :focus-visible {
+    outline: 2px solid rgba(10, 132, 255, 0.7);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+}
+
+@layer components {
+  /* ── Buttons ─────────────────────────────────────────────────────────── */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold
+           min-h-[40px] select-none whitespace-nowrap
+           transition-all duration-150 active:scale-[0.98]
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/70
+           focus-visible:ring-offset-2 focus-visible:ring-offset-bg
+           disabled:opacity-40 disabled:pointer-events-none;
+  }
+  .btn-sm { @apply min-h-[36px] px-3 text-xs rounded-lg; }
+  .btn-lg { @apply min-h-[48px] px-6 text-base rounded-xl; }
+  .btn-primary {
+    @apply btn bg-primary text-white hover:bg-[#ef4350]
+           shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_2px_8px_-2px_rgba(226,55,68,0.5)];
+  }
+  .btn-secondary {
+    @apply btn bg-card text-text border border-border hover:bg-[#262626] hover:border-[#3A3A3A];
+  }
+  .btn-ghost {
+    @apply btn bg-transparent text-sub hover:bg-card hover:text-text;
+  }
+  .btn-danger {
+    @apply btn bg-primary/15 text-primary border border-primary/30 hover:bg-primary/25;
+  }
+  .btn-success {
+    @apply btn bg-success text-black hover:bg-[#4cd964]
+           shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_2px_8px_-2px_rgba(52,199,89,0.45)];
+  }
+  .btn-info {
+    @apply btn bg-info text-white hover:bg-[#2693ff]
+           shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_2px_8px_-2px_rgba(10,132,255,0.5)];
+  }
+
+  /* ── Surfaces ────────────────────────────────────────────────────────── */
+  .card {
+    @apply bg-surface border border-border rounded-2xl shadow-card;
+  }
+  .card-hover {
+    @apply transition-all duration-200 hover:border-[#3A3A3A] hover:shadow-lift hover:-translate-y-0.5;
+  }
+
+  /* ── Inputs ──────────────────────────────────────────────────────────── */
+  .input {
+    @apply w-full bg-card border border-border rounded-xl px-3.5 py-2.5 text-sm text-text
+           placeholder:text-muted transition-colors duration-150 outline-none min-h-[42px]
+           focus:border-info focus:ring-2 focus:ring-info/25
+           disabled:opacity-50;
+  }
+
+  /* ── Badges ──────────────────────────────────────────────────────────── */
+  .badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold
+           uppercase tracking-wide whitespace-nowrap;
+  }
+  .badge-success { @apply badge bg-success/15 text-success; }
+  .badge-warning { @apply badge bg-warning/15 text-warning; }
+  .badge-danger  { @apply badge bg-primary/15 text-primary; }
+  .badge-info    { @apply badge bg-info/15 text-info; }
+  .badge-purple  { @apply badge bg-purple/15 text-purple; }
+  .badge-orange  { @apply badge bg-orange/15 text-orange; }
+  .badge-neutral { @apply badge bg-card text-sub border border-border; }
+
+  /* ── Modals ──────────────────────────────────────────────────────────── */
+  .modal-overlay {
+    @apply fixed inset-0 z-50 bg-black/70 backdrop-blur-sm;
+    animation: overlayIn 0.18s ease-out both;
+  }
+  .modal-panel {
+    @apply relative bg-surface border border-border rounded-2xl shadow-2xl;
+    animation: modalIn 0.18s ease-out both;
+  }
+
+  /* ── Icon chip (tinted circle around an icon) ────────────────────────── */
+  .icon-chip {
+    @apply inline-flex items-center justify-center rounded-xl w-10 h-10 flex-shrink-0;
+  }
+
+  /* ── Table polish ────────────────────────────────────────────────────── */
+  .th {
+    @apply text-left text-xs font-semibold uppercase tracking-wider text-sub px-4 py-3;
+  }
+  .tr-hover {
+    @apply border-b border-border/60 transition-colors hover:bg-card/60;
+  }
 }
 
 @layer utilities {
@@ -22,15 +126,46 @@
     overflow: hidden;
   }
   .animate-in { animation: slideIn 0.2s ease-out; }
-  @keyframes slideIn {
-    from { opacity: 0; transform: translateY(-8px); }
-    to   { opacity: 1; transform: translateY(0); }
+  .animate-fade-in { animation: fadeIn 0.25s ease-out both; }
+  .animate-page-in { animation: pageIn 0.3s ease-out both; }
+  .animate-toast-in { animation: toastIn 0.22s cubic-bezier(0.21, 1.02, 0.73, 1) both; }
+  .pulse-dot { animation: pulseDot 1.4s ease-in-out infinite; }
+  .skeleton-shimmer {
+    background: linear-gradient(100deg, #1E1E1E 40%, #2A2A2A 50%, #1E1E1E 60%);
+    background-size: 200% 100%;
+    animation: shimmer 1.6s ease-in-out infinite;
   }
-  .pulse-dot {
-    animation: pulseDot 1.4s ease-in-out infinite;
-  }
-  @keyframes pulseDot {
-    0%, 100% { opacity: 1; }
-    50%       { opacity: 0.3; }
-  }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.3; }
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes overlayIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes shimmer {
+  0%   { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

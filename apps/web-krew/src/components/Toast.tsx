@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useState } from 'react';
+import { AlertTriangle, CircleCheck, Info } from './icons';
 
 type ToastType = 'success' | 'error' | 'info';
 type ToastItem = { id: number; message: string; type: ToastType };
@@ -20,21 +21,29 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   globalShow = show;
 
-  const bg: Record<ToastType, string> = {
-    success: 'bg-success',
-    error:   'bg-primary',
-    info:    'bg-info',
+  const styles: Record<ToastType, { accent: string; iconColor: string; icon: React.ReactNode }> = {
+    success: { accent: 'border-l-success', iconColor: 'text-success', icon: <CircleCheck size={18} /> },
+    error:   { accent: 'border-l-primary', iconColor: 'text-primary', icon: <AlertTriangle size={18} /> },
+    info:    { accent: 'border-l-info',    iconColor: 'text-info',    icon: <Info size={18} /> },
   };
 
   return (
     <Ctx.Provider value={{ show }}>
       {children}
       <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
-        {toasts.map(t => (
-          <div key={t.id} className={`${bg[t.type]} text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg animate-in slide-in-from-right-4 duration-200 max-w-sm`}>
-            {t.message}
-          </div>
-        ))}
+        {toasts.map(t => {
+          const s = styles[t.type];
+          return (
+            <div
+              key={t.id}
+              role="status"
+              className={`flex items-start gap-3 bg-surface border border-border border-l-4 ${s.accent} text-text text-sm font-medium pl-3.5 pr-4 py-3 rounded-xl shadow-lift animate-toast-in max-w-sm`}
+            >
+              <span className={`${s.iconColor} mt-px`}>{s.icon}</span>
+              <span className="leading-snug">{t.message}</span>
+            </div>
+          );
+        })}
       </div>
     </Ctx.Provider>
   );

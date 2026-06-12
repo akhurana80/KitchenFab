@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Animated, FlatList, Pressable, RefreshControl,
+  Animated, RefreshControl,
   ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -12,7 +12,9 @@ import { useCart } from '../../context/CartContext';
 import { showToast } from '../../components/Toast';
 import { OrderCardSkeleton, SkeletonBox } from '../../components/Skeleton';
 import { OfferBanners, OfferModal } from '../../components/OfferBanners';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
+import { Badge, Button, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
+import { lightImpact } from '../../utils/haptics';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { TrackExploreStackParamList } from '../../navigation/types';
 
@@ -38,7 +40,7 @@ const STATUS_BG: Record<string, string> = {
   deposit_paid: colors.infoFaded, dine_in_arrived: colors.successFaded, bill_sent: colors.primaryFaded,
   accepted: colors.infoFaded, preparing: colors.primaryFaded, on_the_way: colors.primaryFaded,
   ready: colors.successFaded, delivered: colors.successFaded, picked_up: colors.successFaded,
-  completed: colors.successFaded, cancelled: 'rgba(239,68,68,0.12)',
+  completed: colors.successFaded, cancelled: colors.errorFaded,
 };
 const STATUS_COLOR: Record<string, string> = {
   created: colors.primary, table_requested: colors.info, table_confirmed: colors.info,
@@ -108,6 +110,7 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
   }, [load]);
 
   const onRefresh = useCallback(() => {
+    lightImpact();
     setRefreshing(true);
     load().finally(() => setRefreshing(false));
   }, [load]);
@@ -149,52 +152,59 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
         {/* ── TRACKING MODE ── */}
         {hasActive && activeOrder && (
           <>
-            <View style={s.trackHeader}>
-              <View style={s.trackHeaderLeft}>
-                <View style={s.liveDotWrap}>
-                  <Animated.View style={[s.liveDotPulse, { transform: [{ scale: pulseAnim }] }]} />
-                  <View style={s.liveDot} />
+            <FadeSlideIn>
+              <View style={s.trackHeader}>
+                <View style={s.trackHeaderLeft}>
+                  <View style={s.liveDotWrap}>
+                    <Animated.View style={[s.liveDotPulse, { transform: [{ scale: pulseAnim }] }]} />
+                    <View style={s.liveDot} />
+                  </View>
+                  <Text style={s.trackHeaderTitle}>Live Tracking</Text>
                 </View>
-                <Text style={s.trackHeaderTitle}>Live Tracking</Text>
+                <Text style={s.trackHeaderSub}>Updates every 30s</Text>
               </View>
-              <Text style={s.trackHeaderSub}>Updates every 30s</Text>
-            </View>
+            </FadeSlideIn>
 
-            <Pressable style={s.activeCard} onPress={() => goToDetail(activeOrder.id)}>
-              <View style={s.activeCardTop}>
-                <View style={s.activeCardLeft}>
-                  <Text style={s.activeRestaurant}>{activeOrder.restaurant_name}</Text>
-                  <Text style={s.activeOrderId}>#{activeOrder.id.slice(-8).toUpperCase()}</Text>
+            <FadeSlideIn delay={60}>
+              <PressableScale style={s.activeCard} haptic onPress={() => goToDetail(activeOrder.id)}>
+                <View style={s.activeCardTop}>
+                  <View style={s.activeCardLeft}>
+                    <Text style={s.activeRestaurant}>{activeOrder.restaurant_name}</Text>
+                    <Text style={s.activeOrderId}>#{activeOrder.id.slice(-8).toUpperCase()}</Text>
+                  </View>
+                  <Badge
+                    label={titleCase(activeOrder.status)}
+                    size="sm"
+                    color={STATUS_COLOR[activeOrder.status] ?? colors.primary}
+                    fadedColor={STATUS_BG[activeOrder.status] ?? colors.primaryFaded}
+                  />
                 </View>
-                <View style={[s.statusBadge, { backgroundColor: STATUS_BG[activeOrder.status] ?? colors.primaryFaded }]}>
-                  <Text style={[s.statusBadgeText, { color: STATUS_COLOR[activeOrder.status] ?? colors.primary }]}>
-                    {titleCase(activeOrder.status)}
-                  </Text>
+                <View style={s.activeCardBottom}>
+                  <Text style={s.activeTotal}>{formatCurrency(activeOrder.total_paise)}</Text>
+                  <View style={s.trackArrow}>
+                    <Text style={s.trackArrowText}>View Details</Text>
+                    <Ionicons name="chevron-forward" size={16} color={colors.primary} />
+                  </View>
                 </View>
-              </View>
-              <View style={s.activeCardBottom}>
-                <Text style={s.activeTotal}>{formatCurrency(activeOrder.total_paise)}</Text>
-                <View style={s.trackArrow}>
-                  <Text style={s.trackArrowText}>View Details</Text>
-                  <Ionicons name="chevron-forward" size={16} color={colors.primary} />
-                </View>
-              </View>
-              <ActiveOrderFooter order={activeOrder} />
-            </Pressable>
+                <ActiveOrderFooter order={activeOrder} />
+              </PressableScale>
+            </FadeSlideIn>
           </>
         )}
 
         {/* ── EXPLORE MODE header (no active order) ── */}
         {!hasActive && (
-          <View style={s.exploreHeader}>
-            <Text style={s.exploreTitle}>Explore</Text>
-            <Text style={s.exploreSub}>Discover restaurants, deals, and more</Text>
-          </View>
+          <FadeSlideIn>
+            <View style={s.exploreHeader}>
+              <Text style={s.exploreTitle}>Explore</Text>
+              <Text style={s.exploreSub}>Discover restaurants, deals, and more</Text>
+            </View>
+          </FadeSlideIn>
         )}
 
         {/* Offers banner */}
         {offers.length > 0 && (
-          <View style={s.section}>
+          <FadeSlideIn delay={120} style={s.section}>
             <Text style={s.sectionTitle}>Today's Deals</Text>
             <OfferBanners
               offers={offers}
@@ -202,38 +212,43 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
               appliedCoupon={appliedCoupon}
               onPress={setSelectedOffer}
             />
-          </View>
+          </FadeSlideIn>
         )}
 
         {/* Trending restaurants (explore mode) */}
         {!hasActive && trending.length > 0 && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Trending Near You</Text>
-            {trending.map(r => (
-              <Pressable
-                key={r.id}
-                style={s.trendCard}
-                onPress={() => (navigation as any).navigate('HomeTab', {
-                  screen: 'RestaurantDetail',
-                  params: { restaurantId: r.id, restaurantName: r.name },
-                })}
-              >
-                <View style={s.trendLeft}>
-                  <Text style={s.trendName} numberOfLines={1}>{r.name}</Text>
-                  <Text style={s.trendMeta}>
-                    {r.cuisine_type ?? 'Restaurant'}{r.distance_km != null ? ` · ${Number(r.distance_km).toFixed(1)} km` : ''}
-                  </Text>
-                </View>
-                <View style={s.trendRight}>
-                  {r.rating != null && (
-                    <View style={s.ratingPill}>
-                      <Ionicons name="star" size={10} color="#FBBF24" />
-                      <Text style={s.ratingText}>{Number(r.rating).toFixed(1)}</Text>
-                    </View>
-                  )}
-                  <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-                </View>
-              </Pressable>
+            {trending.map((r, i) => (
+              <FadeSlideIn key={r.id} delay={Math.min(i, 8) * 60}>
+                <PressableScale
+                  style={s.trendCard}
+                  haptic
+                  onPress={() => (navigation as any).navigate('HomeTab', {
+                    screen: 'RestaurantDetail',
+                    params: { restaurantId: r.id, restaurantName: r.name },
+                  })}
+                >
+                  <View style={s.trendLeft}>
+                    <Text style={s.trendName} numberOfLines={1}>{r.name}</Text>
+                    <Text style={s.trendMeta}>
+                      {r.cuisine_type ?? 'Restaurant'}{r.distance_km != null ? ` · ${Number(r.distance_km).toFixed(1)} km` : ''}
+                    </Text>
+                  </View>
+                  <View style={s.trendRight}>
+                    {r.rating != null && (
+                      <Badge
+                        label={Number(r.rating).toFixed(1)}
+                        size="sm"
+                        uppercase={false}
+                        color={colors.star}
+                        icon={<Ionicons name="star" size={10} color={colors.star} />}
+                      />
+                    )}
+                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+                  </View>
+                </PressableScale>
+              </FadeSlideIn>
             ))}
           </View>
         )}
@@ -242,40 +257,47 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
         <View style={s.section}>
           <Text style={s.sectionTitle}>{hasActive ? 'Recent Orders' : 'Order History'}</Text>
           {orders.length === 0 ? (
-            <View style={s.emptyOrders}>
-              <Text style={s.emptyIcon}>📦</Text>
-              <Text style={s.emptyText}>No orders yet</Text>
-            </View>
+            <EmptyState
+              icon="📦"
+              title="No orders yet"
+              subtitle="Your orders will show up here once you place one"
+            />
           ) : (
-            orders.slice(0, 10).map(order => (
-              <Pressable key={order.id} style={s.orderCard} onPress={() => goToDetail(order.id)}>
-                <View style={s.orderCardTop}>
-                  <View style={s.orderCardLeft}>
-                    <Text style={s.orderRestaurant}>{order.restaurant_name}</Text>
-                    <Text style={s.orderMeta}>
-                      #{order.id.slice(-8).toUpperCase()} · {formatDate(order.created_at)}
-                      {order.order_type === 'dine_in' ? ' · 🍽️ Dine-In' : order.order_type === 'pickup' ? ' · 🏪 Pickup' : ''}
-                    </Text>
+            orders.slice(0, 10).map((order, i) => (
+              <FadeSlideIn key={order.id} delay={Math.min(i, 8) * 60}>
+                <PressableScale style={s.orderCard} haptic onPress={() => goToDetail(order.id)}>
+                  <View style={s.orderCardTop}>
+                    <View style={s.orderCardLeft}>
+                      <Text style={s.orderRestaurant}>{order.restaurant_name}</Text>
+                      <Text style={s.orderMeta}>
+                        #{order.id.slice(-8).toUpperCase()} · {formatDate(order.created_at)}
+                        {order.order_type === 'dine_in' ? ' · 🍽️ Dine-In' : order.order_type === 'pickup' ? ' · 🏪 Pickup' : ''}
+                      </Text>
+                    </View>
+                    <Badge
+                      label={titleCase(order.status)}
+                      size="sm"
+                      color={STATUS_COLOR[order.status] ?? colors.primary}
+                      fadedColor={STATUS_BG[order.status] ?? colors.primaryFaded}
+                    />
                   </View>
-                  <View style={[s.statusBadge, { backgroundColor: STATUS_BG[order.status] ?? colors.primaryFaded }]}>
-                    <Text style={[s.statusBadgeText, { color: STATUS_COLOR[order.status] ?? colors.primary }]}>
-                      {titleCase(order.status)}
-                    </Text>
+                  <View style={s.orderCardBottom}>
+                    <Text style={s.orderTotal}>{formatCurrency(order.total_paise)}</Text>
+                    {isTerminal(order.status.toLowerCase(), order.order_type) && (
+                      <Button
+                        label="Reorder"
+                        size="sm"
+                        variant="secondary"
+                        loading={reordering === order.id}
+                        disabled={!!reordering}
+                        onPress={() => reorder(order.id)}
+                        style={s.reorderBtn}
+                        textStyle={s.reorderText}
+                      />
+                    )}
                   </View>
-                </View>
-                <View style={s.orderCardBottom}>
-                  <Text style={s.orderTotal}>{formatCurrency(order.total_paise)}</Text>
-                  {isTerminal(order.status.toLowerCase(), order.order_type) && (
-                    <Pressable
-                      style={[s.reorderBtn, reordering === order.id && { opacity: 0.6 }]}
-                      onPress={() => reorder(order.id)}
-                      disabled={!!reordering}
-                    >
-                      <Text style={s.reorderText}>{reordering === order.id ? '…' : 'Reorder'}</Text>
-                    </Pressable>
-                  )}
-                </View>
-              </Pressable>
+                </PressableScale>
+              </FadeSlideIn>
             ))
           )}
         </View>
@@ -380,78 +402,77 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(245,158,11,0.3)',
   },
   liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
-  trackHeaderTitle: { fontSize: 20, fontWeight: '900', color: colors.text },
+  trackHeaderTitle: {
+    ...typography.xl, fontWeight: fontWeights.black, color: colors.text,
+    letterSpacing: letterSpacing.tight,
+  },
   trackHeaderSub: { ...typography.xs, color: colors.textMuted },
 
   activeCard: {
     backgroundColor: colors.card, borderRadius: radius.lg,
     borderWidth: 1.5, borderColor: colors.primary, padding: spacing.lg, gap: spacing.md,
-    shadowColor: colors.primary, shadowOpacity: 0.2, shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 }, elevation: 6,
+    ...shadows.glow,
   },
   activeCardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  activeCardLeft: { flex: 1, gap: 3 },
-  activeRestaurant: { fontSize: 18, fontWeight: '900', color: colors.text },
+  activeCardLeft: { flex: 1, gap: 3, marginRight: spacing.sm },
+  activeRestaurant: {
+    fontSize: 18, fontWeight: fontWeights.black, color: colors.text,
+    letterSpacing: letterSpacing.snug,
+  },
   activeOrderId: { ...typography.xs, color: colors.textMuted },
   activeCardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  activeTotal: { fontSize: 16, fontWeight: '800', color: colors.primary },
+  activeTotal: { fontSize: 16, fontWeight: fontWeights.heavy, color: colors.primary },
   trackArrow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  trackArrowText: { fontSize: 13, fontWeight: '600', color: colors.primary },
+  trackArrowText: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.primary },
   etaBanner: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
     backgroundColor: colors.primaryFaded, borderRadius: radius.sm,
     borderWidth: 1, borderColor: colors.primary + '40',
     padding: spacing.sm,
   },
-  etaBannerText: { fontSize: 13, fontWeight: '700', color: colors.primary },
+  etaBannerText: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.primary },
   etaBannerPending: { backgroundColor: colors.infoFaded, borderColor: colors.info },
   etaBannerSuccess: { backgroundColor: colors.successFaded, borderColor: colors.success },
 
   // Explore mode
   exploreHeader: { gap: 3, marginBottom: -spacing.sm },
-  exploreTitle: { fontSize: 24, fontWeight: '900', color: colors.text },
+  exploreTitle: {
+    ...typography.xxl, fontWeight: fontWeights.black, color: colors.text,
+    letterSpacing: letterSpacing.tight,
+  },
   exploreSub: { ...typography.sm, color: colors.textSub },
 
   section: { gap: spacing.sm },
-  sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.text },
+  sectionTitle: {
+    fontSize: 12, fontWeight: fontWeights.heavy, color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
+  },
 
   trendCard: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.card, borderRadius: radius.md,
     borderWidth: 1, borderColor: colors.border, padding: spacing.md,
+    ...shadows.sm,
   },
   trendLeft: { flex: 1, gap: 2 },
-  trendName: { fontSize: 14, fontWeight: '700', color: colors.text },
+  trendName: { fontSize: 14, fontWeight: fontWeights.bold, color: colors.text },
   trendMeta: { ...typography.xs, color: colors.textMuted },
   trendRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  ratingPill: {
-    flexDirection: 'row', alignItems: 'center', gap: 3,
-    backgroundColor: 'rgba(251,191,36,0.15)', borderRadius: radius.full,
-    paddingHorizontal: 6, paddingVertical: 2,
-  },
-  ratingText: { fontSize: 10, fontWeight: '700', color: '#FBBF24' },
 
   orderCard: {
     backgroundColor: colors.card, borderRadius: radius.lg,
     borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm,
+    ...shadows.sm,
   },
   orderCardTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   orderCardLeft: { flex: 1, gap: 2, marginRight: spacing.sm },
-  orderRestaurant: { fontSize: 14, fontWeight: '700', color: colors.text },
+  orderRestaurant: { fontSize: 14, fontWeight: fontWeights.bold, color: colors.text },
   orderMeta: { ...typography.xs, color: colors.textMuted },
   orderCardBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  orderTotal: { fontSize: 14, fontWeight: '800', color: colors.primary },
+  orderTotal: { fontSize: 14, fontWeight: fontWeights.heavy, color: colors.primary },
   reorderBtn: {
-    backgroundColor: colors.primaryFaded, borderRadius: radius.sm,
-    borderWidth: 1, borderColor: colors.primary,
-    paddingHorizontal: spacing.md, paddingVertical: 4,
+    backgroundColor: colors.primaryFaded, borderColor: colors.primary, borderWidth: 1,
+    paddingVertical: 4, paddingHorizontal: spacing.md, minHeight: 28,
   },
-  reorderText: { fontSize: 12, fontWeight: '800', color: colors.primary },
-
-  statusBadge: { borderRadius: radius.full, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  statusBadgeText: { fontSize: 11, fontWeight: '700' },
-
-  emptyOrders: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xl },
-  emptyIcon: { fontSize: 36 },
-  emptyText: { fontSize: 15, fontWeight: '700', color: colors.textSub },
+  reorderText: { fontSize: 12, fontWeight: fontWeights.heavy, color: colors.primary },
 });
