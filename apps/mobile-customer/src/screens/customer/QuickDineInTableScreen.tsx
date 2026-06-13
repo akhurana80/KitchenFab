@@ -8,15 +8,18 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
 import { showToast } from '../../components/Toast';
 import { successFeedback } from '../../utils/haptics';
-import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
-import { Badge, Button, FadeSlideIn } from '../../components/ui';
+import { consumePendingTableNumber } from '../../utils/tableLink';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
+import { Badge, Button, Celebration, FadeSlideIn } from '../../components/ui';
 import type { QuickDineInTableScreenProps } from '../../navigation/types';
 
 export default function QuickDineInTableScreen({ navigation, route }: QuickDineInTableScreenProps) {
-  const { orderId, totalPaise } = route.params;
-  const [tableNumber, setTableNumber] = useState('');
+  const { orderId, totalPaise, prefillTable } = route.params;
+  // Table QR scans prefill the table number (route param or pending deep link).
+  const [tableNumber, setTableNumber] = useState(() => prefillTable ?? consumePendingTableNumber() ?? '');
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
 
   async function confirmTable() {
     const trimmed = tableNumber.trim();
@@ -29,6 +32,7 @@ export default function QuickDineInTableScreen({ navigation, route }: QuickDineI
       await api.setOrderTable(orderId, trimmed);
       successFeedback();
       setDone(true);
+      setCelebrate(true);
     } catch (e) {
       showToast({ message: e instanceof Error ? e.message : 'Could not set table', type: 'error' });
     } finally {
@@ -70,6 +74,11 @@ export default function QuickDineInTableScreen({ navigation, route }: QuickDineI
             />
           </FadeSlideIn>
         </View>
+        <Celebration
+          visible={celebrate}
+          accent={modeMeta.quick_dine_in.color}
+          onDone={() => setCelebrate(false)}
+        />
       </SafeAreaView>
     );
   }

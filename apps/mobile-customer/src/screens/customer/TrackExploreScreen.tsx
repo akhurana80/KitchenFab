@@ -12,7 +12,7 @@ import { useCart } from '../../context/CartContext';
 import { showToast } from '../../components/Toast';
 import { OrderCardSkeleton, SkeletonBox } from '../../components/Skeleton';
 import { OfferBanners, OfferModal } from '../../components/OfferBanners';
-import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
 import { Badge, Button, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
 import { lightImpact } from '../../utils/haptics';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -271,8 +271,15 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
                       <Text style={s.orderRestaurant}>{order.restaurant_name}</Text>
                       <Text style={s.orderMeta}>
                         #{order.id.slice(-8).toUpperCase()} · {formatDate(order.created_at)}
-                        {order.order_type === 'dine_in' ? ' · 🍽️ Dine-In' : order.order_type === 'pickup' ? ' · 🏪 Pickup' : ''}
                       </Text>
+                      {order.order_type ? (
+                        <View style={[s.modeChip, { backgroundColor: modeMeta[order.order_type].faded }]}>
+                          <Ionicons name={modeMeta[order.order_type].icon} size={10} color={modeMeta[order.order_type].color} />
+                          <Text style={[s.modeChipText, { color: modeMeta[order.order_type].color }]}>
+                            {modeMeta[order.order_type].label}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
                     <Badge
                       label={titleCase(order.status)}
@@ -332,8 +339,8 @@ function ActiveOrderFooter({ order }: { order: OrderSummary }) {
           : null;
         return (
           <View style={[s.etaBanner, s.etaBannerPending]}>
-            <Ionicons name="hourglass-outline" size={14} color={colors.info} />
-            <Text style={[s.etaBannerText, { color: colors.info }]}>
+            <Ionicons name="hourglass-outline" size={14} color={modeMeta.dine_in.color} />
+            <Text style={[s.etaBannerText, { color: modeMeta.dine_in.color }]}>
               Awaiting confirmation{confirmBy ? ` by ${confirmBy}` : ''}
             </Text>
           </View>
@@ -387,6 +394,14 @@ function ActiveOrderFooter({ order }: { order: OrderSummary }) {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
+  modeChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    alignSelf: 'flex-start',
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 2,
+    marginTop: 3,
+  },
+  modeChipText: { fontSize: 10, fontWeight: fontWeights.bold },
   content: { padding: spacing.lg, paddingBottom: 40, gap: spacing.lg },
   loadingContent: { padding: spacing.lg, gap: spacing.md },
 

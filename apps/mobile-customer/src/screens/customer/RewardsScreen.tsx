@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
 import { Button, Card, FadeSlideIn, PressableScale } from '../../components/ui';
+import { EarnAnywhereStrip } from '../../components/EarnAnywhereStrip';
 import { selectionTap, successFeedback } from '../../utils/haptics';
 
 // ── Tier system ──────────────────────────────────────────────────────────────
@@ -604,6 +605,11 @@ export default function RewardsScreen() {
                 )}
               </View>
             </View>
+          </View>
+
+          {/* Unified rewards strip */}
+          <View style={{ marginTop: spacing.md }}>
+            <EarnAnywhereStrip />
           </View>
         </View>
 

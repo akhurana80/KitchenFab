@@ -8,7 +8,7 @@ import { api, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { OrderCardSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
-import { colors, fontWeights, letterSpacing, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, spacing, typography } from '../../theme';
 import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
 import { errorFeedback, lightImpact, successFeedback } from '../../utils/haptics';
 import type { TrackExploreScreenProps } from '../../navigation/types';
@@ -163,6 +163,16 @@ export default function OrdersScreen({ navigation }: TrackExploreScreenProps) {
   );
 }
 
+function ModeChip({ type }: { type: NonNullable<OrderSummary['order_type']> }) {
+  const meta = modeMeta[type];
+  return (
+    <View style={[styles.modeChip, { backgroundColor: meta.faded }]}>
+      <Ionicons name={meta.icon} size={11} color={meta.color} />
+      <Text style={[styles.modeChipText, { color: meta.color }]}>{meta.label}</Text>
+    </View>
+  );
+}
+
 function OrderCard({ order, onPress, onReorder, active }: {
   order: OrderSummary;
   onPress: () => void;
@@ -179,6 +189,7 @@ function OrderCard({ order, onPress, onReorder, active }: {
             ) : null}
             <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
             <Text style={styles.orderDate}>{formatDate(order.created_at)}</Text>
+            {order.order_type ? <ModeChip type={order.order_type} /> : null}
           </View>
           <Badge label={titleCase(order.status)} color={statusColor(order.status)} size="sm" />
         </View>
@@ -245,4 +256,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   trackText: { color: colors.primary, fontWeight: fontWeights.bold, fontSize: 13 },
+
+  modeChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    alignSelf: 'flex-start',
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 2,
+    marginTop: 2,
+  },
+  modeChipText: { fontSize: 11, fontWeight: fontWeights.bold },
 });

@@ -7,7 +7,7 @@ import { useCart } from '../context/CartContext';
 import {
   colors, fontWeights, letterSpacing, radius, shadows, spacing, typography,
 } from '../theme';
-import { Button, FadeSlideIn, PressableScale } from './ui';
+import { Button, FadeSlideIn, FoodImage, PressableScale } from './ui';
 import { lightImpact } from '../utils/haptics';
 
 const DELIVERY_FEE = 3900;
@@ -86,6 +86,7 @@ export function CartPreviewSheet({ visible, onClose, onCheckout }: Props) {
                 <View style={[s.vegDot, { borderColor: item.isVeg ? colors.success : colors.error }]}>
                   <View style={[s.vegDotInner, { backgroundColor: item.isVeg ? colors.success : colors.error }]} />
                 </View>
+                <FoodImage uri={item.photoUrl} size={36} borderRadius={radius.sm} emoji="🍛" emojiSize={18} />
                 <View style={s.itemMeta}>
                   <Text style={s.itemName} numberOfLines={1}>{item.name}</Text>
                   <Text style={s.itemUnit}>{fmt(item.pricePaise)} each</Text>

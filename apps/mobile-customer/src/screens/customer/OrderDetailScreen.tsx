@@ -8,8 +8,8 @@ import { api, EtaResult, OrderDetail } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { SkeletonBox } from '../../components/Skeleton';
-import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
-import { Button, FadeSlideIn, PressableScale } from '../../components/ui';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
+import { Button, Celebration, FadeSlideIn, PressableScale } from '../../components/ui';
 import { successFeedback, warningFeedback } from '../../utils/haptics';
 import type { OrderDetailScreenProps } from '../../navigation/types';
 
@@ -400,23 +400,18 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         ) : null}
         <View style={styles.headerRow}>
           <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
-          {isPickupOrder(order) && (
-            <View style={styles.pickupBadge}>
-              <Text style={styles.pickupBadgeText}>🏪 Pickup</Text>
-            </View>
-          )}
-          {isDineInOrder(order) && (
-            <View style={styles.dineInBadge}>
-              <Text style={styles.dineInBadgeText}>🍽️ Dine-In</Text>
-            </View>
-          )}
-          {order.order_type === 'quick_dine_in' && (
-            <View style={[styles.dineInBadge, { backgroundColor: colors.primaryFaded, borderColor: colors.primaryDark }]}>
-              <Text style={[styles.dineInBadgeText, { color: colors.primaryDark }]}>
-                ⚡ Instant Table{order.table_number ? ` · Table ${order.table_number}` : ''}
-              </Text>
-            </View>
-          )}
+          {order.order_type && (() => {
+            const meta = modeMeta[order.order_type];
+            return (
+              <View style={[styles.modeBadge, { backgroundColor: meta.faded, borderColor: meta.color }]}>
+                <Ionicons name={meta.icon} size={11} color={meta.color} />
+                <Text style={[styles.modeBadgeText, { color: meta.color }]}>
+                  {meta.label}
+                  {order.order_type === 'quick_dine_in' && order.table_number ? ` · Table ${order.table_number}` : ''}
+                </Text>
+              </View>
+            );
+          })()}
         </View>
         <Text style={styles.orderStatus}>{titleCase(order.status === 'on_the_way' ? 'On My Way' : order.status)}</Text>
         {isDineInOrder(order) ? (
@@ -856,6 +851,7 @@ function PickupProgressBar({ status }: { status: string }) {
   const isDone = status === 'picked_up';
   const pct = Math.round((idx / (PICKUP_STEPS.length - 1)) * 100);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const ACCENT = modeMeta.pickup.color;
 
   useEffect(() => {
     if (isDone) { pulseAnim.setValue(1); return; }
@@ -875,8 +871,8 @@ function PickupProgressBar({ status }: { status: string }) {
         <Text style={pb.title}>Pickup Progress</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {!isDone && <Text style={pb.refreshLabel}>↻ 30s</Text>}
-          <View style={pb.pctBadge}>
-            <Text style={pb.pctText}>{pct}%</Text>
+          <View style={[pb.pctBadge, { borderColor: ACCENT, backgroundColor: modeMeta.pickup.faded }]}>
+            <Text style={[pb.pctText, { color: ACCENT }]}>{pct}%</Text>
           </View>
         </View>
       </View>
@@ -887,19 +883,23 @@ function PickupProgressBar({ status }: { status: string }) {
           return (
             <View key={step.key} style={pb.stepItem}>
               <View style={pb.trackRow}>
-                <View style={[pb.connector, i === 0 && pb.invisible, (i <= idx) && pb.connectorFilled]} />
+                <View style={[pb.connector, i === 0 && pb.invisible, (i <= idx) && { backgroundColor: ACCENT }]} />
                 <View style={pb.dotWrapper}>
                   {isCurrent && !isDone && (
-                    <Animated.View style={[pb.pulseRing, { transform: [{ scale: pulseAnim }] }]} />
+                    <Animated.View style={[pb.pulseRing, { transform: [{ scale: pulseAnim }], backgroundColor: ACCENT + '30' }]} />
                   )}
-                  <View style={[pb.dot, isStepDone && pb.dotDone, isCurrent && pb.dotCurrent]}>
+                  <View style={[pb.dot,
+                    isStepDone && { backgroundColor: ACCENT, borderColor: ACCENT },
+                    isCurrent && { borderColor: ACCENT, borderWidth: 2.5, backgroundColor: colors.bg,
+                      shadowColor: ACCENT, shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+                  ]}>
                     {isStepDone
                       ? <Ionicons name="checkmark" size={12} color={colors.onPrimary} />
-                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? colors.primary : colors.textMuted} />
+                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? ACCENT : colors.textMuted} />
                     }
                   </View>
                 </View>
-                <View style={[pb.connector, i === PICKUP_STEPS.length - 1 && pb.invisible, (i < idx) && pb.connectorFilled]} />
+                <View style={[pb.connector, i === PICKUP_STEPS.length - 1 && pb.invisible, (i < idx) && { backgroundColor: ACCENT }]} />
               </View>
               <Text style={[pb.stepLabel, (isStepDone || isCurrent) && pb.stepLabelActive]} numberOfLines={2}>
                 {step.label}
@@ -909,7 +909,7 @@ function PickupProgressBar({ status }: { status: string }) {
         })}
       </View>
       <View style={pb.callout}>
-        <View style={[pb.calloutDot, isDone && { backgroundColor: colors.success }]} />
+        <View style={[pb.calloutDot, { backgroundColor: ACCENT }]} />
         <Text style={pb.calloutText}>
           {isDone ? 'Order collected — enjoy your meal!' : PICKUP_STEPS[idx].label}
         </Text>
@@ -941,7 +941,7 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
   const pct = Math.round((idx / (DINE_NOW_STEPS.length - 1)) * 100);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const flashAnim = useRef(new Animated.Value(1)).current;
-  const AMBER_DINE = colors.primaryDark;
+  const AMBER_DINE = modeMeta.quick_dine_in.color;
   const BLUE_SERVED = colors.info;
 
   useEffect(() => {
@@ -1057,8 +1057,8 @@ function DineInProgressCard({ status }: { status: string }) {
     <View>
       <View style={pb.header}>
         <Text style={pb.title}>Dine-In Progress</Text>
-        <View style={[pb.pctBadge, { borderColor: colors.info }]}>
-          <Text style={[pb.pctText, { color: colors.info }]}>{Math.round((idx / (DINE_IN_STEPS.length - 1)) * 100)}%</Text>
+        <View style={[pb.pctBadge, { borderColor: modeMeta.dine_in.color }]}>
+          <Text style={[pb.pctText, { color: modeMeta.dine_in.color }]}>{Math.round((idx / (DINE_IN_STEPS.length - 1)) * 100)}%</Text>
         </View>
       </View>
       <View style={pb.stepsRow}>
@@ -1073,7 +1073,7 @@ function DineInProgressCard({ status }: { status: string }) {
                 <View style={[pb.connector, i === 0 && pb.invisible, leftFilled && styles.diConnectorFilled]} />
                 <View style={pb.dotWrapper}>
                   {isCurrent && !isDone && (
-                    <Animated.View style={[pb.pulseRing, { backgroundColor: 'rgba(59,130,246,0.25)' }]} />
+                    <Animated.View style={[pb.pulseRing, { backgroundColor: modeMeta.dine_in.faded }]} />
                   )}
                   <View style={[pb.dot,
                     isStepDone && styles.diDotDone,
@@ -1081,7 +1081,7 @@ function DineInProgressCard({ status }: { status: string }) {
                   ]}>
                     {isStepDone
                       ? <Ionicons name="checkmark" size={12} color={colors.onDark} />
-                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? colors.info : colors.textMuted} />
+                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? modeMeta.dine_in.color : colors.textMuted} />
                     }
                   </View>
                 </View>
@@ -1095,7 +1095,7 @@ function DineInProgressCard({ status }: { status: string }) {
         })}
       </View>
       <View style={pb.callout}>
-        <View style={[pb.calloutDot, { backgroundColor: isDone ? colors.success : colors.info }]} />
+        <View style={[pb.calloutDot, { backgroundColor: isDone ? colors.success : modeMeta.dine_in.color }]} />
         <Text style={pb.calloutText}>
           {isDone ? 'Meal completed — thanks for dining!' : DINE_IN_STEPS[idx].label}
         </Text>
@@ -1207,6 +1207,7 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(savedRating > 0);
+  const [celebrate, setCelebrate] = useState(false);
 
   async function submitRating(star: number) {
     if (submitted) return;
@@ -1217,6 +1218,7 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
       await SecureStore.setItemAsync(`amber_rating_${orderId}`, String(star));
       onRated(star);
       setSubmitted(true);
+      setCelebrate(true);
       successFeedback();
       showToast({ message: 'Thanks for your feedback!', type: 'success' });
     } catch {
@@ -1262,6 +1264,11 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
       {submitted && (
         <Text style={styles.ratingThanks}>Thank you for your feedback!</Text>
       )}
+      <Celebration
+        visible={celebrate}
+        accent={colors.star}
+        onDone={() => setCelebrate(false)}
+      />
     </View>
   );
 }
@@ -1406,6 +1413,13 @@ const styles = StyleSheet.create({
   cancelBtnText: { color: colors.error },
 
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  modeBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 3,
+    borderWidth: 1,
+  },
+  modeBadgeText: { fontSize: 11, fontWeight: fontWeights.heavy },
   pickupBadge: {
     backgroundColor: colors.primaryFaded, borderRadius: radius.full,
     paddingHorizontal: spacing.sm, paddingVertical: 3,
@@ -1460,12 +1474,12 @@ const styles = StyleSheet.create({
   arrivedDineInBtn: { backgroundColor: colors.success, ...shadows.glowSuccess },
   payBillBtn: { backgroundColor: colors.primary, ...shadows.glow },
 
-  diConnectorFilled: { backgroundColor: colors.info },
-  diDotDone: { backgroundColor: colors.info, borderColor: colors.info },
+  diConnectorFilled: { backgroundColor: modeMeta.dine_in.color },
+  diDotDone: { backgroundColor: modeMeta.dine_in.color, borderColor: modeMeta.dine_in.color },
   diDotCurrent: {
-    borderColor: colors.info, borderWidth: 2.5,
+    borderColor: modeMeta.dine_in.color, borderWidth: 2.5,
     backgroundColor: colors.bg,
-    shadowColor: colors.info, shadowOpacity: 0.6,
+    shadowColor: modeMeta.dine_in.color, shadowOpacity: 0.6,
     shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6,
   },
 

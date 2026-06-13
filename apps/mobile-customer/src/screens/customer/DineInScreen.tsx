@@ -10,7 +10,7 @@ import { api, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import BookTableModal from '../../components/BookTableModal';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
-import { Card, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
+import { Card, EmptyState, FadeSlideIn, FoodImage, PressableScale } from '../../components/ui';
 import { lightImpact, selectionTap } from '../../utils/haptics';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { HomeStackParamList } from '../../navigation/types';
@@ -224,9 +224,11 @@ export default function DineInScreen({ navigation }: Props) {
                 <Card elevation="md" noPadding style={s.card}>
                   {/* Colored banner */}
                   <View style={[s.cardBanner, { backgroundColor: accentColor + '22', borderBottomColor: accentColor + '33' }]}>
-                    <View style={[s.cardAvatar, { backgroundColor: accentColor + '33', borderColor: accentColor + '55' }]}>
-                      <Text style={[s.cardAvatarText, { color: accentColor }]}>{initial}</Text>
-                    </View>
+                    <FoodImage
+                      uri={r.photo_url}
+                      style={[s.cardAvatar, { backgroundColor: accentColor + '33', borderColor: accentColor + '55' }]}
+                      fallback={<Text style={[s.cardAvatarText, { color: accentColor }]}>{initial}</Text>}
+                    />
                     <View style={s.cardBannerRight}>
                       {r.rating != null && (
                         <View style={s.ratingBadge}>

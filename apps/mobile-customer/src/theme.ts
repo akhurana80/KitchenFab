@@ -1,3 +1,8 @@
+import type { ComponentProps } from 'react';
+import type { Ionicons } from '@expo/vector-icons';
+
+type IoniconName = ComponentProps<typeof Ionicons>['name'];
+
 export const colors = {
   bg: '#0f0f0f',
   surface: '#1a1a1a',
@@ -76,6 +81,44 @@ export const colors = {
   tierPlatinumFaded: 'rgba(103,232,249,0.18)',
 };
 
+/**
+ * Mode identity tokens — ONE unified product across all eating modes.
+ * Same icon + color per mode everywhere an order type renders.
+ */
+export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+
+export const modeMeta: Record<OrderMode, {
+  label: string;
+  color: string;
+  faded: string;
+  icon: IoniconName;
+}> = {
+  delivery: {
+    label: 'Delivery',
+    color: colors.primary,
+    faded: colors.primaryFaded,
+    icon: 'bicycle',
+  },
+  pickup: {
+    label: 'Pickup',
+    color: colors.success,
+    faded: colors.successFaded,
+    icon: 'bag-handle',
+  },
+  dine_in: {
+    label: 'Dine-in',
+    color: colors.accentIndigo,
+    faded: colors.accentIndigoFaded,
+    icon: 'restaurant',
+  },
+  quick_dine_in: {
+    label: 'Quick Dine-in',
+    color: colors.primaryDark,
+    faded: colors.goldTint,
+    icon: 'flash',
+  },
+};
+
 export const spacing = {
   xs: 4,
   sm: 8,
@@ -116,6 +159,20 @@ export const fontWeights = {
   heavy: '800' as const,
   black: '900' as const,
 };
+
+// Inter typeface (loaded in App.tsx via expo-font). Four weights are bundled;
+// medium maps to SemiBold and black maps to ExtraBold so every weight token
+// resolves to a real loaded face. The global patch in utils/fontPatch.ts maps
+// numeric fontWeight values to these families automatically, so most styles
+// need no change — these tokens exist for explicit use.
+export const fonts = {
+  regular: { fontFamily: 'Inter_400Regular' },
+  medium: { fontFamily: 'Inter_600SemiBold' },
+  semibold: { fontFamily: 'Inter_600SemiBold' },
+  bold: { fontFamily: 'Inter_700Bold' },
+  heavy: { fontFamily: 'Inter_800ExtraBold' },
+  black: { fontFamily: 'Inter_800ExtraBold' },
+} as const;
 
 /**
  * Letter-spacing scale. Negative tracking for large display headings,

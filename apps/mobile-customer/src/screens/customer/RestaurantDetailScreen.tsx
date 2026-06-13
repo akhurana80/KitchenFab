@@ -11,7 +11,7 @@ import { CartBar } from '../../components/CartBar';
 import { MenuItemSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
-import { Badge, Card, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
+import { Badge, Card, EmptyState, FadeSlideIn, FoodImage, PressableScale } from '../../components/ui';
 import { selectionTap } from '../../utils/haptics';
 import type { RestaurantDetailScreenProps } from '../../navigation/types';
 
@@ -30,7 +30,7 @@ const CART_ORDER_MODES: { mode: Exclude<OrderMode, 'dine_in'>; label: string; ic
 ];
 
 export default function RestaurantDetailScreen({ route, navigation }: RestaurantDetailScreenProps) {
-  const { restaurantId, editOrderId } = route.params;
+  const { restaurantId, editOrderId, initialMode } = route.params;
   const isDineInEdit = !!editOrderId;
   const { token } = useAuth();
   const {
@@ -121,6 +121,14 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, isDineInEdit]);
 
+  // Table QR deep links land here with initialMode=quick_dine_in — honor it
+  // once the menu confirms the restaurant offers that mode.
+  useEffect(() => {
+    if (!initialMode || isDineInEdit || items.length === 0) return;
+    if (availability[initialMode]) setOrderMode(initialMode);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialMode, items.length]);
+
   function handleAdd(item: MenuItem) {
     // During dine-in food selection the table is already booked, so adds are always allowed.
     if (!isDineInEdit && !canOrderOnline) {
@@ -139,6 +147,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       restaurantId: item.restaurant_id,
       restaurantName: item.restaurant_name,
       isVeg: item.is_veg,
+      photoUrl: item.photo_url,
     });
   }
 
@@ -270,6 +279,8 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                 <View style={[styles.vegDot, { borderColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]}>
                   <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
                 </View>
+
+                <FoodImage uri={item.photo_url} size={52} borderRadius={radius.md} emoji="🍛" emojiSize={24} />
 
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemName}>{item.menu_item_name}</Text>

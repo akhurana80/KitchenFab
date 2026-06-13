@@ -10,8 +10,8 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { errorFeedback, selectionTap, successFeedback } from '../../utils/haptics';
-import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
-import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
+import { Badge, Button, Card, Celebration, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
 import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
@@ -77,6 +77,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   );
   const [loading, setLoading] = useState(false);
   const [confirmation, setConfirmation] = useState<{ orderId: string; isDineIn: boolean; isPickup: boolean } | null>(null);
+  const [celebrationDone, setCelebrationDone] = useState(false);
 
   useEffect(() => {
     if (!confirmation) return;
@@ -239,6 +240,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         return;
       }
 
+      setCelebrationDone(false);
       setConfirmation({ orderId: order.id, isDineIn, isPickup });
     } catch (e) {
       errorFeedback();
@@ -273,20 +275,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
             </View>
             <PressableScale
-              style={[styles.modePill,
-                isPickup ? styles.modePillPickup : (isDineIn || isQuickDineIn) ? styles.modePillDineIn : styles.modePillDelivery
-              ]}
+              style={[styles.modePill, { borderColor: modeMeta[orderMode].color, backgroundColor: modeMeta[orderMode].faded }]}
               onPress={() => { selectionTap(); setModePicker(true); }}
             >
-              <Ionicons
-                name={isPickup ? 'storefront' : isDineIn ? 'restaurant' : isQuickDineIn ? 'flash' : 'bicycle'}
-                size={13}
-                color={isPickup ? colors.success : (isDineIn || isQuickDineIn) ? colors.info : colors.primary}
-              />
-              <Text style={[styles.modePillText,
-                isPickup ? styles.modePillTextPickup : (isDineIn || isQuickDineIn) ? styles.modePillTextDineIn : styles.modePillTextDelivery
-              ]}>
-                {isPickup ? 'Pickup' : isDineIn ? 'Dine-In' : isQuickDineIn ? 'Instant Table' : 'Delivery'}
+              <Ionicons name={modeMeta[orderMode].icon} size={13} color={modeMeta[orderMode].color} />
+              <Text style={[styles.modePillText, { color: modeMeta[orderMode].color }]}>
+                {modeMeta[orderMode].label}
               </Text>
               <Text style={styles.modePillChange}>Change</Text>
             </PressableScale>
@@ -390,6 +384,14 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
             <View style={styles.divider} />
             <PricingRow label="Total" value={grandTotal} bold />
+            {grandTotal >= 1000 && (
+              <View style={styles.pointsRow}>
+                <Ionicons name="star" size={12} color={colors.primary} />
+                <Text style={styles.pointsText}>
+                  You'll earn ~{Math.floor(grandTotal / 1000)} pts on this order
+                </Text>
+              </View>
+            )}
             {isDineIn && (
               <>
                 <View style={styles.divider} />
@@ -539,7 +541,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               }}
             >
               <View style={[styles.pickerIconWrap, orderMode === 'delivery' && styles.pickerIconWrapDelivery]}>
-                <Ionicons name="bicycle" size={22} color={orderMode === 'delivery' ? colors.onPrimary : colors.textMuted} />
+                <Ionicons name={modeMeta.delivery.icon} size={22} color={orderMode === 'delivery' ? colors.onPrimary : colors.textMuted} />
               </View>
               <View style={styles.pickerOptionBody}>
                 <Text style={[styles.pickerOptionLabel, orderMode === 'delivery' && styles.pickerOptionLabelDelivery]}>Home Delivery</Text>
@@ -559,7 +561,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               }}
             >
               <View style={[styles.pickerIconWrap, isPickup && styles.pickerIconWrapPickup]}>
-                <Ionicons name="storefront" size={22} color={isPickup ? colors.onPrimary : colors.textMuted} />
+                <Ionicons name={modeMeta.pickup.icon} size={22} color={isPickup ? colors.onPrimary : colors.textMuted} />
               </View>
               <View style={styles.pickerOptionBody}>
                 <Text style={[styles.pickerOptionLabel, isPickup && styles.pickerOptionLabelPickup]}>Pickup at Counter</Text>
@@ -579,13 +581,13 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               }}
             >
               <View style={[styles.pickerIconWrap, isDineIn && styles.pickerIconWrapDineIn]}>
-                <Ionicons name="restaurant" size={22} color={isDineIn ? colors.onDark : colors.textMuted} />
+                <Ionicons name={modeMeta.dine_in.icon} size={22} color={isDineIn ? colors.onDark : colors.textMuted} />
               </View>
               <View style={styles.pickerOptionBody}>
                 <Text style={[styles.pickerOptionLabel, isDineIn && styles.pickerOptionLabelDineIn]}>Dine-In</Text>
                 <Text style={styles.pickerOptionSub}>Sit & eat · Pay deposit to hold table</Text>
               </View>
-              {isDineIn && <Ionicons name="checkmark-circle" size={22} color={colors.info} />}
+              {isDineIn && <Ionicons name="checkmark-circle" size={22} color={modeMeta.dine_in.color} />}
             </PressableScale>
             )}
           </Pressable>
@@ -622,9 +624,19 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         <View style={styles.confirmOverlay}>
           <FadeSlideIn fromY={20} style={styles.confirmCardWrap}>
             <Card elevation="lg" style={styles.confirmCard}>
-              <View style={styles.confirmIconWrap}>
-                <Ionicons name="checkmark" size={42} color={colors.onDark} />
-              </View>
+              {celebrationDone ? (
+                <View style={styles.confirmIconWrap}>
+                  <Ionicons name="checkmark" size={42} color={colors.onDark} />
+                </View>
+              ) : (
+                <View style={styles.confirmCelebration}>
+                  <Celebration
+                    visible={!!confirmation}
+                    accent={modeMeta[orderMode].color}
+                    onDone={() => setCelebrationDone(true)}
+                  />
+                </View>
+              )}
               <Text style={styles.confirmTitle}>
                 {confirmation?.isDineIn ? 'Table Requested!' : 'Order Placed!'}
               </Text>
@@ -699,6 +711,14 @@ const styles = StyleSheet.create({
   pricingValueBold: { color: colors.primary, fontWeight: fontWeights.black, fontSize: 16 },
   bold: { fontWeight: fontWeights.bold, color: colors.text },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
+  pointsRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: colors.primaryFaded,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
+    alignSelf: 'flex-start',
+  },
+  pointsText: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.primary },
 
   input: {
     backgroundColor: colors.surface, borderRadius: radius.sm,
@@ -786,19 +806,19 @@ const styles = StyleSheet.create({
   },
   pickerOptionActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
   pickerOptionActivePickup: { borderColor: colors.success, backgroundColor: colors.successFaded },
-  pickerOptionActiveDineIn: { borderColor: colors.info, backgroundColor: colors.infoFaded },
+  pickerOptionActiveDineIn: { borderColor: modeMeta.dine_in.color, backgroundColor: modeMeta.dine_in.faded },
   pickerIconWrap: {
     width: 46, height: 46, borderRadius: 23, backgroundColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   pickerIconWrapDelivery: { backgroundColor: colors.primary },
   pickerIconWrapPickup: { backgroundColor: colors.success },
-  pickerIconWrapDineIn: { backgroundColor: colors.info },
+  pickerIconWrapDineIn: { backgroundColor: modeMeta.dine_in.color },
   pickerOptionBody: { flex: 1 },
   pickerOptionLabel: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.textSub },
   pickerOptionLabelDelivery: { color: colors.primary },
   pickerOptionLabelPickup: { color: colors.success },
-  pickerOptionLabelDineIn: { color: colors.info },
+  pickerOptionLabelDineIn: { color: modeMeta.dine_in.color },
   pickerOptionSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
   dateScrollView: { marginHorizontal: -spacing.sm },
@@ -859,6 +879,7 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
     ...shadows.glowSuccess,
   },
+  confirmCelebration: { width: 80, height: 80, marginBottom: spacing.sm },
   confirmTitle: {
     ...typography.xxl, fontWeight: fontWeights.black, color: colors.text,
     textAlign: 'center', letterSpacing: letterSpacing.tight,

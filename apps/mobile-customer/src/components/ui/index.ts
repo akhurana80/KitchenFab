@@ -10,3 +10,7 @@ export { EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
 export { FadeSlideIn } from './FadeSlideIn';
 export type { FadeSlideInProps } from './FadeSlideIn';
+export { FoodImage } from './FoodImage';
+export type { FoodImageProps } from './FoodImage';
+export { Celebration } from './Celebration';
+export type { CelebrationProps } from './Celebration';

@@ -8,6 +8,7 @@ import { api, Offer, WalletSummary, WalletTransaction } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
 import { Badge, Card, EmptyState, FadeSlideIn } from '../../components/ui';
+import { EarnAnywhereStrip } from '../../components/EarnAnywhereStrip';
 import { lightImpact } from '../../utils/haptics';
 
 function formatCurrency(paise: number) {
@@ -117,6 +118,11 @@ export default function WalletScreen() {
               </View>
             </View>
           </Card>
+        </FadeSlideIn>
+
+        {/* Unified rewards strip */}
+        <FadeSlideIn delay={40}>
+          <EarnAnywhereStrip />
         </FadeSlideIn>
 
         {/* How to earn */}
