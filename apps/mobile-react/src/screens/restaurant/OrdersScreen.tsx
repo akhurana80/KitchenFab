@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,8 +21,8 @@ import { useOperation } from "../../utils";
 import { RestaurantOrderSkeleton } from "../../components/Skeleton";
 import { Toast } from "../../components/Toast";
 import { OrderDetailSheet } from "../../components/OrderDetailSheet";
-import { colors, radius, alpha, type as t } from "../../theme";
-import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { colors, radius, alpha, type as t, modeFor } from "../../theme";
+import { Badge, Button, Card, Celebration, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
 import { haptics } from "../../utils/haptics";
 
 const RED = colors.danger;
@@ -58,21 +59,43 @@ function elapsedLabel(created_at?: string): { label: string; urgent: boolean; cr
   return { label: `${mins}m ago`, urgent: true, critical: true };
 }
 
-function orderTypeLabel(order: Order): string {
+/** Order-type detail suffix (table / party / time) shown next to the mode chip. */
+function orderTypeDetails(order: Order): string {
   if (order.order_type === "quick_dine_in") {
-    const table = order.table_number ? ` · Table ${order.table_number}` : " · Table TBD";
-    return `⚡  Instant Table${table}`;
+    return order.table_number ? `Table ${order.table_number}` : "Table TBD";
   }
   if (order.order_type === "dine_in") {
-    const party = order.party_size ? ` · ${order.party_size}p` : "";
+    const party = order.party_size ? `${order.party_size}p` : "";
     const time = order.scheduled_at
-      ? ` · ${new Date(order.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}`
-      : " · ASAP";
-    return `🍽  Dine-In${party}${time}`;
+      ? new Date(order.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
+      : "ASAP";
+    return [party, time].filter(Boolean).join(" · ");
   }
-  if (order.order_type === "pickup") return "🥡  Pickup";
-  return "🛵  Delivery";
+  return "";
 }
+
+/** Unified mode chip — same icon + color everywhere an order type appears. */
+function ModeChip({ orderType }: { orderType?: string | null }) {
+  const m = modeFor(orderType);
+  return (
+    <View style={[modeChipStyles.chip, { backgroundColor: m.faded }]}>
+      <Ionicons name={m.icon} size={11} color={m.color} />
+      <Text style={[modeChipStyles.text, { color: m.color }]}>{m.label}</Text>
+    </View>
+  );
+}
+
+const modeChipStyles = StyleSheet.create({
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.xs,
+  },
+  text: { fontSize: 11, fontWeight: "700", letterSpacing: 0.2 },
+});
 
 function statusAccent(status: string): string {
   const map: Record<string, string> = {
@@ -254,6 +277,8 @@ export function RestaurantOrdersScreen() {
   const [billExtras, setBillExtras] = useState<Record<string, string>>({});
   const [billNotes, setBillNotes] = useState<Record<string, string>>({});
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "board">("list");
 
   const prevActionIdsRef = useRef<Set<string>>(new Set());
   const isInitialLoadRef = useRef(true);
@@ -329,6 +354,7 @@ export function RestaurantOrdersScreen() {
     await run("Accepting", async () => {
       await api.decideRestaurantOrder(token, orderId, "accepted");
       haptics.success();
+      setCelebrate(true);
       Toast.show({ type: "success", text1: "Order accepted", position: "bottom" });
       await load();
     });
@@ -461,6 +487,13 @@ export function RestaurantOrdersScreen() {
     ["accepted", "preparing", "ready"].includes(o.status)
   );
 
+  // KDS board buckets (rush-hour view) — same orders, grouped by kitchen stage.
+  const kdsColumns: { key: string; label: string; color: string; items: Order[] }[] = [
+    { key: "incoming",  label: "Incoming",  color: AMBER, items: needsAction },
+    { key: "preparing", label: "Preparing", color: PURPLE, items: tabFiltered.filter(o => ["accepted", "preparing"].includes(o.status)) },
+    { key: "ready",     label: "Ready",     color: GREEN, items: tabFiltered.filter(o => o.status === "ready") },
+  ];
+
   // Per-type counts of action-needed orders for the tab badges.
   const actionCounts = orders.reduce<Partial<Record<Tab, number>>>((acc, o) => {
     if (!ACTION_STATUSES.includes(o.status)) return acc;
@@ -494,9 +527,10 @@ export function RestaurantOrdersScreen() {
                   <Text style={styles.customerName} numberOfLines={1}>
                     👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
                   </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
                     <Text style={styles.orderId}>#{shortId}</Text>
-                    <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
+                    <ModeChip orderType={item.order_type} />
+                    {orderTypeDetails(item) ? <Text style={styles.orderType}>{orderTypeDetails(item)}</Text> : null}
                   </View>
                 </View>
               </View>
@@ -787,6 +821,27 @@ export function RestaurantOrdersScreen() {
         counts={actionCounts}
       />
 
+      {/* List ⇄ Board view toggle (rush-hour kitchen view) */}
+      {activeTab !== "history" && (
+        <View style={styles.viewToggleRow}>
+          {([["list", "list-outline", "List"], ["board", "grid-outline", "Board"]] as const).map(([mode, icon, label]) => {
+            const on = viewMode === mode;
+            return (
+              <PressableScale
+                key={mode}
+                haptic="selection"
+                scaleTo={0.96}
+                onPress={() => setViewMode(mode)}
+                style={[styles.viewToggleBtn, on && styles.viewToggleBtnOn]}
+              >
+                <Ionicons name={icon} size={14} color={on ? colors.bg : TEXT2} />
+                <Text style={[styles.viewToggleText, { color: on ? colors.bg : TEXT2 }]}>{label}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+      )}
+
       {/* History sub-filter — icon only */}
       {activeTab === "history" && (
         <>
@@ -842,9 +897,10 @@ export function RestaurantOrdersScreen() {
                         <Text style={styles.customerName} numberOfLines={1}>
                           👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
                         </Text>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
                           <Text style={styles.orderId}>#{shortId}</Text>
-                          <Text style={styles.orderType}>{orderTypeLabel(item as Order)}</Text>
+                          <ModeChip orderType={(item as Order).order_type} />
+                          {orderTypeDetails(item as Order) ? <Text style={styles.orderType}>{orderTypeDetails(item as Order)}</Text> : null}
                         </View>
                       </View>
                     </View>
@@ -884,6 +940,34 @@ export function RestaurantOrdersScreen() {
           )
         }
       />
+    ) : viewMode === "board" ? (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
+      >
+        {sharedHeader}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.boardRow}>
+          {kdsColumns.map(col => (
+            <View key={col.key} style={styles.boardCol}>
+              <View style={styles.boardColHeader}>
+                <View style={[styles.boardColDot, { backgroundColor: col.color }]} />
+                <Text style={styles.boardColLabel}>{col.label}</Text>
+                <View style={[styles.boardColCount, { backgroundColor: alpha(col.color, "20") }]}>
+                  <Text style={[styles.boardColCountText, { color: col.color }]}>{col.items.length}</Text>
+                </View>
+              </View>
+              {col.items.length === 0 ? (
+                <Text style={styles.boardColEmpty}>Empty</Text>
+              ) : (
+                col.items.map((item, index) => (
+                  <View key={item.id} style={styles.boardCard}>{renderOrder({ item, index })}</View>
+                ))
+              )}
+            </View>
+          ))}
+        </ScrollView>
+      </ScrollView>
     ) : (
     <FlatList
       style={styles.container}
@@ -912,6 +996,7 @@ export function RestaurantOrdersScreen() {
       }
     />
     )}
+    <Celebration visible={celebrate} onDone={() => setCelebrate(false)} message="Order accepted" accent={GREEN} />
     </>
   );
 }
@@ -926,6 +1011,21 @@ const styles = StyleSheet.create({
   pendingBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: alpha(RED, "20"), borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: alpha(RED, "50") },
   pendingBadgeText: { color: RED, fontSize: 13, fontWeight: "700" },
   sectionSep: { marginTop: 6, marginBottom: 10 },
+  // List ⇄ Board toggle
+  viewToggleRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
+  viewToggleBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight },
+  viewToggleBtnOn: { backgroundColor: colors.text, borderColor: colors.text },
+  viewToggleText: { fontSize: 12, fontWeight: "700" },
+  // KDS board
+  boardRow: { gap: 12, paddingRight: 16, paddingBottom: 4 },
+  boardCol: { width: 270 },
+  boardColHeader: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 },
+  boardColDot: { width: 9, height: 9, borderRadius: 5 },
+  boardColLabel: { color: TEXT, fontSize: 14, fontWeight: "800", letterSpacing: 0.2 },
+  boardColCount: { minWidth: 22, alignItems: "center", borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 1 },
+  boardColCountText: { fontSize: 12, fontWeight: "800" },
+  boardColEmpty: { color: TEXT3, fontSize: 13, fontStyle: "italic", paddingVertical: 12, textAlign: "center" },
+  boardCard: { marginBottom: -2 },
   card: { marginBottom: 10 },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   cardHeaderLeft: { flexDirection: "row", alignItems: "flex-start", gap: 8, flex: 1 },
