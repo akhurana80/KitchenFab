@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { api } from "../../api";
@@ -16,7 +17,7 @@ import { AdminDashboard } from "../../types";
 import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 import { formatCurrency, useOperation } from "../../utils";
 import { AdminTabParamList } from "../../navigation/types";
-import { colors, radius, alpha, shadows, type as t } from "../../theme";
+import { colors, radius, alpha, shadows, type as t, modeFor } from "../../theme";
 import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel, StatCard, StatRow } from "../../components/ui";
 
 type AdminNav = BottomTabNavigationProp<AdminTabParamList>;
@@ -209,6 +210,15 @@ function OrderFeed({ orders, counts, onPressOrder }: {
                 <View style={styles.feedTop}>
                   <View style={styles.feedLeft}>
                     <Text style={styles.feedId}>#{order.id.slice(-8).toUpperCase()}</Text>
+                    {order.order_type ? (() => {
+                      const m = modeFor(order.order_type);
+                      return (
+                        <View style={[styles.feedModeChip, { backgroundColor: m.faded }]}>
+                          <Ionicons name={m.icon} size={10} color={m.color} />
+                          <Text style={[styles.feedModeText, { color: m.color }]}>{m.label}</Text>
+                        </View>
+                      );
+                    })() : null}
                     {urgent && <Badge label="SLOW" color={AMBER} />}
                   </View>
                   <View style={styles.feedTopRight}>
@@ -484,6 +494,8 @@ const styles = StyleSheet.create({
   feedTopRight:    { flexDirection: "row", alignItems: "center", gap: 6 },
   feedChevron:     { color: TEXT3, fontSize: 16 },
   feedLeft:        { flexDirection: "row", alignItems: "center", gap: 7 },
+  feedModeChip:    { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.xs },
+  feedModeText:    { fontSize: 10, fontWeight: "700", letterSpacing: 0.2 },
   feedId:          { color: colors.text, fontSize: 13, fontWeight: "800" },
   feedAmount:      { color: colors.text, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
   feedBottom:      { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

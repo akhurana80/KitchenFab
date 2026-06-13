@@ -19,7 +19,7 @@ import { formatCurrency, useOperation } from "../../utils";
 import { DriverOrderSkeleton, DriverIncentiveSkeleton } from "../../components/Skeleton";
 import { Toast } from "../../components/Toast";
 import { colors, radius, alpha, type as t } from "../../theme";
-import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel, StatCard, StatRow } from "../../components/ui";
+import { Badge, Button, Card, Celebration, EmptyState, FadeSlideIn, PressableScale, SectionLabel, StatCard, StatRow } from "../../components/ui";
 import { haptics } from "../../utils/haptics";
 
 const BG = colors.bg;
@@ -139,6 +139,7 @@ export function DriverOrdersScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [incentivesLimit, setIncentivesLimit] = useState(5);
   const [selectedIncentive, setSelectedIncentive] = useState<Incentive | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
 
   const activeOrder = myOrders.find(o => ["accepted", "ready", "picked_up", "out_for_delivery"].includes(o.status));
   const available = availableOrders
@@ -198,6 +199,7 @@ export function DriverOrdersScreen() {
         await run("Marking delivered", async () => {
           await api.updateOrderStatus(token, orderId, "delivered");
           haptics.success();
+          setCelebrate(true);
           Toast.show({ type: "success", text1: "Delivery complete! 🎉", position: "bottom" });
           await load();
         });
@@ -546,6 +548,7 @@ export function DriverOrdersScreen() {
         </>
       }
     />
+    <Celebration visible={celebrate} onDone={() => setCelebrate(false)} message="Delivery complete!" accent={GREEN} />
     </>
   );
 }
