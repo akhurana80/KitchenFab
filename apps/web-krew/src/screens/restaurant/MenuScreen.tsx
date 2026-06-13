@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { TableSkeleton } from '../../components/Skeleton';
 import ConfirmDialog from '../../components/ConfirmDialog';
+import FoodImage from '../../components/FoodImage';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { fmt } from '../../utils/format';
 import {
@@ -556,9 +557,10 @@ function MenuItemCard({ item, toggling, onToggle, onEdit, onDelete }: CardProps)
         </button>
       </div>
 
-      {/* Top row: veg dot + name + price */}
+      {/* Top row: photo + veg dot + name + price */}
       <div className="flex items-start justify-between gap-3 mb-2 pr-24">
-        <div className="flex items-start gap-2 min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <FoodImage src={item.photo_url} alt={item.name} className="w-11 h-11 flex-shrink-0" />
           <div className="mt-0.5">
             <VegDot isVeg={item.is_veg} />
           </div>
