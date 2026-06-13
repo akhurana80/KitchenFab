@@ -1,7 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
+  Animated,
   Modal,
   Pressable,
   RefreshControl,
@@ -14,27 +14,66 @@ import {
 } from "react-native";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
-import { formatCurrency, TEAL, useOperation } from "../../utils";
+import { formatCurrency, useOperation } from "../../utils";
 import { MenuItemSkeleton } from "../../components/Skeleton";
+import { colors, radius, alpha, type as t } from "../../theme";
+import { Button, Card, EmptyState, FadeSlideIn, FoodImage, PressableScale, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
 
-const BG     = "#0A0A0A";
-const CARD   = "#1E1E1E";
-const BORDER = "#3A3A3A";
-const TEXT   = "#F5F5F5";
-const TEXT2  = "#BBBBBB";
-const TEXT3  = "#888888";
-const RED    = "#E23744";
-const GREEN  = "#22c55e";
-const AMBER  = "#F59E0B";
+const BG     = colors.bg;
+const BORDER = colors.borderLight;
+const TEXT   = colors.text;
+const TEXT2  = colors.sub;
+const TEXT3  = colors.muted;
+const RED    = colors.brand;
+const GREEN  = colors.success;
+const AMBER  = colors.warning;
+const TEAL   = colors.teal;
+const NONVEG = colors.danger;
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
-type MenuItem = { id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null };
+type MenuItem = { id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null; photo_url?: string | null };
 
 const SAMPLE_ITEMS = [
   { name: "Paneer Butter Masala", pricePaise: 28000, isVeg: true, cuisineType: "North Indian", description: "Creamy tomato-based paneer curry" },
   { name: "Chicken Biryani", pricePaise: 35000, isVeg: false, cuisineType: "Mughlai", description: "Aromatic basmati rice with spiced chicken" },
   { name: "Masala Dosa", pricePaise: 18000, isVeg: true, cuisineType: "South Indian", description: "Crispy crepe with spiced potato filling" },
 ];
+
+/** Pill toggle with a spring-sliding knob — the premium availability switch. */
+function AvailabilityToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  const anim = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => {
+    Animated.spring(anim, { toValue: on ? 1 : 0, useNativeDriver: true, speed: 18, bounciness: 5 }).start();
+  }, [on, anim]);
+  const translateX = anim.interpolate({ inputRange: [0, 1], outputRange: [2, 18] });
+  const color = on ? GREEN : NONVEG;
+  return (
+    <PressableScale haptic="selection" scaleTo={0.94} onPress={onToggle} style={styles.availToggle} hitSlop={8}>
+      <View style={[styles.toggleTrack, { backgroundColor: alpha(color, on ? "33" : "1E"), borderColor: alpha(color, "55") }]}>
+        <Animated.View style={[styles.toggleKnob, { backgroundColor: color, transform: [{ translateX }] }]} />
+      </View>
+      <Text style={[styles.availText, { color }]}>{on ? "Available" : "Unavailable"}</Text>
+    </PressableScale>
+  );
+}
+
+/** Backdrop fade + sheet slide-up entrance for the edit modal. */
+function SheetContainer({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const progress = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(progress, { toValue: 1, duration: 280, useNativeDriver: true }).start();
+  }, [progress]);
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [480, 0] });
+  return (
+    <Animated.View style={[styles.backdrop, { opacity: progress }]}>
+      <Pressable style={{ flex: 1 }} onPress={onClose} />
+      <Animated.View style={[styles.editSheet, { transform: [{ translateY }] }]}>
+        {children}
+      </Animated.View>
+    </Animated.View>
+  );
+}
 
 export function RestaurantMenuScreen() {
   const { token } = useAuth();
@@ -112,6 +151,7 @@ export function RestaurantMenuScreen() {
         isVeg: isVeg ?? undefined,
         cuisineType: cuisineType.trim() || undefined,
       });
+      haptics.success();
       resetForm();
       setFormOpen(false);
       await load();
@@ -133,6 +173,7 @@ export function RestaurantMenuScreen() {
         cuisineType: editCuisine.trim() || undefined,
         isAvailable: editAvailable,
       });
+      haptics.success();
       setEditItem(null);
       await load();
     } catch (e) {
@@ -153,6 +194,7 @@ export function RestaurantMenuScreen() {
           setEditSaving(true);
           try {
             await api.deleteMenuItem(token, editItem.id);
+            haptics.error();
             setEditItem(null);
             await load();
           } catch (e) {
@@ -192,164 +234,155 @@ export function RestaurantMenuScreen() {
 
   function renderMenuItem(item: MenuItem, index: number) {
     const unavailable = !item.is_available;
-    const vegColor = item.is_veg === false ? "#FF6B6B" : item.is_veg ? GREEN : "#666";
+    const vegColor = item.is_veg === false ? NONVEG : item.is_veg ? GREEN : colors.muted;
     return (
-      <Pressable
-        key={item.id ?? index}
-        style={({ pressed }) => [styles.menuCard, pressed && { opacity: 0.85 }]}
-        onPress={() => openEdit(item)}
-      >
-        {/* Left veg accent strip */}
-        <View style={[styles.vegStrip, { backgroundColor: vegColor }]} />
+      <FadeSlideIn key={item.id ?? index} index={index}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openEdit(item)}>
+          <Card unpadded style={[styles.menuCard, unavailable && { opacity: 0.75 }]}>
+            <View style={styles.menuCardRow}>
+              {/* Refined diet accent strip — rounded, inset, with soft tinted halo */}
+              <View style={[styles.vegStripHalo, { backgroundColor: alpha(vegColor, "14") }]}>
+                <View style={[styles.vegStrip, { backgroundColor: vegColor }]} />
+              </View>
 
-        <View style={styles.menuCardInner}>
-          {/* Name + price row */}
-          <View style={styles.menuRow}>
-            <Text
-              style={[styles.menuName, unavailable && styles.menuNameUnavailable]}
-              numberOfLines={1}
-            >
-              {item.name}
-            </Text>
-            <Text style={[styles.menuPrice, unavailable && { color: TEXT3 }]}>
-              {formatCurrency(item.price_paise)}
-            </Text>
-            <Text style={styles.menuChevron}>›</Text>
-          </View>
+              {item.photo_url ? (
+                <FoodImage uri={item.photo_url} size={44} borderRadius={radius.md} style={styles.menuThumb} />
+              ) : null}
 
-          {/* Description */}
-          {(item.cuisine_type || item.description) && (
-            <Text style={styles.menuMetaText} numberOfLines={2}>
-              {[item.cuisine_type, item.description].filter(Boolean).join("  ·  ")}
-            </Text>
-          )}
+              <View style={styles.menuCardInner}>
+                {/* Name + price row */}
+                <View style={styles.menuRow}>
+                  <Text
+                    style={[styles.menuName, unavailable && styles.menuNameUnavailable]}
+                    numberOfLines={1}
+                  >
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.menuPrice, unavailable && { color: TEXT3 }]}>
+                    {formatCurrency(item.price_paise)}
+                  </Text>
+                  <Text style={styles.menuChevron}>›</Text>
+                </View>
 
-          {/* Availability toggle */}
-          <Pressable
-            onPress={() => handleToggleAvailable(item)}
-            hitSlop={10}
-            style={[
-              styles.availBadge,
-              item.is_available
-                ? { backgroundColor: GREEN + "20", borderColor: GREEN + "60" }
-                : { backgroundColor: RED + "15", borderColor: RED + "50" },
-            ]}
-          >
-            <View style={[styles.availDot, { backgroundColor: item.is_available ? GREEN : RED }]} />
-            <Text style={[styles.availText, { color: item.is_available ? GREEN : RED }]}>
-              {item.is_available ? "Available" : "Unavailable"}
-            </Text>
-          </Pressable>
-        </View>
-      </Pressable>
+                {/* Description */}
+                {(item.cuisine_type || item.description) && (
+                  <Text style={styles.menuMetaText} numberOfLines={2}>
+                    {[item.cuisine_type, item.description].filter(Boolean).join("  ·  ")}
+                  </Text>
+                )}
+
+                {/* Availability toggle */}
+                <AvailabilityToggle on={item.is_available} onToggle={() => handleToggleAvailable(item)} />
+              </View>
+            </View>
+          </Card>
+        </PressableScale>
+      </FadeSlideIn>
     );
   }
 
   return (
     <>
-      {/* Edit item modal */}
-      <Modal visible={!!editItem} transparent animationType="slide" onRequestClose={() => setEditItem(null)}>
-        <Pressable style={styles.backdrop} onPress={() => setEditItem(null)}>
-          <Pressable style={styles.editSheet} onPress={() => {}}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.sheetHeader}>
-              <Text style={styles.sheetTitle}>Edit Item</Text>
-              <Pressable onPress={() => setEditItem(null)} hitSlop={16}>
-                <Text style={styles.sheetClose}>✕</Text>
-              </Pressable>
+      {/* Edit item modal — animated slide-up + backdrop fade */}
+      <Modal visible={!!editItem} transparent animationType="none" onRequestClose={() => setEditItem(null)}>
+        <SheetContainer onClose={() => setEditItem(null)}>
+          <View style={styles.sheetHandle} />
+          <View style={styles.sheetHeader}>
+            <Text style={styles.sheetTitle}>Edit Item</Text>
+            <Pressable onPress={() => { haptics.light(); setEditItem(null); }} hitSlop={16}>
+              <Text style={styles.sheetClose}>✕</Text>
+            </Pressable>
+          </View>
+
+          <ScrollView style={styles.editScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <Text style={styles.label}>Item Name</Text>
+            <TextInput
+              style={styles.input}
+              value={editName}
+              onChangeText={setEditName}
+              placeholderTextColor={TEXT3}
+              placeholder="Item name"
+              autoCorrect={false}
+              maxLength={80}
+            />
+
+            <Text style={styles.label}>Price (₹)</Text>
+            <TextInput
+              style={styles.input}
+              value={editPrice}
+              onChangeText={setEditPrice}
+              placeholderTextColor={TEXT3}
+              placeholder="e.g. 250"
+              keyboardType="decimal-pad"
+              maxLength={7}
+            />
+
+            <Text style={styles.label}>Description</Text>
+            <TextInput
+              style={[styles.input, { height: 72 }]}
+              value={editDesc}
+              onChangeText={setEditDesc}
+              placeholderTextColor={TEXT3}
+              placeholder="Short description (optional)"
+              multiline
+              maxLength={200}
+            />
+
+            <Text style={styles.label}>Cuisine Type</Text>
+            <TextInput
+              style={styles.input}
+              value={editCuisine}
+              onChangeText={setEditCuisine}
+              placeholderTextColor={TEXT3}
+              placeholder="e.g. North Indian"
+            />
+
+            <Text style={styles.label}>Veg / Non-Veg</Text>
+            <View style={styles.chipRow}>
+              {([null, true, false] as (boolean | null)[]).map(v => (
+                <PressableScale
+                  key={String(v)}
+                  haptic="selection"
+                  style={[styles.chip, editIsVeg === v && styles.chipActive]}
+                  onPress={() => setEditIsVeg(v)}
+                >
+                  <Text style={[styles.chipText, editIsVeg === v && styles.chipTextActive]}>
+                    {v === null ? "Unset" : v ? "Veg" : "Non-Veg"}
+                  </Text>
+                </PressableScale>
+              ))}
             </View>
 
-            <ScrollView style={styles.editScroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <Text style={styles.label}>Item Name</Text>
-              <TextInput
-                style={styles.input}
-                value={editName}
-                onChangeText={setEditName}
-                placeholderTextColor={TEXT3}
-                placeholder="Item name"
-                autoCorrect={false}
-                maxLength={80}
+            <View style={styles.availRow}>
+              <Text style={styles.label}>Available on menu</Text>
+              <Switch
+                value={editAvailable}
+                onValueChange={v => { haptics.selection(); setEditAvailable(v); }}
+                trackColor={{ false: BORDER, true: TEAL }}
+                thumbColor="#fff"
               />
+            </View>
 
-              <Text style={styles.label}>Price (₹)</Text>
-              <TextInput
-                style={styles.input}
-                value={editPrice}
-                onChangeText={setEditPrice}
-                placeholderTextColor={TEXT3}
-                placeholder="e.g. 250"
-                keyboardType="decimal-pad"
-                maxLength={7}
-              />
+            <Button
+              title="Save Changes"
+              accent={TEAL}
+              haptic="medium"
+              loading={editSaving}
+              onPress={handleSaveEdit}
+              style={{ marginBottom: 10 }}
+            />
 
-              <Text style={styles.label}>Description</Text>
-              <TextInput
-                style={[styles.input, { height: 72 }]}
-                value={editDesc}
-                onChangeText={setEditDesc}
-                placeholderTextColor={TEXT3}
-                placeholder="Short description (optional)"
-                multiline
-                maxLength={200}
-              />
+            <Button
+              title="Delete Item"
+              variant="danger"
+              haptic="warning"
+              disabled={editSaving}
+              onPress={handleDeleteItem}
+            />
 
-              <Text style={styles.label}>Cuisine Type</Text>
-              <TextInput
-                style={styles.input}
-                value={editCuisine}
-                onChangeText={setEditCuisine}
-                placeholderTextColor={TEXT3}
-                placeholder="e.g. North Indian"
-              />
-
-              <Text style={styles.label}>Veg / Non-Veg</Text>
-              <View style={styles.chipRow}>
-                {([null, true, false] as (boolean | null)[]).map(v => (
-                  <Pressable
-                    key={String(v)}
-                    style={[styles.chip, editIsVeg === v && styles.chipActive]}
-                    onPress={() => setEditIsVeg(v)}
-                  >
-                    <Text style={[styles.chipText, editIsVeg === v && styles.chipTextActive]}>
-                      {v === null ? "Unset" : v ? "Veg" : "Non-Veg"}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <View style={styles.availRow}>
-                <Text style={styles.label}>Available on menu</Text>
-                <Switch
-                  value={editAvailable}
-                  onValueChange={setEditAvailable}
-                  trackColor={{ false: BORDER, true: TEAL }}
-                  thumbColor="#fff"
-                />
-              </View>
-
-              <Pressable
-                style={[styles.saveBtn, editSaving && { opacity: 0.6 }]}
-                onPress={handleSaveEdit}
-                disabled={editSaving}
-              >
-                {editSaving
-                  ? <ActivityIndicator color="#fff" size="small" />
-                  : <Text style={styles.saveBtnText}>Save Changes</Text>
-                }
-              </Pressable>
-
-              <Pressable
-                style={styles.deleteBtn}
-                onPress={handleDeleteItem}
-                disabled={editSaving}
-              >
-                <Text style={styles.deleteBtnText}>Delete Item</Text>
-              </Pressable>
-
-              <View style={{ height: 32 }} />
-            </ScrollView>
-          </Pressable>
-        </Pressable>
+            <View style={{ height: 32 }} />
+          </ScrollView>
+        </SheetContainer>
       </Modal>
 
       <ScrollView
@@ -363,12 +396,17 @@ export function RestaurantMenuScreen() {
 
         {restaurant && <Text style={styles.heading}>{restaurant.name}</Text>}
 
-        <Pressable style={styles.toggleBtn} onPress={() => setFormOpen(v => !v)}>
-          <Text style={styles.toggleBtnText}>{formOpen ? "− Hide Form" : "+ Add Menu Item"}</Text>
-        </Pressable>
+        <Button
+          title={formOpen ? "− Hide Form" : "+ Add Menu Item"}
+          variant="ghost"
+          accent={TEAL}
+          haptic="selection"
+          onPress={() => setFormOpen(v => !v)}
+          style={{ marginBottom: 12 }}
+        />
 
         {formOpen && (
-          <View style={styles.formCard}>
+          <Card style={styles.formCard}>
             <Field label="Item Name *" value={itemName} onChangeText={setItemName} placeholder="e.g. Paneer Tikka" maxLength={80} autoCorrect={false} />
             <Field label="Price (₹) *" value={priceRupees} onChangeText={setPriceRupees} placeholder="e.g. 250" keyboardType="decimal-pad" maxLength={7} />
             <Field label="Description" value={description} onChangeText={setDescription} placeholder="Short description" />
@@ -377,69 +415,78 @@ export function RestaurantMenuScreen() {
             <Text style={styles.label}>Veg / Non-Veg</Text>
             <View style={styles.chipRow}>
               {([null, true, false] as (boolean | null)[]).map(v => (
-                <Pressable
+                <PressableScale
                   key={String(v)}
+                  haptic="selection"
                   style={[styles.chip, isVeg === v && styles.chipActive]}
                   onPress={() => setIsVeg(v)}
                 >
                   <Text style={[styles.chipText, isVeg === v && styles.chipTextActive]}>
                     {v === null ? "Unset" : v ? "Veg" : "Non-Veg"}
                   </Text>
-                </Pressable>
+                </PressableScale>
               ))}
             </View>
 
-            <Pressable style={styles.submitBtn} onPress={handleAddItem}>
-              <Text style={styles.submitBtnText}>Add Item</Text>
-            </Pressable>
-          </View>
+            <Button title="Add Item" haptic="medium" onPress={handleAddItem} />
+          </Card>
         )}
 
         <View style={styles.sectionRow}>
-          <Text style={styles.sectionLabel}>Menu ({menuItems.length})</Text>
-          <Pressable onPress={handleImport}>
+          <SectionLabel style={{ marginBottom: 0 }}>Menu ({menuItems.length})</SectionLabel>
+          <PressableScale haptic="light" onPress={handleImport}>
             <Text style={styles.importBtn}>Import Samples</Text>
-          </Pressable>
+          </PressableScale>
         </View>
 
-        {/* Veg filter */}
+        {/* Veg / availability filters */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterStrip} contentContainerStyle={{ paddingRight: 8 }}>
           {(["all", "veg", "nonveg"] as const).map(f => {
             const active = vegFilter === f;
-            const color = f === "veg" ? GREEN : f === "nonveg" ? "#FF6B6B" : TEAL;
+            const color = f === "veg" ? GREEN : f === "nonveg" ? NONVEG : TEAL;
             const label = f === "all" ? "All Types" : f === "veg" ? "🟢 Veg" : "🔴 Non-Veg";
             return (
-              <Pressable
+              <PressableScale
                 key={f}
-                style={[styles.filterChip, active && { backgroundColor: color + "20", borderColor: color }]}
+                haptic="selection"
+                style={[styles.filterChip, active && { backgroundColor: alpha(color, "20"), borderColor: color }]}
                 onPress={() => setVegFilter(f)}
               >
                 <Text style={[styles.filterChipText, active && { color }]}>{label}</Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
           <View style={{ width: 12 }} />
           {(["all", "available", "unavailable"] as const).map(f => {
             const active = availFilter === f;
-            const color = f === "available" ? GREEN : f === "unavailable" ? RED : "#8E8E93";
+            const color = f === "available" ? GREEN : f === "unavailable" ? NONVEG : TEXT2;
             const label = f === "all" ? "All Status" : f === "available" ? "Available" : "Unavailable";
             return (
-              <Pressable
+              <PressableScale
                 key={f}
-                style={[styles.filterChip, active && { backgroundColor: color + "20", borderColor: color }]}
+                haptic="selection"
+                style={[styles.filterChip, active && { backgroundColor: alpha(color, "20"), borderColor: color }]}
                 onPress={() => setAvailFilter(f)}
               >
                 <Text style={[styles.filterChipText, active && { color }]}>{label}</Text>
-              </Pressable>
+              </PressableScale>
             );
           })}
         </ScrollView>
 
         {menuItems.length === 0 && !loading && (
-          <Text style={styles.empty}>No menu items yet.</Text>
+          <EmptyState
+            icon="restaurant-outline"
+            title="No menu items yet"
+            subtitle="Add your first dish or import samples to get started."
+          />
         )}
         {filteredItems.length === 0 && menuItems.length > 0 && (
-          <Text style={styles.empty}>No items match the filter.</Text>
+          <EmptyState
+            icon="funnel-outline"
+            title="No items match the filter"
+            subtitle="Try a different type or availability filter."
+          />
         )}
 
         {filteredItems.map((item, i) => renderMenuItem(item, i))}
@@ -460,30 +507,13 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
   content: { padding: 16, paddingBottom: 40 },
-  heading: { color: TEXT, fontSize: 20, fontWeight: "800", marginBottom: 16 },
-  toggleBtn: {
-    backgroundColor: CARD,
-    borderRadius: 8,
-    paddingVertical: 12,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: BORDER,
-    marginBottom: 12,
-  },
-  toggleBtnText: { color: TEAL, fontWeight: "700", fontSize: 14 },
-  formCard: {
-    backgroundColor: CARD,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: BORDER,
-  },
+  heading: { ...t.title, fontSize: 20, marginBottom: 16 },
+  formCard: { marginBottom: 16 },
   label: { color: TEXT2, fontSize: 13, marginBottom: 6 },
   input: {
-    backgroundColor: "#111",
+    backgroundColor: colors.inset,
     color: TEXT,
-    borderRadius: 8,
+    borderRadius: radius.sm,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
@@ -492,68 +522,68 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   chipRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
-  chip: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1, borderColor: "#444" },
+  chip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1, borderColor: colors.borderStrong },
   chipActive: { backgroundColor: TEAL, borderColor: TEAL },
   chipText: { color: TEXT2, fontSize: 13 },
   chipTextActive: { color: TEXT, fontWeight: "600" },
-  submitBtn: { backgroundColor: RED, borderRadius: 8, paddingVertical: 12, alignItems: "center" },
-  submitBtnText: { color: TEXT, fontWeight: "700", fontSize: 14 },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },
-  sectionLabel: { color: TEXT, fontSize: 13, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2 },
   importBtn: { color: TEAL, fontSize: 13, fontWeight: "600" },
 
-  menuCard: {
-    backgroundColor: CARD,
-    borderRadius: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: BORDER,
-    flexDirection: "row",
-    overflow: "hidden",
+  menuCard: { marginBottom: 8 },
+  menuCardRow: { flexDirection: "row" },
+  menuThumb: { marginVertical: 12, marginRight: 2 },
+  vegStripHalo: {
+    width: 12,
+    borderTopLeftRadius: radius.xl,
+    borderBottomLeftRadius: radius.xl,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
   },
-  vegStrip: { width: 4, borderRadius: 0 },
-  menuCardInner: { flex: 1, padding: 14 },
-  menuCardUnavailable: {},
+  vegStrip: { width: 4, flex: 1, borderRadius: 2 },
+  menuCardInner: { flex: 1, padding: 14, paddingLeft: 10 },
   menuRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 5 },
-  vegDot: { width: 0 },
   menuName: { flex: 1, color: TEXT, fontSize: 16, fontWeight: "700", letterSpacing: -0.3 },
   menuNameUnavailable: { textDecorationLine: "line-through", color: TEXT3 },
-  menuPrice: { color: AMBER, fontSize: 16, fontWeight: "800" },
+  menuPrice: { color: AMBER, fontSize: 16, fontWeight: "800", letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
   menuChevron: { color: TEXT3, fontSize: 20 },
   menuMetaText: { color: TEXT2, fontSize: 13, lineHeight: 18, marginBottom: 10 },
-  menuBottom: {},
-  availBadge: {
-    flexDirection: "row", alignItems: "center", gap: 6,
-    borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5,
-    borderWidth: 1, alignSelf: "flex-start",
-  },
-  availDot: { width: 7, height: 7, borderRadius: 4 },
-  availText: { fontSize: 12, fontWeight: "700" },
 
-  empty: { color: TEXT3, fontSize: 14, textAlign: "center", marginVertical: 24 },
+  availToggle: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
+  toggleTrack: {
+    width: 38,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    justifyContent: "center",
+  },
+  toggleKnob: { width: 16, height: 16, borderRadius: 8 },
+  availText: { fontSize: 12, fontWeight: "700" },
 
   filterStrip: { marginBottom: 12 },
   filterChip: {
-    borderRadius: 20,
+    borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: "#3A3A3A",
-    backgroundColor: "#1E1E1E",
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.card,
   },
-  filterChipText: { color: "#888888", fontSize: 12, fontWeight: "600" },
+  filterChipText: { color: TEXT3, fontSize: 12, fontWeight: "600" },
 
   // Edit modal
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "flex-end" },
+  backdrop: { flex: 1, backgroundColor: colors.backdrop, justifyContent: "flex-end" },
   editSheet: {
-    backgroundColor: CARD,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderWidth: 1,
+    borderColor: colors.border,
     paddingTop: 12,
     maxHeight: "90%",
   },
-  sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: "#333", alignSelf: "center", marginBottom: 16 },
+  sheetHandle: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, alignSelf: "center", marginBottom: 16 },
   sheetHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -561,25 +591,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginBottom: 16,
   },
-  sheetTitle: { color: TEXT, fontSize: 18, fontWeight: "700" },
+  sheetTitle: { ...t.heading, fontSize: 18 },
   sheetClose: { color: TEXT2, fontSize: 16 },
   editScroll: { paddingHorizontal: 20 },
   availRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
-  saveBtn: {
-    backgroundColor: TEAL,
-    borderRadius: 10,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginBottom: 10,
-  },
-  saveBtnText: { color: TEXT, fontWeight: "700", fontSize: 15 },
-  deleteBtn: {
-    borderRadius: 10,
-    paddingVertical: 13,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: RED + "60",
-    backgroundColor: RED + "10",
-  },
-  deleteBtnText: { color: RED, fontWeight: "700", fontSize: 15 },
 });

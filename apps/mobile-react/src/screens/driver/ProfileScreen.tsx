@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Image,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -14,8 +13,15 @@ import * as ImagePicker from "expo-image-picker";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { AvatarPicker } from "../../components/AvatarPicker";
+import { Toast } from "../../components/Toast";
 import { DriverOnboardingApplication } from "../../types";
-import { titleCase, useOperation } from "../../utils";
+import { useOperation } from "../../utils";
+import { colors, roleAccent, type as t } from "../../theme";
+import { Badge, Button, Card, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
+
+const ACCENT = roleAccent.driver;
+const TEXT2 = colors.sub;
 
 export function DriverProfileScreen() {
   const { token, logout } = useAuth();
@@ -97,7 +103,13 @@ export function DriverProfileScreen() {
       if (refreshed !== null) setApplication(refreshed);
       setFrontUri(null);
       setBackUri(null);
-      Alert.alert("Uploaded", "Documents uploaded — verification will complete within 24 hours.");
+      haptics.success();
+      Toast.show({
+        type: "success",
+        text1: "Documents uploaded",
+        text2: "Verification will complete within 24 hours.",
+        position: "bottom",
+      });
     } catch {
       Alert.alert("Upload failed", "Could not upload documents. Please try again.");
     } finally {
@@ -105,113 +117,113 @@ export function DriverProfileScreen() {
     }
   }
 
-  const approvalColor = (s: string) =>
-    s === "approved" ? "#22c55e" : s === "rejected" ? "#ef4444" : "#f59e0b";
-
   const initials = (application?.full_name?.[0] ?? "D").toUpperCase();
 
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} />}
     >
-      {loading && <ActivityIndicator color="#E23744" style={{ marginVertical: 16 }} />}
+      {loading && <ActivityIndicator color={ACCENT} style={{ marginVertical: 16 }} />}
 
-      <View style={styles.avatarRow}>
-        <AvatarPicker
-          url={avatarUrl}
-          initials={initials}
-          size={72}
-          accentColor="#E23744"
-          onChangeUrl={setAvatarUrl}
-        />
-        <View style={styles.avatarInfo}>
-          <Text style={styles.name}>{application?.full_name ?? "Driver"}</Text>
-          {application?.phone && <Text style={styles.phone}>{application.phone}</Text>}
-          {application && (
-            <View style={[styles.badge, { backgroundColor: approvalColor(application.approval_status) }]}>
-              <Text style={styles.badgeText}>{titleCase(application.approval_status)}</Text>
+      <FadeSlideIn index={0}>
+        <Card style={styles.profileCard}>
+          <View style={styles.avatarRow}>
+            <AvatarPicker
+              url={avatarUrl}
+              initials={initials}
+              size={72}
+              accentColor={ACCENT}
+              onChangeUrl={setAvatarUrl}
+            />
+            <View style={styles.avatarInfo}>
+              <Text style={styles.name} numberOfLines={1}>{application?.full_name ?? "Driver"}</Text>
+              {application?.phone && <Text style={styles.phone}>{application.phone}</Text>}
+              {application && <Badge status={application.approval_status} size="md" dot />}
             </View>
-          )}
-        </View>
-      </View>
+          </View>
+        </Card>
+      </FadeSlideIn>
 
       {application && (
         <>
-          <Text style={styles.sectionLabel}>Verification Status</Text>
-          <View style={styles.card}>
-            <StatusRow label="OCR" value={application.ocr_status} color={approvalColor(application.ocr_status)} />
-            <StatusRow label="Selfie Match" value={application.selfie_status} color={approvalColor(application.selfie_status)} />
-            <StatusRow label="Background Check" value={application.background_check_status} color={approvalColor(application.background_check_status)} />
-          </View>
+          <FadeSlideIn index={1}>
+            <SectionLabel line>Verification Status</SectionLabel>
+            <Card unpadded style={styles.card}>
+              <StatusRow label="OCR" value={application.ocr_status} />
+              <StatusRow label="Selfie Match" value={application.selfie_status} />
+              <StatusRow label="Background Check" value={application.background_check_status} last />
+            </Card>
+          </FadeSlideIn>
 
-          <Text style={styles.sectionLabel}>Aadhaar Documents</Text>
-          <View style={styles.card}>
-            <DocPickerRow
-              label="Front"
-              existingUrl={application.aadhaar_front_url ?? null}
-              localUri={frontUri}
-              onPick={() => pickDoc(setFrontUri, "Aadhaar Front")}
-            />
-            <DocPickerRow
-              label="Back"
-              existingUrl={application.aadhaar_back_url ?? null}
-              localUri={backUri}
-              onPick={() => pickDoc(setBackUri, "Aadhaar Back")}
-            />
-          </View>
+          <FadeSlideIn index={2}>
+            <SectionLabel line>Aadhaar Documents</SectionLabel>
+            <Card unpadded style={styles.card}>
+              <DocPickerRow
+                label="Front"
+                existingUrl={application.aadhaar_front_url ?? null}
+                localUri={frontUri}
+                onPick={() => pickDoc(setFrontUri, "Aadhaar Front")}
+              />
+              <DocPickerRow
+                label="Back"
+                existingUrl={application.aadhaar_back_url ?? null}
+                localUri={backUri}
+                onPick={() => pickDoc(setBackUri, "Aadhaar Back")}
+                last
+              />
+            </Card>
+          </FadeSlideIn>
 
           {(frontUri || backUri) && (
-            <Pressable
-              style={[styles.updateBtn, uploadingDocs && { opacity: 0.6 }]}
+            <Button
+              title="Upload Documents"
+              accent={ACCENT}
+              haptic="medium"
+              loading={uploadingDocs}
               onPress={uploadDocs}
-              disabled={uploadingDocs}
-            >
-              {uploadingDocs
-                ? <ActivityIndicator color="#fff" size="small" />
-                : <Text style={styles.updateBtnText}>Upload Documents</Text>
-              }
-            </Pressable>
+              containerStyle={{ marginBottom: 16 }}
+            />
           )}
 
           {(application.bank_account_last4 || application.upi_id) && (
-            <>
-              <Text style={styles.sectionLabel}>Payment Details</Text>
-              <View style={styles.card}>
+            <FadeSlideIn index={3}>
+              <SectionLabel line>Payment Details</SectionLabel>
+              <Card unpadded style={styles.card}>
                 {application.bank_account_last4 && (
-                  <DetailRow label="Bank Account" value={`••••${application.bank_account_last4}`} />
+                  <DetailRow label="Bank Account" value={`••••${application.bank_account_last4}`} last={!application.upi_id} />
                 )}
                 {application.upi_id && (
-                  <DetailRow label="UPI ID" value={application.upi_id} />
+                  <DetailRow label="UPI ID" value={application.upi_id} last />
                 )}
-              </View>
-            </>
+              </Card>
+            </FadeSlideIn>
           )}
 
           {application.referral_code && (
-            <>
-              <Text style={styles.sectionLabel}>Referral</Text>
-              <View style={styles.card}>
-                <DetailRow label="Your Referral Code" value={application.referral_code} />
-              </View>
-            </>
+            <FadeSlideIn index={4}>
+              <SectionLabel line>Referral</SectionLabel>
+              <Card unpadded style={styles.card}>
+                <DetailRow label="Your Referral Code" value={application.referral_code} last />
+              </Card>
+            </FadeSlideIn>
           )}
 
           {application.admin_note && (
-            <>
-              <Text style={styles.sectionLabel}>Admin Note</Text>
-              <View style={styles.noteCard}>
+            <FadeSlideIn index={5}>
+              <SectionLabel line color={colors.warning}>Admin Note</SectionLabel>
+              <Card accent={colors.warning} style={styles.noteCard}>
                 <Text style={styles.noteText}>{application.admin_note}</Text>
-              </View>
-            </>
+              </Card>
+            </FadeSlideIn>
           )}
         </>
       )}
 
-      <Pressable style={styles.logoutBtn} onPress={logout}>
-        <Text style={styles.logoutBtnText}>Log Out</Text>
-      </Pressable>
+      <FadeSlideIn index={6}>
+        <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} containerStyle={{ marginTop: 8 }} />
+      </FadeSlideIn>
     </ScrollView>
   );
 }
@@ -221,15 +233,17 @@ function DocPickerRow({
   existingUrl,
   localUri,
   onPick,
+  last,
 }: {
   label: string;
   existingUrl: string | null;
   localUri: string | null;
   onPick: () => void;
+  last?: boolean;
 }) {
   const displayUri = localUri ?? existingUrl;
   return (
-    <Pressable style={styles.docRow} onPress={onPick}>
+    <PressableScale haptic="light" scaleTo={0.98} style={[styles.docRow, last && { borderBottomWidth: 0 }]} onPress={onPick}>
       <View style={styles.docThumbWrap}>
         {displayUri ? (
           <Image source={{ uri: displayUri }} style={styles.docThumb} resizeMode="cover" />
@@ -246,24 +260,22 @@ function DocPickerRow({
         </Text>
       </View>
       <Text style={styles.docChevron}>›</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
-function StatusRow({ label, value, color }: { label: string; value: string; color: string }) {
+function StatusRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
       <Text style={styles.rowLabel}>{label}</Text>
-      <View style={[styles.badge, { backgroundColor: color }]}>
-        <Text style={styles.badgeText}>{titleCase(value)}</Text>
-      </View>
+      <Badge status={value} dot />
     </View>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, last && { borderBottomWidth: 0 }]}>
       <Text style={styles.rowLabel}>{label}</Text>
       <Text style={styles.rowValue}>{value}</Text>
     </View>
@@ -271,41 +283,32 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
-  avatarRow: { flexDirection: "row", alignItems: "center", marginBottom: 24, marginTop: 8 },
-  avatarInfo: { flex: 1, marginLeft: 16 },
-  name: { color: "#fff", fontSize: 20, fontWeight: "700", marginBottom: 2 },
-  phone: { color: "#888", fontSize: 13, marginBottom: 6 },
-  badge: { alignSelf: "flex-start", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#fff", fontSize: 11, fontWeight: "600" },
-  sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1, marginBottom: 8, marginTop: 4 },
-  card: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
+  profileCard: { padding: 20, marginBottom: 20, marginTop: 8 },
+  avatarRow: { flexDirection: "row", alignItems: "center" },
+  avatarInfo: { flex: 1, marginLeft: 16, gap: 4 },
+  name: { ...t.title, fontSize: 20 },
+  phone: { color: TEXT2, fontSize: 13 },
+  card: { marginBottom: 16, overflow: "hidden" },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2a2a2a",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderLight,
   },
-  rowLabel: { color: "#ccc", fontSize: 14 },
-  rowValue: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  rowLabel: { color: colors.text, fontSize: 14 },
+  rowValue: { color: colors.text, fontSize: 14, fontWeight: "600" },
   docRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2a2a2a",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderLight,
   },
   docThumbWrap: { marginRight: 12 },
   docThumb: { width: 52, height: 36, borderRadius: 6 },
@@ -313,40 +316,17 @@ const styles = StyleSheet.create({
     width: 52,
     height: 36,
     borderRadius: 6,
-    backgroundColor: "#2a2a2a",
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
     justifyContent: "center",
     alignItems: "center",
   },
-  docThumbEmptyText: { color: "#555", fontSize: 18 },
+  docThumbEmptyText: { color: colors.muted, fontSize: 18 },
   docInfo: { flex: 1 },
-  docLabel: { color: "#fff", fontSize: 14, fontWeight: "600", marginBottom: 2 },
-  docSub: { color: "#666", fontSize: 12 },
-  docChevron: { color: "#555", fontSize: 20 },
-  updateBtn: {
-    backgroundColor: "#E23744",
-    borderRadius: 10,
-    paddingVertical: 13,
-    alignItems: "center",
-    marginBottom: 16,
-  },
-  updateBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  noteCard: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 10,
-    padding: 14,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
-  noteText: { color: "#ccc", fontSize: 14 },
-  logoutBtn: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginTop: 8,
-    borderWidth: 1,
-    borderColor: "#E23744",
-  },
-  logoutBtnText: { color: "#E23744", fontWeight: "700", fontSize: 15 },
+  docLabel: { color: colors.text, fontSize: 14, fontWeight: "600", marginBottom: 2 },
+  docSub: { color: colors.muted, fontSize: 12 },
+  docChevron: { color: colors.faint, fontSize: 20 },
+  noteCard: { marginBottom: 16 },
+  noteText: { color: colors.text, fontSize: 14, lineHeight: 20 },
 });

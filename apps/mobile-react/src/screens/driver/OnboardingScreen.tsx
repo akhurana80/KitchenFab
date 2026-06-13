@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,10 +9,18 @@ import {
   View,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
+import { Ionicons } from "@expo/vector-icons";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { DriverOnboardingApplication } from "../../types";
 import { titleCase, useOperation } from "../../utils";
+import { colors, radius, roleAccent, alpha, type as t } from "../../theme";
+import { Badge, Button, Card, Celebration, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
+
+const ACCENT = roleAccent.driver;
+const GREEN = colors.success;
+const TEXT2 = colors.sub;
 
 type UploadStep = "" | "uploading_front" | "uploading_back" | "uploading_selfie" | "submitting" | "verifying_ocr" | "verifying_face";
 
@@ -40,6 +47,7 @@ export function DriverOnboardingScreen() {
   const [aadhaarFront, setAadhaarFront] = useState<string | null>(null);
   const [aadhaarBack, setAadhaarBack] = useState<string | null>(null);
   const [selfie, setSelfie] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
   const [uploadStep, setUploadStep] = useState<UploadStep>("");
 
   const load = useCallback(async () => {
@@ -108,6 +116,8 @@ export function DriverOnboardingScreen() {
       );
 
       setUploadStep("");
+      haptics.success();
+      setCelebrate(true);
       await load();
     });
     setUploadStep("");
@@ -123,49 +133,74 @@ export function DriverOnboardingScreen() {
   if (application === undefined || loading) {
     return (
       <View style={styles.centered}>
-        <ActivityIndicator color="#E23744" size="large" />
+        <ActivityIndicator color={ACCENT} size="large" />
         {uploadStep !== "" && <Text style={styles.uploadLabel}>{UPLOAD_LABELS[uploadStep]}</Text>}
       </View>
     );
   }
 
   if (application) {
-    const statusColor = (s: string) =>
-      s === "approved" ? "#22c55e" : s === "rejected" ? "#ef4444" : "#f59e0b";
-
     return (
+      <>
+      <Celebration visible={celebrate} onDone={() => setCelebrate(false)} message="Application submitted!" accent={GREEN} />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Onboarding Status</Text>
 
-        <View style={styles.card}>
-          <StatusRow label="OCR Verification" value={application.ocr_status} color={statusColor(application.ocr_status)} />
-          <StatusRow label="Selfie Match" value={application.selfie_status} color={statusColor(application.selfie_status)} />
-          <StatusRow label="Background Check" value={application.background_check_status} color={statusColor(application.background_check_status)} />
-          <StatusRow label="Approval" value={application.approval_status} color={statusColor(application.approval_status)} />
-          {application.referral_code && (
-            <StatusRow label="Referral Code" value={application.referral_code} color="#888" />
-          )}
-        </View>
+        <FadeSlideIn index={0}>
+          <SectionLabel line>Verification</SectionLabel>
+          <Card unpadded style={styles.card}>
+            <StatusRow label="OCR Verification" value={application.ocr_status} />
+            <StatusRow label="Selfie Match" value={application.selfie_status} />
+            <StatusRow label="Background Check" value={application.background_check_status} />
+            <StatusRow label="Approval" value={application.approval_status} last={!application.referral_code} />
+            {application.referral_code && (
+              <StatusRow label="Referral Code" value={application.referral_code} plain last />
+            )}
+          </Card>
+        </FadeSlideIn>
 
         {application.admin_note && (
-          <View style={styles.noteCard}>
-            <Text style={styles.noteLabel}>Admin Note</Text>
-            <Text style={styles.noteText}>{application.admin_note}</Text>
-          </View>
+          <FadeSlideIn index={1}>
+            <Card accent={colors.warning} style={styles.noteCard}>
+              <SectionLabel color={colors.warning}>Admin Note</SectionLabel>
+              <Text style={styles.noteText}>{application.admin_note}</Text>
+            </Card>
+          </FadeSlideIn>
         )}
 
         {application.background_check_status === "pending" && (
-          <Pressable style={styles.submitBtn} onPress={handleBackgroundCheck}>
-            <Text style={styles.submitBtnText}>Run Background Check</Text>
-          </Pressable>
+          <FadeSlideIn index={2}>
+            <Button title="Run Background Check" accent={ACCENT} haptic="medium" onPress={handleBackgroundCheck} containerStyle={{ marginTop: 8 }} />
+          </FadeSlideIn>
         )}
       </ScrollView>
+      </>
     );
   }
+
+  // Form progress: name + aadhaar digits + 3 documents
+  const steps = [
+    fullName.trim().length >= 3,
+    aadhaarLast4.length === 4,
+    !!aadhaarFront,
+    !!aadhaarBack,
+    !!selfie,
+  ];
+  const done = steps.filter(Boolean).length;
+  const total = steps.length;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.heading}>Driver Onboarding</Text>
+
+      {/* Step progress */}
+      <View style={styles.progressHeader}>
+        <Text style={styles.progressLabel}>Step {Math.min(done + 1, total)} of {total}</Text>
+        <Text style={styles.progressPct}>{Math.round((done / total) * 100)}%</Text>
+      </View>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${Math.max((done / total) * 100, 4)}%` }]} />
+      </View>
 
       <Field label="Full Name" value={fullName} onChangeText={setFullName} placeholder="As on Aadhaar" maxLength={80} autoCorrect={false} />
       <Field label="Aadhaar Last 4 Digits" value={aadhaarLast4} onChangeText={v => setAadhaarLast4(v.replace(/\D/g, ""))} placeholder="XXXX" keyboardType="number-pad" maxLength={4} />
@@ -173,21 +208,19 @@ export function DriverOnboardingScreen() {
       <Field label="UPI ID (optional)" value={upiId} onChangeText={setUpiId} placeholder="name@upi" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
       <Field label="Referral Code (optional)" value={referralCode} onChangeText={v => setReferralCode(v.toUpperCase().replace(/[^A-Z0-9]/g, ""))} placeholder="AMBRXXXX" maxLength={12} autoCapitalize="characters" />
 
-      <Text style={styles.label}>Documents</Text>
+      <SectionLabel line style={{ marginTop: 8 }}>Documents</SectionLabel>
       <ImagePickerRow label="Aadhaar Front" uri={aadhaarFront} onPress={() => pickImage(setAadhaarFront)} />
       <ImagePickerRow label="Aadhaar Back" uri={aadhaarBack} onPress={() => pickImage(setAadhaarBack)} />
       <ImagePickerRow label="Selfie" uri={selfie} onPress={() => pickImage(setSelfie)} />
 
       {uploadStep !== "" && (
         <View style={styles.progressRow}>
-          <ActivityIndicator color="#E23744" size="small" />
+          <ActivityIndicator color={ACCENT} size="small" />
           <Text style={styles.uploadLabel}>{UPLOAD_LABELS[uploadStep]}</Text>
         </View>
       )}
 
-      <Pressable style={styles.submitBtn} onPress={handleSubmit}>
-        <Text style={styles.submitBtnText}>Submit Application</Text>
-      </Pressable>
+      <Button title="Submit Application" accent={ACCENT} haptic="medium" size="lg" onPress={handleSubmit} containerStyle={{ marginTop: 16 }} />
     </ScrollView>
   );
 }
@@ -196,88 +229,93 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
   return (
     <>
       <Text style={styles.label}>{label}</Text>
-      <TextInput style={styles.input} placeholderTextColor="#555" {...props} />
+      <TextInput style={styles.input} placeholderTextColor={colors.muted} {...props} />
     </>
   );
 }
 
 function ImagePickerRow({ label, uri, onPress }: { label: string; uri: string | null; onPress: () => void }) {
+  const filled = !!uri;
   return (
-    <Pressable style={styles.pickerRow} onPress={onPress}>
+    <PressableScale
+      haptic="light"
+      scaleTo={0.98}
+      style={[styles.pickerRow, filled ? styles.pickerRowDone : styles.pickerRowEmpty]}
+      onPress={onPress}
+    >
+      <View style={[styles.pickerIcon, filled ? styles.pickerIconDone : styles.pickerIconEmpty]}>
+        <Ionicons
+          name={filled ? "checkmark" : "cloud-upload-outline"}
+          size={16}
+          color={filled ? GREEN : TEXT2}
+        />
+      </View>
       <Text style={styles.pickerLabel}>{label}</Text>
-      <Text style={[styles.pickerStatus, uri ? styles.pickerDone : styles.pickerPending]}>
-        {uri ? "✓ Selected" : "Tap to select"}
+      <Text style={[styles.pickerStatus, filled ? styles.pickerDone : styles.pickerPending]}>
+        {filled ? "Selected" : "Tap to select"}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
-function StatusRow({ label, value, color }: { label: string; value: string; color: string }) {
+function StatusRow({ label, value, plain, last }: { label: string; value: string; plain?: boolean; last?: boolean }) {
   return (
-    <View style={styles.statusRow}>
+    <View style={[styles.statusRow, last && { borderBottomWidth: 0 }]}>
       <Text style={styles.statusLabel}>{label}</Text>
-      <View style={[styles.badge, { backgroundColor: color }]}>
-        <Text style={styles.badgeText}>{titleCase(value)}</Text>
-      </View>
+      {plain
+        ? <Text style={styles.statusValue}>{titleCase(value)}</Text>
+        : <Badge status={value} dot />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
-  centered: { flex: 1, backgroundColor: "#0f0f0f", justifyContent: "center", alignItems: "center" },
-  heading: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 20 },
-  label: { color: "#aaa", fontSize: 13, marginBottom: 6 },
+  centered: { flex: 1, backgroundColor: colors.bg, justifyContent: "center", alignItems: "center" },
+  heading: { ...t.title, marginBottom: 20 },
+  // Step progress
+  progressHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
+  progressLabel: { ...t.label, color: ACCENT },
+  progressPct: { color: TEXT2, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  progressTrack: { height: 6, borderRadius: 3, backgroundColor: colors.card, marginBottom: 20, overflow: "hidden" },
+  progressFill: { height: 6, borderRadius: 3, backgroundColor: ACCENT },
+  label: { ...t.label, fontSize: 11, letterSpacing: 0.8, marginBottom: 6 },
   input: {
-    backgroundColor: "#1a1a1a",
-    color: "#fff",
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 11,
     fontSize: 15,
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: colors.borderLight,
     marginBottom: 14,
   },
   pickerRow: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 8,
+    borderRadius: radius.md,
     padding: 14,
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
+    gap: 10,
+    borderWidth: 1.5,
     marginBottom: 10,
   },
-  pickerLabel: { color: "#ccc", fontSize: 14 },
+  pickerRowEmpty: { backgroundColor: colors.inset, borderColor: colors.borderStrong, borderStyle: "dashed" },
+  pickerRowDone: { backgroundColor: alpha(GREEN, "0D"), borderColor: alpha(GREEN, "50") },
+  pickerIcon: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1 },
+  pickerIconEmpty: { backgroundColor: colors.card, borderColor: colors.borderLight },
+  pickerIconDone: { backgroundColor: alpha(GREEN, "1A"), borderColor: alpha(GREEN, "50") },
+  pickerLabel: { color: colors.text, fontSize: 14, fontWeight: "600", flex: 1 },
   pickerStatus: { fontSize: 13 },
-  pickerDone: { color: "#22c55e" },
-  pickerPending: { color: "#666" },
+  pickerDone: { color: GREEN, fontWeight: "700" },
+  pickerPending: { color: colors.muted },
   progressRow: { flexDirection: "row", alignItems: "center", gap: 8, marginVertical: 12 },
-  uploadLabel: { color: "#aaa", fontSize: 13, marginTop: 8 },
-  submitBtn: {
-    backgroundColor: "#E23744",
-    borderRadius: 8,
-    paddingVertical: 14,
-    alignItems: "center",
-    marginTop: 16,
-  },
-  submitBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  card: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
-  statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: "#2a2a2a" },
-  statusLabel: { color: "#ccc", fontSize: 14 },
-  badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#fff", fontSize: 11, fontWeight: "600" },
-  noteCard: { backgroundColor: "#1a1a1a", borderRadius: 10, padding: 14, marginBottom: 16, borderWidth: 1, borderColor: "#2a2a2a" },
-  noteLabel: { color: "#888", fontSize: 12, marginBottom: 4 },
-  noteText: { color: "#ccc", fontSize: 14 },
+  uploadLabel: { color: TEXT2, fontSize: 13, marginTop: 8 },
+  card: { marginBottom: 16, paddingHorizontal: 16, overflow: "hidden" },
+  statusRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderLight },
+  statusLabel: { color: colors.text, fontSize: 14 },
+  statusValue: { color: TEXT2, fontSize: 13, fontWeight: "600" },
+  noteCard: { marginBottom: 16 },
+  noteText: { color: colors.text, fontSize: 14, lineHeight: 20 },
 });

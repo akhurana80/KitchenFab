@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -20,18 +21,18 @@ import { useOperation } from "../../utils";
 import { RestaurantOrderSkeleton } from "../../components/Skeleton";
 import { Toast } from "../../components/Toast";
 import { OrderDetailSheet } from "../../components/OrderDetailSheet";
+import { colors, radius, alpha, type as t, modeFor } from "../../theme";
+import { Badge, Button, Card, Celebration, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
 
-const BG = "#0A0A0A";
-const CARD = "#141414";
-const BORDER = "#1E1E1E";
-const RED = "#FF3B30";
-const GREEN = "#34C759";
-const AMBER = "#FF9F0A";
-const BLUE = "#0A84FF";
-const PURPLE = "#BF5AF2";
-const TEXT = "#FFFFFF";
-const TEXT2 = "#8E8E93";
-const TEXT3 = "#48484A";
+const RED = colors.danger;
+const GREEN = colors.success;
+const AMBER = colors.warning;
+const BLUE = colors.info;
+const PURPLE = colors.purple;
+const TEXT = colors.text;
+const TEXT2 = colors.sub;
+const TEXT3 = colors.faint;
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
 type Order = {
@@ -58,21 +59,43 @@ function elapsedLabel(created_at?: string): { label: string; urgent: boolean; cr
   return { label: `${mins}m ago`, urgent: true, critical: true };
 }
 
-function orderTypeLabel(order: Order): string {
+/** Order-type detail suffix (table / party / time) shown next to the mode chip. */
+function orderTypeDetails(order: Order): string {
   if (order.order_type === "quick_dine_in") {
-    const table = order.table_number ? ` · Table ${order.table_number}` : " · Table TBD";
-    return `⚡  Instant Table${table}`;
+    return order.table_number ? `Table ${order.table_number}` : "Table TBD";
   }
   if (order.order_type === "dine_in") {
-    const party = order.party_size ? ` · ${order.party_size}p` : "";
+    const party = order.party_size ? `${order.party_size}p` : "";
     const time = order.scheduled_at
-      ? ` · ${new Date(order.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}`
-      : " · ASAP";
-    return `🍽  Dine-In${party}${time}`;
+      ? new Date(order.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })
+      : "ASAP";
+    return [party, time].filter(Boolean).join(" · ");
   }
-  if (order.order_type === "pickup") return "🥡  Pickup";
-  return "🛵  Delivery";
+  return "";
 }
+
+/** Unified mode chip — same icon + color everywhere an order type appears. */
+function ModeChip({ orderType }: { orderType?: string | null }) {
+  const m = modeFor(orderType);
+  return (
+    <View style={[modeChipStyles.chip, { backgroundColor: m.faded }]}>
+      <Ionicons name={m.icon} size={11} color={m.color} />
+      <Text style={[modeChipStyles.text, { color: m.color }]}>{m.label}</Text>
+    </View>
+  );
+}
+
+const modeChipStyles = StyleSheet.create({
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.xs,
+  },
+  text: { fontSize: 11, fontWeight: "700", letterSpacing: 0.2 },
+});
 
 function statusAccent(status: string): string {
   const map: Record<string, string> = {
@@ -82,10 +105,10 @@ function statusAccent(status: string): string {
     table_requested: BLUE,
     accepted: GREEN,
     preparing: PURPLE,
-    ready: "#32D74B",
+    ready: colors.teal,
     dine_in_arrived: BLUE,
   };
-  return map[status] ?? BORDER;
+  return map[status] ?? colors.borderLight;
 }
 
 function toWhatsApp(phone: string): string {
@@ -111,7 +134,7 @@ function PulsingDriverChip() {
       <Text style={styles.personIcon}>🛵</Text>
       <View>
         <Text style={[styles.personName, { color: RED }]}>No Driver Yet</Text>
-        <Text style={[styles.personPhone, { color: RED + "aa" }]}>Awaiting assignment</Text>
+        <Text style={[styles.personPhone, { color: alpha(RED, "AA") }]}>Awaiting assignment</Text>
       </View>
     </Animated.View>
   );
@@ -140,7 +163,88 @@ type HistoryOrder = {
   customer_name?: string | null; customer_phone?: string | null;
 };
 
-function statusLabel(status: string): string {
+/** Icon tab bar with a spring-animated active indicator pill + count badges. */
+function TabBar<T extends string>({
+  tabs,
+  active,
+  onChange,
+  counts,
+  iconSize = 22,
+  style,
+}: {
+  tabs: ReadonlyArray<readonly [T, string, string, string]>;
+  active: T;
+  onChange: (tab: T) => void;
+  counts?: Partial<Record<T, number>>;
+  iconSize?: number;
+  style?: object;
+}) {
+  const PAD = 4;
+  const GAP = 4;
+  const [rowWidth, setRowWidth] = useState(0);
+  const x = useRef(new Animated.Value(0)).current;
+  const idx = Math.max(0, tabs.findIndex(([tab]) => tab === active));
+  const cell = rowWidth > 0 ? (rowWidth - PAD * 2 - GAP * (tabs.length - 1)) / tabs.length : 0;
+
+  useEffect(() => {
+    if (cell > 0) {
+      Animated.spring(x, {
+        toValue: PAD + idx * (cell + GAP),
+        useNativeDriver: true,
+        speed: 16,
+        bounciness: 7,
+      }).start();
+    }
+  }, [idx, cell, x]);
+
+  const activeColor = tabs[idx]?.[3] ?? colors.brand;
+
+  return (
+    <View style={[styles.tabRow, style]} onLayout={e => setRowWidth(e.nativeEvent.layout.width)}>
+      {cell > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.tabIndicator,
+            {
+              width: cell,
+              backgroundColor: alpha(activeColor, "1E"),
+              borderColor: alpha(activeColor, "66"),
+              transform: [{ translateX: x }],
+            },
+          ]}
+        />
+      )}
+      {tabs.map(([tab, iconOff, iconOn, color]) => {
+        const isActive = active === tab;
+        const count = counts?.[tab] ?? 0;
+        return (
+          <Pressable
+            key={tab}
+            style={styles.tabBtn}
+            onPress={() => {
+              haptics.selection();
+              onChange(tab);
+            }}
+          >
+            <Ionicons
+              name={(isActive ? iconOn : iconOff) as any}
+              size={iconSize}
+              color={isActive ? color : colors.muted}
+            />
+            {count > 0 && (
+              <View style={styles.tabCount}>
+                <Text style={styles.tabCountText}>{count > 9 ? "9+" : count}</Text>
+              </View>
+            )}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+function statusLabelHistory(status: string): string {
   const map: Record<string, string> = {
     picked_up: "Picked Up", delivered: "Delivered",
     completed: "Completed", cancelled: "Cancelled",
@@ -153,6 +257,8 @@ function statusColorHistory(status: string): string {
   if (status === "delivered" || status === "picked_up" || status === "completed") return GREEN;
   return TEXT2;
 }
+
+const ACTION_STATUSES = ["pending", "created", "on_the_way", "table_requested", "dine_in_arrived"];
 
 export function RestaurantOrdersScreen() {
   const { token } = useAuth();
@@ -171,6 +277,8 @@ export function RestaurantOrdersScreen() {
   const [billExtras, setBillExtras] = useState<Record<string, string>>({});
   const [billNotes, setBillNotes] = useState<Record<string, string>>({});
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "board">("list");
 
   const prevActionIdsRef = useRef<Set<string>>(new Set());
   const isInitialLoadRef = useRef(true);
@@ -218,14 +326,17 @@ export function RestaurantOrdersScreen() {
   useEffect(() => {
     const actionIds = new Set(
       orders
-        .filter(o => ["pending", "created", "on_the_way", "table_requested", "dine_in_arrived"].includes(o.status))
+        .filter(o => ACTION_STATUSES.includes(o.status))
         .map(o => o.id)
     );
     if (isInitialLoadRef.current) {
       isInitialLoadRef.current = false;
     } else {
       const hasNew = [...actionIds].some(id => !prevActionIdsRef.current.has(id));
-      if (hasNew) Vibration.vibrate([0, 200, 100, 200]);
+      if (hasNew) {
+        Vibration.vibrate([0, 200, 100, 200]);
+        haptics.heavy();
+      }
     }
     prevActionIdsRef.current = actionIds;
   }, [orders]);
@@ -242,6 +353,8 @@ export function RestaurantOrdersScreen() {
   async function accept(orderId: string) {
     await run("Accepting", async () => {
       await api.decideRestaurantOrder(token, orderId, "accepted");
+      haptics.success();
+      setCelebrate(true);
       Toast.show({ type: "success", text1: "Order accepted", position: "bottom" });
       await load();
     });
@@ -251,6 +364,7 @@ export function RestaurantOrdersScreen() {
     Alert.alert("Decline order?", `Turn away order #${shortId}?`, [
       { text: "Keep", style: "cancel" },
       { text: "Decline", style: "destructive", onPress: async () => {
+        haptics.error();
         await run("Declining", async () => {
           await api.decideRestaurantOrder(token, orderId, "cancelled");
           await load();
@@ -262,6 +376,7 @@ export function RestaurantOrdersScreen() {
   async function confirmTable(orderId: string) {
     await run("Confirming table", async () => {
       await api.tableConfirm(token, orderId);
+      haptics.success();
       Toast.show({ type: "success", text1: "Table confirmed", position: "bottom" });
       await load();
     });
@@ -271,6 +386,7 @@ export function RestaurantOrdersScreen() {
     Alert.alert("Decline table?", `Decline reservation #${shortId}?`, [
       { text: "Keep", style: "cancel" },
       { text: "Decline", style: "destructive", onPress: async () => {
+        haptics.error();
         await run("Declining table", async () => {
           await api.tableDecline(token, orderId);
           await load();
@@ -289,6 +405,7 @@ export function RestaurantOrdersScreen() {
         await api.sendBill(token, orderId, paise, noteText);
         setBillExtras(prev => { const next = { ...prev }; delete next[orderId]; return next; });
         setBillNotes(prev => { const next = { ...prev }; delete next[orderId]; return next; });
+        haptics.success();
         Toast.show({ type: "success", text1: "Bill sent to customer", position: "bottom" });
         await load();
       });
@@ -338,6 +455,7 @@ export function RestaurantOrdersScreen() {
           onPress: async () => {
             await run("Charging", async () => {
               await api.serveAndCharge(token, orderId);
+              haptics.success();
               Toast.show({ type: "success", text1: "Order served & charged!", position: "bottom" });
               await load();
             });
@@ -364,16 +482,29 @@ export function RestaurantOrdersScreen() {
     return true;
   });
 
-  const needsAction = tabFiltered.filter(o =>
-    ["pending", "created", "on_the_way", "table_requested", "dine_in_arrived"].includes(o.status)
-  );
+  const needsAction = tabFiltered.filter(o => ACTION_STATUSES.includes(o.status));
   const inProgress = tabFiltered.filter(o =>
     ["accepted", "preparing", "ready"].includes(o.status)
   );
 
+  // KDS board buckets (rush-hour view) — same orders, grouped by kitchen stage.
+  const kdsColumns: { key: string; label: string; color: string; items: Order[] }[] = [
+    { key: "incoming",  label: "Incoming",  color: AMBER, items: needsAction },
+    { key: "preparing", label: "Preparing", color: PURPLE, items: tabFiltered.filter(o => ["accepted", "preparing"].includes(o.status)) },
+    { key: "ready",     label: "Ready",     color: GREEN, items: tabFiltered.filter(o => o.status === "ready") },
+  ];
+
+  // Per-type counts of action-needed orders for the tab badges.
+  const actionCounts = orders.reduce<Partial<Record<Tab, number>>>((acc, o) => {
+    if (!ACTION_STATUSES.includes(o.status)) return acc;
+    const key = (o.order_type ?? "delivery") as Tab;
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
+
   void tick;
 
-  function renderOrder({ item }: { item: Order }) {
+  function renderOrder({ item, index }: { item: Order; index: number }) {
     const shortId = item.id.slice(-6).toUpperCase();
     const isQuickDineIn = item.order_type === "quick_dine_in";
     const isPending = (item.status === "pending" || item.status === "created") && !isQuickDineIn;
@@ -381,227 +512,263 @@ export function RestaurantOrdersScreen() {
     const isQuickPending = isQuickDineIn && item.status === "created";
     const isTableRequested = item.status === "table_requested";
     const isArrived = item.status === "dine_in_arrived";
-    const isDineIn = item.order_type === "dine_in";
     const { label: timeLabel, urgent, critical } = elapsedLabel(item.created_at);
     const accent = statusAccent(item.status);
     const needsNow = isPending || isQuickPending || isTableRequested || isArrived || isOnTheWay;
 
     return (
-      <Pressable
-        style={({ pressed }) => [styles.card, { borderLeftColor: accent, borderLeftWidth: 3 }, pressed && { opacity: 0.92 }]}
-        onPress={() => setDetailOrderId(item.id)}
-      >
-        <View style={styles.cardHeader}>
-          <View style={styles.cardHeaderLeft}>
-            {needsNow && <PulsingDot color={accent} />}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.customerName} numberOfLines={1}>
-                👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
-              </Text>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
-                <Text style={styles.orderId}>#{shortId}</Text>
-                <Text style={styles.orderType}>{orderTypeLabel(item)}</Text>
+      <FadeSlideIn index={index}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => setDetailOrderId(item.id)}>
+          <Card accent={accent} glow={needsNow ? AMBER : undefined} style={styles.card}>
+            <View style={styles.cardHeader}>
+              <View style={styles.cardHeaderLeft}>
+                {needsNow && <PulsingDot color={accent} />}
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.customerName} numberOfLines={1}>
+                    👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
+                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
+                    <Text style={styles.orderId}>#{shortId}</Text>
+                    <ModeChip orderType={item.order_type} />
+                    {orderTypeDetails(item) ? <Text style={styles.orderType}>{orderTypeDetails(item)}</Text> : null}
+                  </View>
+                </View>
+              </View>
+              <View style={styles.cardHeaderRight}>
+                {timeLabel ? (
+                  <Text style={[styles.timeLabel, critical && styles.timeCritical, urgent && !critical && styles.timeUrgent]}>
+                    {timeLabel}
+                  </Text>
+                ) : null}
+                <Text style={styles.amount}>₹{Math.round(item.total_paise / 100)}</Text>
               </View>
             </View>
-          </View>
-          <View style={styles.cardHeaderRight}>
-            {timeLabel ? (
-              <Text style={[styles.timeLabel, critical && styles.timeCritical, urgent && !critical && styles.timeUrgent]}>
-                {timeLabel}
-              </Text>
-            ) : null}
-            <Text style={styles.amount}>₹{Math.round(item.total_paise / 100)}</Text>
-          </View>
-        </View>
 
-        {/* Customer & driver info */}
-        <View style={styles.peopleRow}>
-          {(item.customer_name || item.customer_phone) && (
-            <Pressable
-              style={styles.personChip}
-              onPress={() => {
-                if (!item.customer_phone) return;
-                Alert.alert(item.customer_name ?? "Customer", item.customer_phone, [
-                  { text: "Call", onPress: () => Linking.openURL(`tel:${item.customer_phone}`) },
-                  { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=${toWhatsApp(item.customer_phone!)}`) },
-                  { text: "Cancel", style: "cancel" },
-                ]);
-              }}
-            >
-              <Text style={styles.personIcon}>👤</Text>
-              <View>
-                <Text style={styles.personName}>{item.customer_name ?? "Customer"}</Text>
-                {item.customer_phone && <Text style={styles.personPhone}>{item.customer_phone}</Text>}
-              </View>
-            </Pressable>
-          )}
-          {item.order_type === "delivery" && (
-            item.driver_name || item.driver_phone ? (
-              <Pressable
-                style={[styles.personChip, styles.driverChip]}
-                onPress={() => {
-                  if (!item.driver_phone) return;
-                  Alert.alert(item.driver_name ?? "Driver", item.driver_phone, [
-                    { text: "Call", onPress: () => Linking.openURL(`tel:${item.driver_phone}`) },
-                    { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=${toWhatsApp(item.driver_phone!)}`) },
-                    { text: "Cancel", style: "cancel" },
-                  ]);
-                }}
-              >
-                <Text style={styles.personIcon}>🛵</Text>
-                <View>
-                  <Text style={styles.personName}>{item.driver_name ?? "Driver"}</Text>
-                  {item.driver_phone && <Text style={styles.personPhone}>{item.driver_phone}</Text>}
-                </View>
-              </Pressable>
-            ) : (
-              <PulsingDriverChip />
-            )
-          )}
-        </View>
+            {/* Customer & driver info */}
+            <View style={styles.peopleRow}>
+              {(item.customer_name || item.customer_phone) && (
+                <PressableScale
+                  haptic="light"
+                  containerStyle={{ flex: 1 }}
+                  style={styles.personChip}
+                  onPress={() => {
+                    if (!item.customer_phone) return;
+                    Alert.alert(item.customer_name ?? "Customer", item.customer_phone, [
+                      { text: "Call", onPress: () => Linking.openURL(`tel:${item.customer_phone}`) },
+                      { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=${toWhatsApp(item.customer_phone!)}`) },
+                      { text: "Cancel", style: "cancel" },
+                    ]);
+                  }}
+                >
+                  <Text style={styles.personIcon}>👤</Text>
+                  <View>
+                    <Text style={styles.personName}>{item.customer_name ?? "Customer"}</Text>
+                    {item.customer_phone && <Text style={styles.personPhone}>{item.customer_phone}</Text>}
+                  </View>
+                </PressableScale>
+              )}
+              {item.order_type === "delivery" && (
+                item.driver_name || item.driver_phone ? (
+                  <PressableScale
+                    haptic="light"
+                    containerStyle={{ flex: 1 }}
+                    style={[styles.personChip, styles.driverChip]}
+                    onPress={() => {
+                      if (!item.driver_phone) return;
+                      Alert.alert(item.driver_name ?? "Driver", item.driver_phone, [
+                        { text: "Call", onPress: () => Linking.openURL(`tel:${item.driver_phone}`) },
+                        { text: "WhatsApp", onPress: () => Linking.openURL(`whatsapp://send?phone=${toWhatsApp(item.driver_phone!)}`) },
+                        { text: "Cancel", style: "cancel" },
+                      ]);
+                    }}
+                  >
+                    <Text style={styles.personIcon}>🛵</Text>
+                    <View>
+                      <Text style={[styles.personName, { color: BLUE }]}>{item.driver_name ?? "Driver"}</Text>
+                      {item.driver_phone && <Text style={styles.personPhone}>{item.driver_phone}</Text>}
+                    </View>
+                  </PressableScale>
+                ) : (
+                  <PulsingDriverChip />
+                )
+              )}
+            </View>
 
-        {/* Action zone */}
-        {isQuickPending && (
-          <View style={styles.actionRow}>
-            <Pressable style={[styles.btn, { backgroundColor: "#FF9F0A", flex: 1 }]} onPress={() => accept(item.id)}>
-              <Text style={styles.btnText}>⚡  Start Preparing</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {isPending && (
-          <View style={styles.actionRow}>
-            <Pressable style={[styles.btn, styles.btnAccept]} onPress={() => accept(item.id)}>
-              <Text style={styles.btnText}>✓  Accept</Text>
-            </Pressable>
-            <Pressable style={[styles.btn, styles.btnDecline]} onPress={() => decline(item.id, shortId)}>
-              <Text style={styles.btnText}>✕  Decline</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {isOnTheWay && (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10,
-            backgroundColor: AMBER + "15", borderRadius: 10, padding: 10,
-            borderWidth: 1, borderColor: AMBER + "40" }}>
-            <Text style={{ fontSize: 16 }}>🚶</Text>
-            <Text style={{ color: AMBER, fontSize: 13, fontWeight: "700", flex: 1 }}>
-              Customer is on the way · deposit paid
-            </Text>
-          </View>
-        )}
-
-        {isTableRequested && (
-          <View style={styles.actionRow}>
-            <Pressable style={[styles.btn, styles.btnAccept]} onPress={() => confirmTable(item.id)}>
-              <Text style={styles.btnText}>✓  Confirm Table</Text>
-            </Pressable>
-            <Pressable style={[styles.btn, styles.btnDecline]} onPress={() => declineTable(item.id, shortId)}>
-              <Text style={styles.btnText}>✕  Decline</Text>
-            </Pressable>
-          </View>
-        )}
-
-        {isArrived && (
-          <View style={{ marginTop: 10 }}>
-            {Platform.OS !== "ios" && (
-              <>
-                <View style={styles.extrasRow}>
-                  <Text style={styles.extrasLabel}>Extra charges (₹)</Text>
-                  <TextInput
-                    style={styles.extrasInput}
-                    value={billExtras[item.id] ?? ""}
-                    onChangeText={v => setBillExtras(prev => ({ ...prev, [item.id]: v }))}
-                    placeholder="0"
-                    placeholderTextColor="#555"
-                    keyboardType="decimal-pad"
-                  />
-                </View>
-                <TextInput
-                  style={[styles.extrasInput, { width: "100%", textAlign: "left", marginBottom: 8, paddingHorizontal: 12 }]}
-                  value={billNotes[item.id] ?? ""}
-                  onChangeText={v => setBillNotes(prev => ({ ...prev, [item.id]: v }))}
-                  placeholder="Reason for extra charges (optional)"
-                  placeholderTextColor="#555"
+            {/* Action zone */}
+            {isQuickPending && (
+              <View style={styles.actionRow}>
+                <Button
+                  title="⚡  Start Preparing"
+                  accent={AMBER}
+                  haptic="medium"
+                  containerStyle={{ flex: 1 }}
+                  onPress={() => accept(item.id)}
                 />
+              </View>
+            )}
+
+            {isPending && (
+              <View style={styles.actionRow}>
+                <Button
+                  title="Accept"
+                  variant="success"
+                  haptic="success"
+                  icon={<Ionicons name="checkmark" size={16} color="#FFFFFF" />}
+                  containerStyle={{ flex: 1 }}
+                  onPress={() => accept(item.id)}
+                />
+                <Button
+                  title="Decline"
+                  variant="danger"
+                  haptic="warning"
+                  icon={<Ionicons name="close" size={16} color={RED} />}
+                  containerStyle={{ flex: 1 }}
+                  onPress={() => decline(item.id, shortId)}
+                />
+              </View>
+            )}
+
+            {isOnTheWay && (
+              <View style={styles.onTheWayBanner}>
+                <Text style={{ fontSize: 16 }}>🚶</Text>
+                <Text style={styles.onTheWayText}>
+                  Customer is on the way · deposit paid
+                </Text>
+              </View>
+            )}
+
+            {isTableRequested && (
+              <View style={styles.actionRow}>
+                <Button
+                  title="Confirm Table"
+                  variant="success"
+                  haptic="success"
+                  icon={<Ionicons name="checkmark" size={16} color="#FFFFFF" />}
+                  containerStyle={{ flex: 1 }}
+                  onPress={() => confirmTable(item.id)}
+                />
+                <Button
+                  title="Decline"
+                  variant="danger"
+                  haptic="warning"
+                  icon={<Ionicons name="close" size={16} color={RED} />}
+                  containerStyle={{ flex: 1 }}
+                  onPress={() => declineTable(item.id, shortId)}
+                />
+              </View>
+            )}
+
+            {isArrived && (
+              <View style={{ marginTop: 10 }}>
+                {Platform.OS !== "ios" && (
+                  <>
+                    <View style={styles.extrasRow}>
+                      <Text style={styles.extrasLabel}>Extra charges (₹)</Text>
+                      <TextInput
+                        style={styles.extrasInput}
+                        value={billExtras[item.id] ?? ""}
+                        onChangeText={v => setBillExtras(prev => ({ ...prev, [item.id]: v }))}
+                        placeholder="0"
+                        placeholderTextColor={colors.muted}
+                        keyboardType="decimal-pad"
+                      />
+                    </View>
+                    <TextInput
+                      style={[styles.extrasInput, { width: "100%", textAlign: "left", marginBottom: 8, paddingHorizontal: 12 }]}
+                      value={billNotes[item.id] ?? ""}
+                      onChangeText={v => setBillNotes(prev => ({ ...prev, [item.id]: v }))}
+                      placeholder="Reason for extra charges (optional)"
+                      placeholderTextColor={colors.muted}
+                    />
+                  </>
+                )}
+                <Button
+                  title="🧾  Send Bill"
+                  variant="ghost"
+                  accent={AMBER}
+                  haptic="medium"
+                  onPress={() => sendBill(item.id, shortId)}
+                />
+              </View>
+            )}
+
+            {/* Update ETA button — not needed for quick dine-in (customer is at the table) */}
+            {(item.status === "accepted" || item.status === "preparing") && item.order_type !== "quick_dine_in" && item.order_type !== "pickup" && (
+              <Button
+                title="🕐  Update ETA"
+                variant="ghost"
+                accent={AMBER}
+                size="sm"
+                style={{ marginTop: 8 }}
+                onPress={() => updateEta(item.id)}
+              />
+            )}
+
+            {/* Mark Preparing — for pickup, only after customer pays 50% deposit (on_the_way) */}
+            {(item.status === "accepted" || item.status === "on_the_way") && !isQuickDineIn && (
+              <>
+                {item.order_type === "pickup" && item.status === "accepted" ? (
+                  <View style={styles.waitingBlock}>
+                    <Text style={styles.waitingTitle}>🍳  Start Preparing</Text>
+                    <Text style={styles.waitingSub}>Waiting for customer 50% deposit</Text>
+                  </View>
+                ) : (
+                  <Button
+                    title="🍳  Start Preparing"
+                    variant="ghost"
+                    accent={GREEN}
+                    haptic="medium"
+                    style={{ marginTop: 10 }}
+                    onPress={async () => {
+                      await run("Marking preparing", async () => {
+                        await api.updateOrderStatus(token, item.id, "preparing");
+                        await load();
+                      });
+                    }}
+                  />
+                )}
               </>
             )}
-            <Pressable style={[styles.btn, styles.btnBill]} onPress={() => sendBill(item.id, shortId)}>
-              <Text style={styles.btnText}>🧾  Send Bill</Text>
-            </Pressable>
-          </View>
-        )}
 
-        {/* Update ETA button — not needed for quick dine-in (customer is at the table) */}
-        {(item.status === "accepted" || item.status === "preparing") && item.order_type !== "quick_dine_in" && item.order_type !== "pickup" && (
-          <Pressable
-            style={[styles.btn, { backgroundColor: AMBER + "18", borderWidth: 1, borderColor: AMBER + "50", marginTop: 8 }]}
-            onPress={() => updateEta(item.id)}
-          >
-            <Text style={[styles.btnText, { color: AMBER }]}>🕐  Update ETA</Text>
-          </Pressable>
-        )}
-
-        {/* Mark Preparing — for pickup, only after customer pays 50% deposit (on_the_way) */}
-        {(item.status === "accepted" || item.status === "on_the_way") && !isQuickDineIn && (
-          <>
-            {item.order_type === "pickup" && item.status === "accepted" ? (
-              <View style={[styles.btn, { backgroundColor: "#1a1a1a", borderWidth: 1, borderColor: "#333", marginTop: 10, opacity: 0.6 }]}>
-                <Text style={[styles.btnText, { color: TEXT3 }]}>🍳  Start Preparing</Text>
-                <Text style={{ color: TEXT3, fontSize: 11, marginTop: 2 }}>Waiting for customer 50% deposit</Text>
-              </View>
-            ) : (
-              <Pressable
-                style={[styles.btn, { backgroundColor: GREEN + "20", borderWidth: 1, borderColor: GREEN + "60", marginTop: 10 }]}
+            {/* Mark Ready button for preparing orders (non-quick dine-in) */}
+            {item.status === "preparing" && !isQuickDineIn && (
+              <Button
+                title="✓  Mark Ready"
+                variant="ghost"
+                accent={PURPLE}
+                haptic="medium"
+                style={{ marginTop: 10 }}
                 onPress={async () => {
-                  await run("Marking preparing", async () => {
-                    await api.updateOrderStatus(token, item.id, "preparing");
+                  await run("Marking ready", async () => {
+                    await api.updateOrderStatus(token, item.id, "ready");
                     await load();
                   });
                 }}
-              >
-                <Text style={[styles.btnText, { color: GREEN }]}>🍳  Start Preparing</Text>
-              </Pressable>
+              />
             )}
-          </>
-        )}
 
-        {/* Mark Ready button for preparing orders (non-quick dine-in) */}
-        {item.status === "preparing" && !isQuickDineIn && (
-          <Pressable
-            style={[styles.btn, { backgroundColor: PURPLE + "20", borderWidth: 1, borderColor: PURPLE + "60", marginTop: 10 }]}
-            onPress={async () => {
-              await run("Marking ready", async () => {
-                await api.updateOrderStatus(token, item.id, "ready");
-                await load();
-              });
-            }}
-          >
-            <Text style={[styles.btnText, { color: PURPLE }]}>✓  Mark Ready</Text>
-          </Pressable>
-        )}
+            {/* Serve & Charge for quick dine-in orders */}
+            {isQuickDineIn && ["accepted", "preparing", "ready"].includes(item.status) && (
+              <Button
+                title="⚡  Serve & Charge"
+                accent={AMBER}
+                haptic="success"
+                style={{ marginTop: 10 }}
+                onPress={() => serveAndCharge(item.id, shortId, item.total_paise)}
+              />
+            )}
 
-        {/* Serve & Charge for quick dine-in orders */}
-        {isQuickDineIn && ["accepted", "preparing", "ready"].includes(item.status) && (
-          <Pressable
-            style={[styles.btn, { backgroundColor: "#FF9F0A", marginTop: 10 }]}
-            onPress={() => serveAndCharge(item.id, shortId, item.total_paise)}
-          >
-            <Text style={styles.btnText}>⚡  Serve & Charge</Text>
-          </Pressable>
-        )}
-
-        {/* In-progress status chip */}
-        {!needsNow && (
-          <View style={styles.statusChipRow}>
-            <View style={[styles.statusChip, { backgroundColor: accent + "22", borderColor: accent + "55" }]}>
-              <Text style={[styles.statusChipText, { color: accent }]}>{item.status.replace(/_/g, " ").toUpperCase()}</Text>
-            </View>
-            <Text style={styles.detailsHint}>View details ›</Text>
-          </View>
-        )}
-        {needsNow && <Text style={styles.detailsHintSmall}>Tap card to view order details</Text>}
-      </Pressable>
+            {/* In-progress status chip */}
+            {!needsNow && (
+              <View style={styles.statusChipRow}>
+                <Badge status={item.status} color={accent} dot />
+                <Text style={styles.detailsHint}>View details ›</Text>
+              </View>
+            )}
+            {needsNow && <Text style={styles.detailsHintSmall}>Tap card to view order details</Text>}
+          </Card>
+        </PressableScale>
+      </FadeSlideIn>
     );
   }
 
@@ -616,9 +783,11 @@ export function RestaurantOrdersScreen() {
   if (restaurant === null) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.emptyIcon}>🏪</Text>
-        <Text style={styles.emptyTitle}>No restaurant linked</Text>
-        <Text style={styles.emptySub}>Complete onboarding in Profile to receive orders.</Text>
+        <EmptyState
+          emoji="🏪"
+          title="No restaurant linked"
+          subtitle="Complete onboarding in Profile to receive orders."
+        />
       </View>
     );
   }
@@ -638,63 +807,60 @@ export function RestaurantOrdersScreen() {
         )}
       </View>
 
-      {/* Main type tabs — icon only */}
-      <View style={styles.tabRow}>
-        {([
-          ["delivery",      "bicycle-outline",     "bicycle",        "#F59E0B"],
-          ["pickup",        "walk-outline",        "walk",           "#22c55e"],
-          ["dine_in",       "restaurant-outline",  "restaurant",     "#3b82f6"],
-          ["quick_dine_in", "flash-outline",       "flash",          "#3b82f6"],
+      {/* Main type tabs — icon only, animated indicator + count badges */}
+      <TabBar<Tab>
+        tabs={[
+          ["delivery",      "bicycle-outline",     "bicycle",        AMBER],
+          ["pickup",        "walk-outline",        "walk",           GREEN],
+          ["dine_in",       "restaurant-outline",  "restaurant",     BLUE],
+          ["quick_dine_in", "flash-outline",       "flash",          BLUE],
           ["history",       "time-outline",        "time",           PURPLE],
-        ] as const).map(([tab, iconOff, iconOn, activeColor]) => {
-          const isActive = activeTab === tab;
-          return (
-            <Pressable
-              key={tab}
-              style={[styles.tabBtn, isActive ? { backgroundColor: activeColor + "20", borderColor: activeColor + "70" } : styles.tabBtnInactive]}
-              onPress={() => setActiveTab(tab as Tab)}
-            >
-              <Ionicons
-                name={(isActive ? iconOn : iconOff) as any}
-                size={22}
-                color={isActive ? activeColor : "#6B6B6B"}
-              />
-            </Pressable>
-          );
-        })}
-      </View>
+        ]}
+        active={activeTab}
+        onChange={tab => setActiveTab(tab)}
+        counts={actionCounts}
+      />
+
+      {/* List ⇄ Board view toggle (rush-hour kitchen view) */}
+      {activeTab !== "history" && (
+        <View style={styles.viewToggleRow}>
+          {([["list", "list-outline", "List"], ["board", "grid-outline", "Board"]] as const).map(([mode, icon, label]) => {
+            const on = viewMode === mode;
+            return (
+              <PressableScale
+                key={mode}
+                haptic="selection"
+                scaleTo={0.96}
+                onPress={() => setViewMode(mode)}
+                style={[styles.viewToggleBtn, on && styles.viewToggleBtnOn]}
+              >
+                <Ionicons name={icon} size={14} color={on ? colors.bg : TEXT2} />
+                <Text style={[styles.viewToggleText, { color: on ? colors.bg : TEXT2 }]}>{label}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+      )}
 
       {/* History sub-filter — icon only */}
       {activeTab === "history" && (
         <>
-          <View style={[styles.tabRow, { marginBottom: 12 }]}>
-            {([
-              ["all",           "apps-outline",        "apps",           "#F59E0B"],
-              ["delivery",      "bicycle-outline",     "bicycle",        "#F59E0B"],
-              ["pickup",        "walk-outline",        "walk",           "#22c55e"],
-              ["dine_in",       "restaurant-outline",  "restaurant",     "#3b82f6"],
-              ["quick_dine_in", "flash-outline",       "flash",          "#3b82f6"],
-            ] as const).map(([tab, iconOff, iconOn, activeColor]) => {
-              const isActive = historyTypeFilter === tab;
-              return (
-                <Pressable
-                  key={tab}
-                  style={[styles.tabBtn, { paddingVertical: 7 },
-                    isActive ? { backgroundColor: activeColor + "20", borderColor: activeColor + "70" } : styles.tabBtnInactive]}
-                  onPress={() => setHistoryTypeFilter(tab as typeof historyTypeFilter)}
-                >
-                  <Ionicons
-                    name={(isActive ? iconOn : iconOff) as any}
-                    size={18}
-                    color={isActive ? activeColor : "#6B6B6B"}
-                  />
-                </Pressable>
-              );
-            })}
-          </View>
-          <Text style={[styles.sectionLabel, { marginBottom: 8 }]}>
+          <TabBar<typeof historyTypeFilter>
+            tabs={[
+              ["all",           "apps-outline",        "apps",           AMBER],
+              ["delivery",      "bicycle-outline",     "bicycle",        AMBER],
+              ["pickup",        "walk-outline",        "walk",           GREEN],
+              ["dine_in",       "restaurant-outline",  "restaurant",     BLUE],
+              ["quick_dine_in", "flash-outline",       "flash",          BLUE],
+            ]}
+            active={historyTypeFilter}
+            onChange={tab => setHistoryTypeFilter(tab)}
+            iconSize={18}
+            style={{ marginBottom: 12 }}
+          />
+          <SectionLabel style={{ marginBottom: 8 }}>
             {historyTotal} total · showing {historyFiltered.length}
-          </Text>
+          </SectionLabel>
         </>
       )}
     </>
@@ -718,42 +884,42 @@ export function RestaurantOrdersScreen() {
         ListHeaderComponent={sharedHeader}
         data={historyFiltered}
         keyExtractor={item => item.id}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const shortId = item.id.slice(-6).toUpperCase();
           const accent = statusColorHistory(item.status);
           return (
-            <Pressable
-              style={({ pressed }) => [styles.card, { borderLeftColor: accent, borderLeftWidth: 3 }, pressed && { opacity: 0.92 }]}
-              onPress={() => setDetailOrderId(item.id)}
-            >
-              <View style={styles.cardHeader}>
-                <View style={styles.cardHeaderLeft}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.customerName} numberOfLines={1}>
-                      👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
-                    </Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
-                      <Text style={styles.orderId}>#{shortId}</Text>
-                      <Text style={styles.orderType}>{orderTypeLabel(item as Order)}</Text>
+            <FadeSlideIn index={index}>
+              <PressableScale haptic="light" scaleTo={0.98} onPress={() => setDetailOrderId(item.id)}>
+                <Card accent={accent} style={styles.card}>
+                  <View style={styles.cardHeader}>
+                    <View style={styles.cardHeaderLeft}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.customerName} numberOfLines={1}>
+                          👤 {item.customer_name ?? item.customer_phone ?? "Guest"}
+                        </Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3 }}>
+                          <Text style={styles.orderId}>#{shortId}</Text>
+                          <ModeChip orderType={(item as Order).order_type} />
+                          {orderTypeDetails(item as Order) ? <Text style={styles.orderType}>{orderTypeDetails(item as Order)}</Text> : null}
+                        </View>
+                      </View>
+                    </View>
+                    <View style={styles.cardHeaderRight}>
+                      {item.created_at && (
+                        <Text style={styles.timeLabel}>
+                          {new Date(item.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
+                        </Text>
+                      )}
+                      <Text style={styles.amount}>₹{Math.round(item.total_paise / 100)}</Text>
                     </View>
                   </View>
-                </View>
-                <View style={styles.cardHeaderRight}>
-                  {item.created_at && (
-                    <Text style={styles.timeLabel}>
-                      {new Date(item.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" })}
-                    </Text>
-                  )}
-                  <Text style={styles.amount}>₹{Math.round(item.total_paise / 100)}</Text>
-                </View>
-              </View>
-              <View style={styles.statusChipRow}>
-                <View style={[styles.statusChip, { backgroundColor: accent + "22", borderColor: accent + "55" }]}>
-                  <Text style={[styles.statusChipText, { color: accent }]}>{statusLabel(item.status).toUpperCase()}</Text>
-                </View>
-                <Text style={styles.detailsHint}>View details ›</Text>
-              </View>
-            </Pressable>
+                  <View style={styles.statusChipRow}>
+                    <Badge label={statusLabelHistory(item.status)} color={accent} />
+                    <Text style={styles.detailsHint}>View details ›</Text>
+                  </View>
+                </Card>
+              </PressableScale>
+            </FadeSlideIn>
           );
         }}
         onEndReached={() => {
@@ -762,17 +928,46 @@ export function RestaurantOrdersScreen() {
           }
         }}
         onEndReachedThreshold={0.4}
-        ListFooterComponent={historyLoading ? <Text style={[styles.sectionLabel, { textAlign: "center", marginTop: 8 }]}>Loading…</Text> : null}
+        ListFooterComponent={historyLoading ? <Text style={[t.label, { textAlign: "center", marginTop: 8 }]}>Loading…</Text> : null}
         ListEmptyComponent={
           historyLoading ? null : (
-            <View style={styles.centered}>
-              <Text style={styles.emptyIcon}>📋</Text>
-              <Text style={styles.emptyTitle}>No history yet</Text>
-              <Text style={styles.emptySub}>Completed and cancelled orders appear here.</Text>
-            </View>
+            <EmptyState
+              icon="time-outline"
+              tint={PURPLE}
+              title="No history yet"
+              subtitle="Completed and cancelled orders appear here."
+            />
           )
         }
       />
+    ) : viewMode === "board" ? (
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
+      >
+        {sharedHeader}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.boardRow}>
+          {kdsColumns.map(col => (
+            <View key={col.key} style={styles.boardCol}>
+              <View style={styles.boardColHeader}>
+                <View style={[styles.boardColDot, { backgroundColor: col.color }]} />
+                <Text style={styles.boardColLabel}>{col.label}</Text>
+                <View style={[styles.boardColCount, { backgroundColor: alpha(col.color, "20") }]}>
+                  <Text style={[styles.boardColCountText, { color: col.color }]}>{col.items.length}</Text>
+                </View>
+              </View>
+              {col.items.length === 0 ? (
+                <Text style={styles.boardColEmpty}>Empty</Text>
+              ) : (
+                col.items.map((item, index) => (
+                  <View key={item.id} style={styles.boardCard}>{renderOrder({ item, index })}</View>
+                ))
+              )}
+            </View>
+          ))}
+        </ScrollView>
+      </ScrollView>
     ) : (
     <FlatList
       style={styles.container}
@@ -785,82 +980,130 @@ export function RestaurantOrdersScreen() {
         ...inProgress,
       ]}
       keyExtractor={item => item.id}
-      renderItem={({ item }) => {
+      renderItem={({ item, index }) => {
         if (item.id === "__sep__") {
-          return <Text style={styles.sectionLabel}>In Progress</Text>;
+          return <SectionLabel line style={styles.sectionSep}>In Progress</SectionLabel>;
         }
-        return renderOrder({ item });
+        return renderOrder({ item, index });
       }}
       ListEmptyComponent={
-        <View style={styles.centered}>
-          <Text style={styles.emptyIcon}>✅</Text>
-          <Text style={styles.emptyTitle}>All clear</Text>
-          <Text style={styles.emptySub}>No pending orders right now.</Text>
-        </View>
+        <EmptyState
+          icon="checkmark-circle-outline"
+          tint={GREEN}
+          title="All clear"
+          subtitle="No pending orders right now."
+        />
       }
     />
     )}
+    <Celebration visible={celebrate} onDone={() => setCelebrate(false)} message="Order accepted" accent={GREEN} />
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BG },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
-  centered: { flex: 1, backgroundColor: BG, justifyContent: "center", alignItems: "center", padding: 32, paddingTop: 80 },
+  centered: { flex: 1, backgroundColor: colors.bg, justifyContent: "center", alignItems: "center", padding: 32 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
-  restaurantName: { color: TEXT, fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
+  restaurantName: { ...t.title },
   headerSub: { color: TEXT3, fontSize: 12, marginTop: 2 },
-  pendingBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: RED + "20", borderRadius: 20, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: RED + "50" },
+  pendingBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: alpha(RED, "20"), borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 6, borderWidth: 1, borderColor: alpha(RED, "50") },
   pendingBadgeText: { color: RED, fontSize: 13, fontWeight: "700" },
-  sectionLabel: { color: TEXT3, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 10, marginTop: 4 },
-  card: { backgroundColor: CARD, borderRadius: 14, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: BORDER, overflow: "hidden" },
+  sectionSep: { marginTop: 6, marginBottom: 10 },
+  // List ⇄ Board toggle
+  viewToggleRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
+  viewToggleBtn: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderLight },
+  viewToggleBtnOn: { backgroundColor: colors.text, borderColor: colors.text },
+  viewToggleText: { fontSize: 12, fontWeight: "700" },
+  // KDS board
+  boardRow: { gap: 12, paddingRight: 16, paddingBottom: 4 },
+  boardCol: { width: 270 },
+  boardColHeader: { flexDirection: "row", alignItems: "center", gap: 7, marginBottom: 10 },
+  boardColDot: { width: 9, height: 9, borderRadius: 5 },
+  boardColLabel: { color: TEXT, fontSize: 14, fontWeight: "800", letterSpacing: 0.2 },
+  boardColCount: { minWidth: 22, alignItems: "center", borderRadius: radius.pill, paddingHorizontal: 7, paddingVertical: 1 },
+  boardColCountText: { fontSize: 12, fontWeight: "800" },
+  boardColEmpty: { color: TEXT3, fontSize: 13, fontStyle: "italic", paddingVertical: 12, textAlign: "center" },
+  boardCard: { marginBottom: -2 },
+  card: { marginBottom: 10 },
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   cardHeaderLeft: { flexDirection: "row", alignItems: "flex-start", gap: 8, flex: 1 },
   cardHeaderRight: { alignItems: "flex-end", gap: 2 },
   dot: { width: 7, height: 7, borderRadius: 4 },
   orderId: { color: TEXT, fontSize: 15, fontWeight: "800" },
-  orderIdSub: { color: TEXT3, fontSize: 11, marginTop: 2 },
   orderType: { color: TEXT2, fontSize: 12, marginTop: 1 },
   customerName: { color: TEXT, fontSize: 17, fontWeight: "800", letterSpacing: -0.3 },
-  customerNameInline: { color: TEXT2, fontSize: 12, marginTop: 2 },
-  amount: { color: TEXT, fontSize: 16, fontWeight: "800" },
+  amount: { color: TEXT, fontSize: 16, fontWeight: "800", letterSpacing: -0.4, fontVariant: ["tabular-nums"] },
   timeLabel: { color: TEXT2, fontSize: 11 },
   timeUrgent: { color: AMBER },
   timeCritical: { color: RED, fontWeight: "700" },
   actionRow: { flexDirection: "row", gap: 8, marginTop: 14 },
-  btn: { flex: 1, borderRadius: 10, paddingVertical: 12, alignItems: "center" },
-  btnAccept: { backgroundColor: GREEN },
-  btnDecline: { backgroundColor: "#2C1515", borderWidth: 1, borderColor: RED + "60" },
-  btnBill: { backgroundColor: "#2A2000", borderWidth: 1, borderColor: AMBER + "60" },
-  btnText: { color: TEXT, fontWeight: "700", fontSize: 14 },
+  onTheWayBanner: {
+    flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10,
+    backgroundColor: alpha(AMBER, "15"), borderRadius: radius.md, padding: 10,
+    borderWidth: 1, borderColor: alpha(AMBER, "40"),
+  },
+  onTheWayText: { color: AMBER, fontSize: 13, fontWeight: "700", flex: 1 },
+  waitingBlock: {
+    backgroundColor: colors.cardAlt, borderWidth: 1, borderColor: colors.borderLight,
+    borderRadius: radius.md, marginTop: 10, opacity: 0.6, alignItems: "center", paddingVertical: 12,
+  },
+  waitingTitle: { color: TEXT3, fontWeight: "700", fontSize: 14 },
+  waitingSub: { color: TEXT3, fontSize: 11, marginTop: 2 },
   statusChipRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 10 },
-  statusChip: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1 },
-  statusChipText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.8 },
   detailsHint: { color: TEXT3, fontSize: 11 },
   detailsHintSmall: { color: TEXT3, fontSize: 10, marginTop: 8, textAlign: "right" },
-  emptyIcon: { fontSize: 40, marginBottom: 12 },
-  emptyTitle: { color: TEXT, fontSize: 17, fontWeight: "700", marginBottom: 6 },
-  emptySub: { color: TEXT2, fontSize: 14, textAlign: "center" },
   peopleRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 10 },
   personChip: {
     flexDirection: "row", alignItems: "center", gap: 7,
-    backgroundColor: "#1C1C1C", borderRadius: 10, paddingVertical: 7, paddingHorizontal: 10,
-    borderWidth: 1, borderColor: "#2a2a2a", flex: 1,
+    backgroundColor: colors.card, borderRadius: radius.md, paddingVertical: 7, paddingHorizontal: 10,
+    borderWidth: 1, borderColor: colors.borderLight,
   },
-  driverChip: { borderColor: BLUE + "50", backgroundColor: BLUE + "10" },
-  noDriverChip: { borderColor: RED + "80", backgroundColor: RED + "18" },
+  driverChip: { borderColor: alpha(BLUE, "50"), backgroundColor: alpha(BLUE, "10") },
+  noDriverChip: { borderColor: alpha(RED, "80"), backgroundColor: alpha(RED, "18"), flex: 1 },
   personIcon: { fontSize: 18 },
   personName: { color: TEXT, fontSize: 13, fontWeight: "700" },
   personPhone: { color: TEXT2, fontSize: 11, marginTop: 1 },
   extrasRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
   extrasLabel: { color: TEXT2, fontSize: 13 },
-  extrasInput: { backgroundColor: CARD, color: TEXT, borderWidth: 1, borderColor: BORDER, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, minWidth: 80, textAlign: "right" },
-  tabRow: { flexDirection: "row", gap: 6, marginBottom: 16 },
-  tabBtn: {
-    flex: 1, borderRadius: 10, paddingVertical: 11, alignItems: "center", justifyContent: "center",
+  extrasInput: { backgroundColor: colors.surface, color: TEXT, borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 6, fontSize: 14, minWidth: 80, textAlign: "right" },
+  tabRow: {
+    flexDirection: "row",
+    gap: 4,
+    marginBottom: 16,
+    backgroundColor: colors.inset,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.lg,
+    padding: 4,
+  },
+  tabIndicator: {
+    position: "absolute",
+    top: 4,
+    bottom: 4,
+    left: 0,
+    borderRadius: radius.md - 2,
     borderWidth: 1,
   },
-  tabBtnInactive: { backgroundColor: "#1C1C1C", borderColor: "#3A3A3A" },
-  tabBtnActive: { backgroundColor: AMBER + "20", borderColor: AMBER + "70" },
+  tabBtn: {
+    flex: 1,
+    borderRadius: radius.md - 2,
+    paddingVertical: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabCount: {
+    position: "absolute",
+    top: 3,
+    right: 8,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: RED,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  tabCountText: { color: "#FFFFFF", fontSize: 9, fontWeight: "800" },
 });

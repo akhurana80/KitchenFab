@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
+  RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api, Offer, WalletSummary, WalletTransaction } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
+import { Badge, Card, EmptyState, FadeSlideIn } from '../../components/ui';
+import { EarnAnywhereStrip } from '../../components/EarnAnywhereStrip';
+import { lightImpact } from '../../utils/haptics';
 
 function formatCurrency(paise: number) {
   return `₹${Math.round(Math.abs(paise) / 100)}`;
@@ -63,6 +66,7 @@ export default function WalletScreen() {
   }, [load]);
 
   const onRefresh = useCallback(() => {
+    lightImpact();
     setRefreshing(true);
     load().finally(() => setRefreshing(false));
   }, [load]);
@@ -81,53 +85,60 @@ export default function WalletScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
         {/* Balance card */}
-        <View style={s.balanceCard}>
-          <View style={s.balanceCardInner}>
-            <View style={s.balanceIconWrap}>
-              <Ionicons name="wallet" size={28} color={colors.primary} />
+        <FadeSlideIn>
+          <Card elevation="lg" glow noPadding style={s.balanceCard}>
+            <View style={s.balanceCardInner}>
+              <View style={s.balanceIconWrap}>
+                <Ionicons name="wallet" size={28} color={colors.primary} />
+              </View>
+              <View style={s.balanceInfo}>
+                <Text style={s.balanceLabel}>Amber Credits</Text>
+                <Text style={s.balanceAmount}>{loading ? '—' : formatCurrency(balancePaise)}</Text>
+                <Text style={s.balanceSub}>Applied automatically at checkout</Text>
+              </View>
             </View>
-            <View style={s.balanceInfo}>
-              <Text style={s.balanceLabel}>Amber Credits</Text>
-              <Text style={s.balanceAmount}>{loading ? '—' : formatCurrency(balancePaise)}</Text>
-              <Text style={s.balanceSub}>Applied automatically at checkout</Text>
-            </View>
-          </View>
 
-          <View style={s.balanceDivider} />
+            <View style={s.balanceDivider} />
 
-          <View style={s.balanceStats}>
-            <View style={s.balanceStat}>
-              <Ionicons name="arrow-down-circle-outline" size={16} color={colors.success} />
-              <Text style={s.balanceStatLabel}>Earned</Text>
-              <Text style={[s.balanceStatValue, { color: colors.success }]}>
-                {loading ? '—' : formatCurrency(summary?.wallet?.total_earned_paise ?? 0)}
-              </Text>
+            <View style={s.balanceStats}>
+              <View style={s.balanceStat}>
+                <Ionicons name="arrow-down-circle-outline" size={16} color={colors.success} />
+                <Text style={s.balanceStatLabel}>Earned</Text>
+                <Text style={[s.balanceStatValue, { color: colors.success }]}>
+                  {loading ? '—' : formatCurrency(summary?.wallet?.total_earned_paise ?? 0)}
+                </Text>
+              </View>
+              <View style={s.balanceStatDivider} />
+              <View style={s.balanceStat}>
+                <Ionicons name="arrow-up-circle-outline" size={16} color={colors.textMuted} />
+                <Text style={s.balanceStatLabel}>Used</Text>
+                <Text style={s.balanceStatValue}>
+                  {loading ? '—' : formatCurrency(summary?.wallet?.total_spent_paise ?? 0)}
+                </Text>
+              </View>
             </View>
-            <View style={s.balanceStatDivider} />
-            <View style={s.balanceStat}>
-              <Ionicons name="arrow-up-circle-outline" size={16} color={colors.textMuted} />
-              <Text style={s.balanceStatLabel}>Used</Text>
-              <Text style={s.balanceStatValue}>
-                {loading ? '—' : formatCurrency(summary?.wallet?.total_spent_paise ?? 0)}
-              </Text>
-            </View>
-          </View>
-        </View>
+          </Card>
+        </FadeSlideIn>
+
+        {/* Unified rewards strip */}
+        <FadeSlideIn delay={40}>
+          <EarnAnywhereStrip />
+        </FadeSlideIn>
 
         {/* How to earn */}
         <View style={s.section}>
           <Text style={s.sectionTitle}>Earn More Credits</Text>
           <View style={s.earnGrid}>
             {EARN_WAYS.map((w, i) => (
-              <View key={i} style={s.earnCard}>
-                <View style={s.earnIconWrap}>
-                  <Ionicons name={w.icon} size={20} color={colors.primary} />
-                </View>
-                <Text style={s.earnAction}>{w.label}</Text>
-                <View style={s.earnRewardBadge}>
-                  <Text style={s.earnReward}>{w.reward}</Text>
-                </View>
-              </View>
+              <FadeSlideIn key={i} delay={Math.min(i, 8) * 60} style={s.earnCardWrap}>
+                <Card elevation="sm" style={s.earnCard}>
+                  <View style={s.earnIconWrap}>
+                    <Ionicons name={w.icon} size={20} color={colors.primary} />
+                  </View>
+                  <Text style={s.earnAction}>{w.label}</Text>
+                  <Badge label={w.reward} color={colors.primary} size="sm" uppercase={false} />
+                </Card>
+              </FadeSlideIn>
             ))}
           </View>
         </View>
@@ -136,26 +147,28 @@ export default function WalletScreen() {
         {offers.length > 0 && (
           <View style={s.section}>
             <Text style={s.sectionTitle}>Your Coupons</Text>
-            {offers.map(o => (
-              <View key={o.id} style={s.couponCard}>
-                <View style={s.couponLeft}>
-                  <View style={s.couponTag}>
-                    <Ionicons name="pricetag" size={12} color={colors.primary} />
-                    <Text style={s.couponCode}>{o.code}</Text>
+            {offers.map((o, i) => (
+              <FadeSlideIn key={o.id} delay={Math.min(i, 8) * 60}>
+                <Card elevation="sm" style={s.couponCard}>
+                  <View style={s.couponLeft}>
+                    <View style={s.couponTag}>
+                      <Ionicons name="pricetag" size={12} color={colors.primary} />
+                      <Text style={s.couponCode}>{o.code}</Text>
+                    </View>
+                    <Text style={s.couponTitle}>{o.title}</Text>
+                    {o.min_order_paise > 0 && (
+                      <Text style={s.couponMin}>Min. order {formatCurrency(o.min_order_paise)}</Text>
+                    )}
                   </View>
-                  <Text style={s.couponTitle}>{o.title}</Text>
-                  {o.min_order_paise > 0 && (
-                    <Text style={s.couponMin}>Min. order {formatCurrency(o.min_order_paise)}</Text>
-                  )}
-                </View>
-                <View style={s.couponRight}>
-                  <Text style={s.couponValue}>
-                    {o.discount_type === 'percent'
-                      ? `${o.discount_value}% off`
-                      : formatCurrency(o.discount_value * 100)}
-                  </Text>
-                </View>
-              </View>
+                  <View style={s.couponRight}>
+                    <Text style={s.couponValue}>
+                      {o.discount_type === 'percent'
+                        ? `${o.discount_value}% off`
+                        : formatCurrency(o.discount_value * 100)}
+                    </Text>
+                  </View>
+                </Card>
+              </FadeSlideIn>
             ))}
           </View>
         )}
@@ -168,31 +181,33 @@ export default function WalletScreen() {
               <Text style={s.emptyText}>Loading…</Text>
             </View>
           ) : transactions.length === 0 ? (
-            <View style={s.emptyBox}>
-              <Ionicons name="receipt-outline" size={36} color={colors.textMuted} />
-              <Text style={s.emptyText}>No transactions yet</Text>
-              <Text style={s.emptySubText}>Credits earned on orders will appear here</Text>
-            </View>
+            <EmptyState
+              icon={<Ionicons name="receipt-outline" size={36} color={colors.primary} />}
+              title="No transactions yet"
+              subtitle="Credits earned on orders will appear here"
+            />
           ) : (
-            transactions.map(tx => {
+            transactions.map((tx, i) => {
               const isCredit = tx.amount_paise > 0;
               return (
-                <View key={tx.id} style={s.txRow}>
-                  <View style={[s.txIconWrap, { backgroundColor: isCredit ? colors.successFaded : colors.surface }]}>
-                    <Ionicons
-                      name={isCredit ? 'add-circle-outline' : 'remove-circle-outline'}
-                      size={18}
-                      color={isCredit ? colors.success : colors.textMuted}
-                    />
-                  </View>
-                  <View style={s.txInfo}>
-                    <Text style={s.txLabel}>{txLabel(tx)}</Text>
-                    <Text style={s.txDate}>{formatDate(tx.created_at)}</Text>
-                  </View>
-                  <Text style={[s.txAmount, { color: isCredit ? colors.success : colors.text }]}>
-                    {isCredit ? '+' : '−'}{formatCurrency(tx.amount_paise)}
-                  </Text>
-                </View>
+                <FadeSlideIn key={tx.id} delay={Math.min(i, 8) * 60}>
+                  <Card elevation="sm" noPadding style={s.txRow}>
+                    <View style={[s.txIconWrap, { backgroundColor: isCredit ? colors.successFaded : colors.errorFaded }]}>
+                      <Ionicons
+                        name={isCredit ? 'add-circle-outline' : 'remove-circle-outline'}
+                        size={18}
+                        color={isCredit ? colors.success : colors.error}
+                      />
+                    </View>
+                    <View style={s.txInfo}>
+                      <Text style={s.txLabel}>{txLabel(tx)}</Text>
+                      <Text style={s.txDate}>{formatDate(tx.created_at)}</Text>
+                    </View>
+                    <Text style={[s.txAmount, { color: isCredit ? colors.success : colors.error }]}>
+                      {isCredit ? '+' : '−'}{formatCurrency(tx.amount_paise)}
+                    </Text>
+                  </Card>
+                </FadeSlideIn>
               );
             })
           )}
@@ -205,16 +220,16 @@ export default function WalletScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  title: { fontSize: 26, fontWeight: '900', color: colors.text },
+  title: { fontSize: 26, fontWeight: fontWeights.black, color: colors.text, letterSpacing: letterSpacing.tight },
   content: { padding: spacing.lg, paddingBottom: 48, gap: spacing.xl },
 
   // Balance card
   balanceCard: {
-    backgroundColor: colors.card,
     borderRadius: radius.xl,
     borderWidth: 1.5,
     borderColor: colors.primary,
     overflow: 'hidden',
+    ...shadows.glow,
   },
   balanceCardInner: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.lg,
@@ -227,8 +242,11 @@ const s = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center',
   },
   balanceInfo: { flex: 1, gap: 3 },
-  balanceLabel: { fontSize: 12, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
-  balanceAmount: { fontSize: 36, fontWeight: '900', color: colors.primary, letterSpacing: -1 },
+  balanceLabel: {
+    fontSize: 12, fontWeight: fontWeights.bold, color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
+  },
+  balanceAmount: { fontSize: 36, fontWeight: fontWeights.black, color: colors.primary, letterSpacing: letterSpacing.tighter },
   balanceSub: { ...typography.xs, color: colors.textMuted },
 
   balanceDivider: { height: 1, backgroundColor: colors.border },
@@ -238,62 +256,56 @@ const s = StyleSheet.create({
   },
   balanceStat: { flex: 1, alignItems: 'center', gap: 4 },
   balanceStatDivider: { width: 1, backgroundColor: colors.border },
-  balanceStatLabel: { fontSize: 11, fontWeight: '600', color: colors.textMuted, textTransform: 'uppercase' },
-  balanceStatValue: { fontSize: 15, fontWeight: '800', color: colors.text },
+  balanceStatLabel: {
+    fontSize: 11, fontWeight: fontWeights.semibold, color: colors.textMuted,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wide,
+  },
+  balanceStatValue: { fontSize: 15, fontWeight: fontWeights.heavy, color: colors.text },
 
   // Sections
   section: { gap: spacing.md },
-  sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.text, textTransform: 'uppercase', letterSpacing: 0.4 },
+  sectionTitle: {
+    fontSize: 12, fontWeight: fontWeights.heavy, color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
+  },
 
   // Earn grid
   earnGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  earnCardWrap: { width: '48%' },
   earnCard: {
-    width: '48%', backgroundColor: colors.card,
-    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border,
-    padding: spacing.md, gap: spacing.sm,
+    padding: spacing.md, gap: spacing.sm, alignItems: 'flex-start',
   },
   earnIconWrap: {
     width: 36, height: 36, borderRadius: 18,
     backgroundColor: colors.primaryFaded, alignItems: 'center', justifyContent: 'center',
   },
-  earnAction: { fontSize: 12, fontWeight: '600', color: colors.text, lineHeight: 16 },
-  earnRewardBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.primaryFaded, borderRadius: radius.full,
-    paddingHorizontal: spacing.sm, paddingVertical: 2,
-    borderWidth: 1, borderColor: colors.primary,
-  },
-  earnReward: { fontSize: 11, fontWeight: '800', color: colors.primary },
+  earnAction: { fontSize: 12, fontWeight: fontWeights.semibold, color: colors.text, lineHeight: 16 },
 
   // Coupons
   couponCard: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.card, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border,
     borderStyle: 'dashed', padding: spacing.md, gap: spacing.md,
   },
   couponLeft: { flex: 1, gap: 3 },
   couponTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
-  couponCode: { fontSize: 13, fontWeight: '900', color: colors.primary },
-  couponTitle: { fontSize: 13, fontWeight: '600', color: colors.text },
+  couponCode: { fontSize: 13, fontWeight: fontWeights.black, color: colors.primary, letterSpacing: letterSpacing.wide },
+  couponTitle: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.text },
   couponMin: { ...typography.xs, color: colors.textMuted },
   couponRight: { alignItems: 'flex-end' },
-  couponValue: { fontSize: 16, fontWeight: '900', color: colors.primary },
+  couponValue: { fontSize: 16, fontWeight: fontWeights.black, color: colors.primary },
 
   // Transactions
   txRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    backgroundColor: colors.card, borderRadius: radius.md,
-    borderWidth: 1, borderColor: colors.border, padding: spacing.md,
+    borderRadius: radius.md, padding: spacing.md,
   },
   txIconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   txInfo: { flex: 1, gap: 2 },
-  txLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
+  txLabel: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.text },
   txDate: { ...typography.xs, color: colors.textMuted },
-  txAmount: { fontSize: 14, fontWeight: '800' },
+  txAmount: { fontSize: 14, fontWeight: fontWeights.heavy },
 
-  // Empty
+  // Empty / loading
   emptyBox: { alignItems: 'center', paddingVertical: spacing.xxxl, gap: spacing.sm },
-  emptyText: { fontSize: 15, fontWeight: '700', color: colors.textSub },
-  emptySubText: { ...typography.xs, color: colors.textMuted, textAlign: 'center' },
+  emptyText: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.textSub },
 });

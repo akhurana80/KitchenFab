@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -14,6 +13,13 @@ import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { AvatarPicker } from "../../components/AvatarPicker";
 import { formatCurrency, titleCase, useOperation } from "../../utils";
+import { colors, radius, alpha, type as t } from "../../theme";
+import { Badge, Button, Card, FadeSlideIn, SectionLabel, StatCard, StatRow } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
+
+const RED = colors.danger;
+const GREEN = colors.success;
+const TEXT2 = colors.sub;
 
 type Restaurant = {
   id: string; name: string; approval_status: string; onboarding_status: string; is_active?: boolean;
@@ -131,6 +137,7 @@ export function RestaurantProfileScreen() {
         gstNumber: gstNumber.trim() || undefined,
         bankAccountLast4: bankAccountLast4.trim() || undefined,
       });
+      haptics.success();
       await load();
     });
   }
@@ -141,6 +148,7 @@ export function RestaurantProfileScreen() {
       Alert.alert("At least one required", "Your restaurant must offer at least one order type.");
       return;
     }
+    haptics.selection();
     const prev = orderTypes;
     setOrderTypes(proposed);
     setSavingOrderType(true);
@@ -154,11 +162,8 @@ export function RestaurantProfileScreen() {
     }
   }
 
-  const approvalColor = (s: string) =>
-    s === "approved" ? "#34C759" : s === "rejected" ? "#FF3B30" : "#FF9F0A";
-
   if (restaurant === undefined || loading) {
-    return <View style={styles.centered}><ActivityIndicator color="#FF3B30" size="large" /></View>;
+    return <View style={styles.centered}><ActivityIndicator color={RED} size="large" /></View>;
   }
 
   if (restaurant === null) {
@@ -196,7 +201,7 @@ export function RestaurantProfileScreen() {
               if (submitted) setErrors(e => ({ ...e, phone: validate({ restaurantName, restaurantAddress, contactPhone: d, fssaiLicense, gstNumber, bankAccountLast4 }).phone }));
             }}
             placeholder="9999000002"
-            placeholderTextColor="#555"
+            placeholderTextColor={colors.muted}
             keyboardType="number-pad"
             maxLength={10}
           />
@@ -253,82 +258,103 @@ export function RestaurantProfileScreen() {
           error={errors.bank}
         />
 
-        <Pressable style={styles.submitBtn} onPress={handleOnboard}>
-          <Text style={styles.submitBtnText}>Submit for Approval</Text>
-        </Pressable>
+        <Button
+          title="Submit for Approval"
+          accent={RED}
+          haptic="medium"
+          onPress={handleOnboard}
+          style={{ marginTop: 8 }}
+          containerStyle={{ marginBottom: 12 }}
+        />
 
-        <Pressable style={styles.logoutBtn} onPress={logout}>
-          <Text style={styles.logoutBtnText}>Log Out</Text>
-        </Pressable>
+        <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
       </ScrollView>
     );
   }
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.profileCard}>
-        <View style={styles.profileCardTop}>
-          <AvatarPicker
-            url={avatarUrl}
-            initials={(restaurant.name[0] ?? "R").toUpperCase()}
-            size={56}
-            accentColor="#FF3B30"
-            onChangeUrl={setAvatarUrl}
-          />
-          <Text style={[styles.restaurantName, { flex: 1, marginLeft: 14, marginBottom: 0 }]}>{restaurant.name}</Text>
-        </View>
-        <View style={[styles.badgeRow, { marginTop: 12 }]}>
-          <View style={[styles.badge, { backgroundColor: approvalColor(restaurant.approval_status) + "25", borderColor: approvalColor(restaurant.approval_status) + "60", borderWidth: 1 }]}>
-            <Text style={[styles.badgeText, { color: approvalColor(restaurant.approval_status) }]}>{titleCase(restaurant.approval_status)}</Text>
+      <FadeSlideIn index={0}>
+        <Card style={styles.profileCard}>
+          <View style={styles.profileCardTop}>
+            <AvatarPicker
+              url={avatarUrl}
+              initials={(restaurant.name[0] ?? "R").toUpperCase()}
+              size={56}
+              accentColor={RED}
+              onChangeUrl={setAvatarUrl}
+            />
+            <Text style={styles.restaurantName} numberOfLines={2}>{restaurant.name}</Text>
           </View>
-          <View style={[styles.badge, { backgroundColor: "#1E1E1E", borderColor: "#333", borderWidth: 1 }]}>
-            <Text style={[styles.badgeText, { color: "#8E8E93" }]}>{titleCase(restaurant.onboarding_status)}</Text>
+          <View style={styles.badgeRow}>
+            <Badge status={restaurant.approval_status} dot size="md" />
+            <Badge label={titleCase(restaurant.onboarding_status)} color={TEXT2} size="md" />
           </View>
-        </View>
-        <View style={styles.openToggleRow}>
-          <Text style={styles.openToggleLabel}>{isOpen ? "🟢  Open" : "🔴  Closed"}</Text>
-          <Switch
-            value={isOpen}
-            onValueChange={async value => {
-              setIsOpen(value);
-              try {
-                await api.toggleRestaurantActive(token, value);
-              } catch {
-                setIsOpen(!value);
-                Alert.alert("Error", "Could not update restaurant status. Please try again.");
-              }
-            }}
-            trackColor={{ false: "#3a3a3a", true: "#34C75940" }}
-            thumbColor={isOpen ? "#34C759" : "#8E8E93"}
-          />
-        </View>
-      </View>
+          <View style={styles.openToggleRow}>
+            <Text style={styles.openToggleLabel}>{isOpen ? "🟢  Open" : "🔴  Closed"}</Text>
+            <Switch
+              value={isOpen}
+              onValueChange={async value => {
+                haptics.selection();
+                setIsOpen(value);
+                try {
+                  await api.toggleRestaurantActive(token, value);
+                } catch {
+                  setIsOpen(!value);
+                  Alert.alert("Error", "Could not update restaurant status. Please try again.");
+                }
+              }}
+              trackColor={{ false: colors.borderStrong, true: alpha(GREEN, "40") }}
+              thumbColor={isOpen ? GREEN : TEXT2}
+            />
+          </View>
+        </Card>
+      </FadeSlideIn>
 
-      <Text style={styles.sectionLabel}>Order Types</Text>
-      <View style={styles.orderTypesCard}>
-        <Text style={styles.orderTypesHint}>
-          Choose which order types your restaurant offers. Customers only see and can place the types you enable.
-        </Text>
-        <OrderTypeRow icon="🛵" label="Delivery"      value={orderTypes.supports_delivery}       disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_delivery", v)} />
-        <OrderTypeRow icon="🥡" label="Pickup"        value={orderTypes.supports_pickup}         disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_pickup", v)} />
-        <OrderTypeRow icon="🍽️" label="Dine-In"       value={orderTypes.supports_dine_in}        disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_dine_in", v)} />
-        <OrderTypeRow icon="⚡" label="Instant Table" value={orderTypes.supports_quick_dine_in} disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_quick_dine_in", v)} last />
-      </View>
+      <FadeSlideIn index={1}>
+        <SectionLabel line>Order Types</SectionLabel>
+        <Card unpadded style={styles.orderTypesCard}>
+          <Text style={styles.orderTypesHint}>
+            Choose which order types your restaurant offers. Customers only see and can place the types you enable.
+          </Text>
+          <OrderTypeRow icon="🛵" label="Delivery"      value={orderTypes.supports_delivery}       disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_delivery", v)} />
+          <OrderTypeRow icon="🥡" label="Pickup"        value={orderTypes.supports_pickup}         disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_pickup", v)} />
+          <OrderTypeRow icon="🍽️" label="Dine-In"       value={orderTypes.supports_dine_in}        disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_dine_in", v)} />
+          <OrderTypeRow icon="⚡" label="Instant Table" value={orderTypes.supports_quick_dine_in} disabled={savingOrderType} onValueChange={v => handleToggleOrderType("supports_quick_dine_in", v)} last />
+        </Card>
+      </FadeSlideIn>
 
       {earnings && (
-        <>
-          <Text style={styles.sectionLabel}>Earnings</Text>
-          <View style={styles.earningsCard}>
-            <EarningsRow label="Total Orders" value={earnings.orders} />
-            <EarningsRow label="Gross Revenue" value={formatCurrency(Number(earnings.gross_paise))} />
-            <EarningsRow label="Estimated Payout" value={formatCurrency(Number(earnings.estimated_payout_paise))} highlight />
-          </View>
-        </>
+        <FadeSlideIn index={2}>
+          <SectionLabel line>Earnings</SectionLabel>
+          <StatRow style={{ marginBottom: 10 }}>
+            <StatCard
+              value={earnings.orders}
+              label="Total Orders"
+              tint={colors.info}
+              icon="receipt-outline"
+            />
+            <StatCard
+              value={formatCurrency(Number(earnings.gross_paise))}
+              label="Gross Revenue"
+              tint={colors.warning}
+              icon="trending-up-outline"
+            />
+          </StatRow>
+          <StatCard
+            value={formatCurrency(Number(earnings.estimated_payout_paise))}
+            label="Estimated Payout"
+            tint={GREEN}
+            icon="cash-outline"
+            glow
+            style={styles.payoutCard}
+          />
+        </FadeSlideIn>
       )}
 
-      <Pressable style={styles.logoutBtn} onPress={logout}>
-        <Text style={styles.logoutBtnText}>Log Out</Text>
-      </Pressable>
+      <FadeSlideIn index={3}>
+        <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
+      </FadeSlideIn>
     </ScrollView>
   );
 }
@@ -341,7 +367,7 @@ function Field({ label, error, hint, ...props }: {
       <Text style={styles.label}>{label}</Text>
       <TextInput
         style={[styles.input, error && styles.inputError]}
-        placeholderTextColor="#555"
+        placeholderTextColor={colors.muted}
         autoCorrect={false}
         {...props}
       />
@@ -362,78 +388,59 @@ function OrderTypeRow({ icon, label, value, onValueChange, disabled, last }: {
         value={value}
         disabled={disabled}
         onValueChange={onValueChange}
-        trackColor={{ false: "#3a3a3a", true: "#34C75940" }}
-        thumbColor={value ? "#34C759" : "#8E8E93"}
+        trackColor={{ false: colors.borderStrong, true: alpha(GREEN, "40") }}
+        thumbColor={value ? GREEN : TEXT2}
       />
     </View>
   );
 }
 
-function EarningsRow({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
-  return (
-    <View style={styles.earningsRow}>
-      <Text style={styles.earningsLabel}>{label}</Text>
-      <Text style={[styles.earningsValue, highlight && { color: "#34C759" }]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0A0A0A" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
-  centered: { flex: 1, backgroundColor: "#0A0A0A", justifyContent: "center", alignItems: "center" },
-  heading: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 4, letterSpacing: -0.5 },
-  subheading: { color: "#8E8E93", fontSize: 13, marginBottom: 24 },
-  label: { color: "#8E8E93", fontSize: 12, fontWeight: "600", marginBottom: 6, textTransform: "uppercase", letterSpacing: 0.5 },
+  centered: { flex: 1, backgroundColor: colors.bg, justifyContent: "center", alignItems: "center" },
+  heading: { ...t.title, marginBottom: 4 },
+  subheading: { color: TEXT2, fontSize: 13, marginBottom: 24 },
+  label: { ...t.label, fontSize: 11, letterSpacing: 0.8, marginBottom: 6 },
   input: {
-    backgroundColor: "#141414",
-    color: "#fff",
-    borderRadius: 10,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 15,
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: colors.borderLight,
     marginBottom: 4,
   },
-  inputError: { borderColor: "#FF3B30" },
+  inputError: { borderColor: RED },
   phoneRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#141414",
-    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: colors.borderLight,
     paddingHorizontal: 14,
     marginBottom: 4,
   },
-  phoneRowError: { borderColor: "#FF3B30" },
-  countryCode: { color: "#8E8E93", fontSize: 15, fontWeight: "600", marginRight: 8 },
-  phoneInput: { flex: 1, color: "#fff", fontSize: 15, paddingVertical: 12 },
-  phoneCount: { color: "#48484A", fontSize: 11 },
-  fieldError: { color: "#FF3B30", fontSize: 12, marginBottom: 10, marginTop: 2 },
-  hint: { color: "#48484A", fontSize: 11, marginBottom: 10, marginTop: 2 },
-  submitBtn: { backgroundColor: "#FF3B30", borderRadius: 10, paddingVertical: 14, alignItems: "center", marginTop: 8, marginBottom: 12 },
-  submitBtnText: { color: "#fff", fontWeight: "700", fontSize: 15 },
-  profileCard: { backgroundColor: "#141414", borderRadius: 14, padding: 20, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E" },
+  phoneRowError: { borderColor: RED },
+  countryCode: { color: TEXT2, fontSize: 15, fontWeight: "600", marginRight: 8 },
+  phoneInput: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 12 },
+  phoneCount: { color: colors.faint, fontSize: 11 },
+  fieldError: { color: RED, fontSize: 12, marginBottom: 10, marginTop: 2 },
+  hint: { color: colors.faint, fontSize: 11, marginBottom: 10, marginTop: 2 },
+  profileCard: { padding: 20, marginBottom: 20 },
   profileCardTop: { flexDirection: "row", alignItems: "center" },
-  restaurantName: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 12, letterSpacing: -0.5 },
-  badgeRow: { flexDirection: "row", gap: 8 },
-  badge: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
-  badgeText: { fontSize: 12, fontWeight: "700" },
-  openToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: "#1E1E1E" },
-  openToggleLabel: { color: "#fff", fontSize: 15, fontWeight: "600" },
-  sectionLabel: { color: "#48484A", fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.2, marginBottom: 8 },
-  orderTypesCard: { backgroundColor: "#141414", borderRadius: 14, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E", paddingHorizontal: 16, paddingTop: 14 },
-  orderTypesHint: { color: "#8E8E93", fontSize: 12, lineHeight: 17, marginBottom: 6 },
+  restaurantName: { ...t.title, flex: 1, marginLeft: 14 },
+  badgeRow: { flexDirection: "row", gap: 8, marginTop: 12 },
+  openToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  openToggleLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  orderTypesCard: { marginBottom: 20, paddingHorizontal: 16, paddingTop: 14 },
+  orderTypesHint: { color: TEXT2, fontSize: 12, lineHeight: 17, marginBottom: 6 },
   orderTypeRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14 },
-  orderTypeRowBorder: { borderBottomWidth: 1, borderBottomColor: "#1E1E1E" },
+  orderTypeRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   orderTypeIcon: { fontSize: 18, width: 30 },
-  orderTypeLabel: { flex: 1, color: "#fff", fontSize: 15, fontWeight: "600" },
-  earningsCard: { backgroundColor: "#141414", borderRadius: 14, marginBottom: 20, borderWidth: 1, borderColor: "#1E1E1E", overflow: "hidden" },
-  earningsRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#1E1E1E" },
-  earningsLabel: { color: "#8E8E93", fontSize: 14 },
-  earningsValue: { color: "#fff", fontSize: 14, fontWeight: "700" },
-  logoutBtn: { backgroundColor: "#141414", borderRadius: 10, paddingVertical: 14, alignItems: "center", borderWidth: 1, borderColor: "#FF3B30" + "60" },
-  logoutBtnText: { color: "#FF3B30", fontWeight: "700", fontSize: 15 },
+  orderTypeLabel: { flex: 1, color: colors.text, fontSize: 15, fontWeight: "600" },
+  payoutCard: { marginBottom: 20 },
 });

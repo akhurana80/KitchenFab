@@ -16,7 +16,7 @@ adminRoutes.get("/dashboard", async (_req, res, next) => {
         "select provider, status, count(*) from payments group by provider, status order by provider, status"
       ),
       query<{ id: string; status: string; total_paise: number; created_at: string; restaurant_name: string; customer_name: string | null; customer_phone: string | null }>(
-        `select o.id, o.status, o.total_paise, o.created_at, r.name as restaurant_name,
+        `select o.id, o.status, o.total_paise, o.created_at, o.order_type, r.name as restaurant_name,
                 coalesce(u.name, u.first_name, u.phone) as customer_name,
                 u.phone as customer_phone
          from orders o
@@ -167,6 +167,7 @@ adminRoutes.get("/restaurants", requireRole("admin", "super_admin"), async (req,
       query(`select count(*) ${baseQuery}`, params),
       query(
         `select r.id, r.name, r.address, r.approval_status, r.rejection_reason, r.is_active, r.cuisine_type, r.created_at,
+                r.supports_delivery, r.supports_pickup, r.supports_dine_in, r.supports_quick_dine_in,
                 u.phone as owner_phone, u.email as owner_email
          ${baseQuery}
          order by r.created_at desc

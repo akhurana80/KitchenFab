@@ -4,6 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import Avatar from '../../components/Avatar';
 import { fmt } from '../../utils/format';
+import { Store, Camera, Receipt, TrendingUp, Wallet, LogOut } from '../../components/icons';
+import TableQRCodes from '../../components/TableQRCodes';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -59,18 +61,41 @@ const EMPTY_ONBOARD: OnboardForm = {
 function statusBadgeClass(status: string): string {
   switch (status) {
     case 'approved':
-      return 'bg-success/15 text-success border-success/30';
+      return 'badge-success';
     case 'pending':
-      return 'bg-warning/15 text-warning border-warning/30';
+      return 'badge-warning';
     case 'rejected':
-      return 'bg-primary/15 text-primary border-primary/30';
+      return 'badge-danger';
     default:
-      return 'bg-card text-sub border-border';
+      return 'badge-neutral';
+  }
+}
+
+function statusDotClass(status: string): string {
+  switch (status) {
+    case 'approved':
+      return 'bg-success';
+    case 'pending':
+      return 'bg-warning';
+    case 'rejected':
+      return 'bg-primary';
+    default:
+      return 'bg-sub';
   }
 }
 
 function statusLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1);
+}
+
+function StatusBadge({ status, suffix }: { status: string; suffix?: string }) {
+  return (
+    <span className={statusBadgeClass(status)}>
+      <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${statusDotClass(status)}`} />
+      {statusLabel(status)}
+      {suffix ? ` ${suffix}` : ''}
+    </span>
+  );
 }
 
 // ─── Field component ──────────────────────────────────────────────────────────
@@ -100,7 +125,7 @@ function Field({
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
+        className="input"
       />
     </div>
   );
@@ -158,12 +183,12 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-8">
+    <div className="max-w-lg mx-auto px-4 py-8 animate-page-in">
       {/* Header */}
       <div className="mb-8 text-center">
-        <div className="w-16 h-16 bg-card rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-border">
-          🏪
-        </div>
+        <span className="icon-chip w-16 h-16 rounded-2xl bg-primary/15 text-primary mx-auto mb-4">
+          <Store size={30} />
+        </span>
         <h1 className="text-2xl font-black text-text tracking-tight">Set up your restaurant</h1>
         <p className="text-sub text-sm mt-2">Fill in your restaurant details to start accepting orders.</p>
       </div>
@@ -188,7 +213,7 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
             onChange={e => set('address', e.target.value)}
             placeholder="Full restaurant address"
             rows={2}
-            className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors resize-none"
+            className="input resize-none"
           />
         </div>
 
@@ -254,7 +279,7 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
         <button
           type="submit"
           disabled={submitting}
-          className="w-full mt-2 py-3 rounded-2xl text-sm font-bold text-white bg-primary hover:bg-primary/90 active:scale-[0.98] transition-all disabled:opacity-40"
+          className="btn-primary btn-lg w-full mt-2"
         >
           {submitting ? 'Submitting…' : 'Submit for Review'}
         </button>
@@ -276,7 +301,7 @@ function ProfileSkeleton() {
       </div>
 
       {/* Toggle card */}
-      <div className="bg-surface border border-border rounded-2xl p-5 animate-pulse">
+      <div className="card p-5 animate-pulse">
         <div className="flex items-center justify-between">
           <div className="space-y-2">
             <div className="h-5 w-24 bg-card rounded-lg" />
@@ -287,7 +312,7 @@ function ProfileSkeleton() {
       </div>
 
       {/* Earnings card */}
-      <div className="bg-surface border border-border rounded-2xl p-5 animate-pulse">
+      <div className="card p-5 animate-pulse">
         <div className="h-4 w-24 bg-card rounded-lg mb-4" />
         <div className="grid grid-cols-3 gap-4">
           {[1, 2, 3].map(i => (
@@ -301,7 +326,7 @@ function ProfileSkeleton() {
 
       {/* Detail sections */}
       {[1, 2].map(i => (
-        <div key={i} className="bg-surface border border-border rounded-2xl p-5 animate-pulse space-y-3">
+        <div key={i} className="card p-5 animate-pulse space-y-3">
           <div className="h-4 w-28 bg-card rounded-lg" />
           <div className="h-px bg-border" />
           <div className="space-y-3">
@@ -321,7 +346,7 @@ function ProfileSkeleton() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+    <div className="card overflow-hidden">
       <div className="px-5 py-3 border-b border-border">
         <p className="text-xs font-bold text-sub uppercase tracking-widest">{title}</p>
       </div>
@@ -454,14 +479,16 @@ export default function ProfileScreen() {
   const estimatedPayout = earnings ? parseInt(earnings.estimated_payout_paise, 10) : null;
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-8 space-y-5">
+    <div className="max-w-lg mx-auto px-4 py-8 space-y-5 animate-page-in">
 
       {/* ── Profile header ────────────────────────────────────────────────── */}
       <div className="flex flex-col items-center gap-3 pb-2">
-        <button onClick={() => avatarInputRef.current?.click()} className="relative group" title="Change avatar">
+        <button onClick={() => avatarInputRef.current?.click()} className="relative group rounded-full" title="Change avatar">
           <Avatar name={restaurant.name} url={profile?.avatar_url ?? null} size={80} className="ring-4 ring-border" />
           <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity">
-            <span className="text-white text-xs font-bold">{avatarUploading ? '…' : '📷'}</span>
+            {avatarUploading
+              ? <span className="text-white text-xs font-bold">…</span>
+              : <Camera size={20} className="text-white" />}
           </div>
         </button>
         <input ref={avatarInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
@@ -472,41 +499,15 @@ export default function ProfileScreen() {
         </div>
         {/* Status badges */}
         <div className="flex items-center gap-2 flex-wrap justify-center">
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusBadgeClass(restaurant.approval_status)}`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                restaurant.approval_status === 'approved'
-                  ? 'bg-success'
-                  : restaurant.approval_status === 'pending'
-                  ? 'bg-warning'
-                  : 'bg-primary'
-              }`}
-            />
-            {statusLabel(restaurant.approval_status)}
-          </span>
-          <span
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusBadgeClass(restaurant.onboarding_status)}`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                restaurant.onboarding_status === 'approved'
-                  ? 'bg-success'
-                  : restaurant.onboarding_status === 'pending'
-                  ? 'bg-warning'
-                  : 'bg-primary'
-              }`}
-            />
-            {statusLabel(restaurant.onboarding_status)} (onboarding)
-          </span>
+          <StatusBadge status={restaurant.approval_status} />
+          <StatusBadge status={restaurant.onboarding_status} suffix="(onboarding)" />
         </div>
       </div>
 
       {/* ── Open / Closed toggle ──────────────────────────────────────────── */}
       <div
-        className={`bg-surface border rounded-2xl p-5 transition-colors ${
-          isOpen ? 'border-success/40' : 'border-primary/30'
+        className={`card p-5 transition-colors ${
+          isOpen ? '!border-success/40' : '!border-primary/30'
         }`}
       >
         <div className="flex items-center justify-between gap-4">
@@ -525,13 +526,17 @@ export default function ProfileScreen() {
           <button
             onClick={handleToggle}
             disabled={toggling}
+            role="switch"
+            aria-checked={isOpen}
             aria-label={isOpen ? 'Close restaurant' : 'Open restaurant'}
-            className={`relative inline-flex h-9 w-16 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none disabled:opacity-50 ${
-              isOpen ? 'bg-success' : 'bg-primary/70'
+            className={`relative inline-flex h-9 w-16 flex-shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-info/70 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:opacity-50 ${
+              isOpen
+                ? 'bg-success shadow-[0_2px_10px_-2px_rgba(52,199,89,0.55)]'
+                : 'bg-primary/70 shadow-[0_2px_10px_-2px_rgba(226,55,68,0.45)]'
             }`}
           >
             <span
-              className={`inline-block h-7 w-7 transform rounded-full bg-white shadow-md transition-transform ${
+              className={`inline-block h-7 w-7 transform rounded-full bg-white shadow-md transition-transform duration-200 ${
                 isOpen ? 'translate-x-8' : 'translate-x-1'
               }`}
             />
@@ -540,30 +545,39 @@ export default function ProfileScreen() {
       </div>
 
       {/* ── Earnings card ─────────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="px-5 py-3 border-b border-border">
           <p className="text-xs font-bold text-sub uppercase tracking-widest">Earnings</p>
         </div>
         <div className="grid grid-cols-3 divide-x divide-border">
           {/* Total orders */}
-          <div className="flex flex-col items-center justify-center py-5 px-3 gap-1">
-            <span className="text-2xl font-black text-text leading-none">
+          <div className="flex flex-col items-center justify-center py-5 px-3 gap-2">
+            <span className="icon-chip w-9 h-9 bg-info/15 text-info">
+              <Receipt size={18} />
+            </span>
+            <span className="text-2xl font-black text-text leading-none tabular-nums">
               {totalOrders !== null ? totalOrders : '—'}
             </span>
             <span className="text-xs text-sub text-center leading-tight">Total Orders</span>
           </div>
 
           {/* Gross revenue */}
-          <div className="flex flex-col items-center justify-center py-5 px-3 gap-1">
-            <span className="text-xl font-black text-warning leading-none">
+          <div className="flex flex-col items-center justify-center py-5 px-3 gap-2">
+            <span className="icon-chip w-9 h-9 bg-warning/15 text-warning">
+              <TrendingUp size={18} />
+            </span>
+            <span className="text-xl font-black text-warning leading-none tabular-nums">
               {grossRevenue !== null ? fmt(grossRevenue) : '—'}
             </span>
             <span className="text-xs text-sub text-center leading-tight">Gross Revenue</span>
           </div>
 
           {/* Estimated payout */}
-          <div className="flex flex-col items-center justify-center py-5 px-3 gap-1">
-            <span className="text-xl font-black text-success leading-none">
+          <div className="flex flex-col items-center justify-center py-5 px-3 gap-2">
+            <span className="icon-chip w-9 h-9 bg-success/15 text-success">
+              <Wallet size={18} />
+            </span>
+            <span className="text-xl font-black text-success leading-none tabular-nums">
               {estimatedPayout !== null ? fmt(estimatedPayout) : '—'}
             </span>
             <span className="text-xs text-sub text-center leading-tight">Est. Payout</span>
@@ -579,13 +593,7 @@ export default function ProfileScreen() {
         )}
         <DetailRow
           label="Approval"
-          value={
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold border ${statusBadgeClass(restaurant.approval_status)}`}
-            >
-              {statusLabel(restaurant.approval_status)}
-            </span>
-          }
+          value={<StatusBadge status={restaurant.approval_status} />}
         />
         <DetailRow
           label="Status"
@@ -613,11 +621,15 @@ export default function ProfileScreen() {
         )}
       </Section>
 
+      {/* ── Table QR codes ────────────────────────────────────────────────── */}
+      <TableQRCodes restaurantId={restaurant.id} restaurantName={restaurant.name} />
+
       {/* ── Logout ────────────────────────────────────────────────────────── */}
       <button
         onClick={logout}
-        className="w-full py-3.5 rounded-2xl text-sm font-bold text-white bg-primary hover:bg-primary/90 active:scale-[0.98] transition-all"
+        className="btn-primary btn-lg w-full no-print"
       >
+        <LogOut size={16} />
         Log Out
       </button>
 

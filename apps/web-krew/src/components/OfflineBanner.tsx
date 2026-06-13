@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WifiOff } from './icons';
 
 export default function OfflineBanner() {
   const [offline, setOffline] = useState(!navigator.onLine);
@@ -11,8 +12,9 @@ export default function OfflineBanner() {
   }, []);
   if (!offline) return null;
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-primary text-white text-center text-sm font-semibold py-2 px-4">
-      ⚠️ No internet connection
+    <div className="fixed top-0 left-0 right-0 z-50 bg-primary text-white text-sm font-semibold py-2 px-4 flex items-center justify-center gap-2 shadow-lift animate-in">
+      <WifiOff size={16} />
+      <span>No internet connection</span>
     </div>
   );
 }

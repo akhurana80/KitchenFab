@@ -1,8 +1,6 @@
 import React, { useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,7 +10,12 @@ import {
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { OrderSummary, PaymentProvider } from "../../types";
-import { formatCurrency, orderStatusColor, titleCase, useOperation } from "../../utils";
+import { formatCurrency, titleCase, useOperation } from "../../utils";
+import { colors, radius, roleAccent, alpha, shadows, type as t } from "../../theme";
+import { Badge, Button, Card, FadeSlideIn, SectionLabel } from "../../components/ui";
+
+const ACCENT = roleAccent.customer;
+const TEXT2 = colors.sub;
 
 type Eta = Awaited<ReturnType<typeof api.orderEta>>;
 
@@ -61,161 +64,147 @@ export function CustomerTrackingScreen() {
           value={orderId}
           onChangeText={setOrderId}
           placeholder="Enter order ID"
-          placeholderTextColor="#555"
+          placeholderTextColor={colors.muted}
           autoCapitalize="none"
           returnKeyType="done"
           onSubmitEditing={handleLoad}
         />
-        <Pressable style={styles.loadBtn} onPress={handleLoad}>
-          {loading
-            ? <ActivityIndicator color="#fff" size="small" />
-            : <Text style={styles.loadBtnText}>Load</Text>
-          }
-        </Pressable>
+        <Button
+          title="Load"
+          accent={ACCENT}
+          haptic="light"
+          loading={loading}
+          onPress={handleLoad}
+        />
       </View>
 
       {order && (
         <>
-          <View style={styles.statusCard}>
-            <View style={styles.statusRow}>
-              <Text style={styles.statusLabel}>Status</Text>
-              <View style={[styles.badge, { backgroundColor: orderStatusColor(order.status) }]}>
-                <Text style={styles.badgeText}>{titleCase(order.status)}</Text>
-              </View>
-            </View>
-            <DetailRow label="Delivery Address" value={order.delivery_address} />
-            {order.estimated_delivery_at && (
-              <DetailRow label="Est. Delivery" value={new Date(order.estimated_delivery_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} />
-            )}
-            {order.driver_name && <DetailRow label="Driver" value={order.driver_name} />}
-            {order.driver_phone && <DetailRow label="Driver Phone" value={order.driver_phone} />}
-            <DetailRow label="Total" value={formatCurrency(order.total_paise)} highlight />
-          </View>
-
           {eta && (
-            <View style={styles.etaCard}>
-              <Text style={styles.sectionLabel}>ETA</Text>
-              <View style={styles.etaRow}>
-                <View style={styles.etaStat}>
-                  <Text style={styles.etaValue}>{eta.predictedEtaMinutes}</Text>
-                  <Text style={styles.etaUnit}>min</Text>
+            <FadeSlideIn index={0}>
+              <Card glow={ACCENT} style={styles.etaCard}>
+                <SectionLabel color={ACCENT}>Estimated Arrival</SectionLabel>
+                <View style={styles.etaHeroRow}>
+                  <Text style={styles.etaHeroValue}>{eta.predictedEtaMinutes}</Text>
+                  <Text style={styles.etaHeroUnit}>min</Text>
                 </View>
-                <View style={styles.etaDivider} />
-                <View style={styles.etaStat}>
-                  <Text style={styles.etaValue}>{eta.route.distanceToPickupKm.toFixed(1)}</Text>
-                  <Text style={styles.etaUnit}>km to pickup</Text>
+                <View style={styles.etaRow}>
+                  <View style={styles.etaStat}>
+                    <Text style={styles.etaValue}>{eta.route.distanceToPickupKm.toFixed(1)} km</Text>
+                    <Text style={styles.etaUnit}>to pickup</Text>
+                  </View>
+                  <View style={styles.etaDivider} />
+                  <View style={styles.etaStat}>
+                    <Text style={styles.etaValue}>{eta.route.distanceToDropoffKm.toFixed(1)} km</Text>
+                    <Text style={styles.etaUnit}>to drop</Text>
+                  </View>
                 </View>
-                <View style={styles.etaDivider} />
-                <View style={styles.etaStat}>
-                  <Text style={styles.etaValue}>{eta.route.distanceToDropoffKm.toFixed(1)}</Text>
-                  <Text style={styles.etaUnit}>km to drop</Text>
-                </View>
-              </View>
-            </View>
+              </Card>
+            </FadeSlideIn>
           )}
 
-          <Text style={styles.sectionLabel}>Payment</Text>
-          <View style={styles.paymentRow}>
-            {PROVIDERS.map(p => (
-              <Pressable key={p} style={styles.payBtn} onPress={() => handlePayment(p)}>
-                <Text style={styles.payBtnText}>{titleCase(p)}</Text>
-              </Pressable>
-            ))}
-          </View>
+          <FadeSlideIn index={1}>
+            <Card unpadded style={styles.statusCard}>
+              <View style={styles.statusRow}>
+                <Text style={styles.statusLabel}>Status</Text>
+                <Badge status={order.status} size="md" dot />
+              </View>
+              <DetailRow label="Delivery Address" value={order.delivery_address} />
+              {order.estimated_delivery_at && (
+                <DetailRow label="Est. Delivery" value={new Date(order.estimated_delivery_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} />
+              )}
+              {order.driver_name && <DetailRow label="Driver" value={order.driver_name} />}
+              {order.driver_phone && <DetailRow label="Driver Phone" value={order.driver_phone} />}
+              <DetailRow label="Total" value={formatCurrency(order.total_paise)} highlight last />
+            </Card>
+          </FadeSlideIn>
+
+          <FadeSlideIn index={2}>
+            <SectionLabel line>Payment</SectionLabel>
+            <View style={styles.paymentRow}>
+              {PROVIDERS.map(p => (
+                <Button
+                  key={p}
+                  title={titleCase(p)}
+                  variant="secondary"
+                  size="sm"
+                  haptic="light"
+                  onPress={() => handlePayment(p)}
+                  containerStyle={{ flex: 1 }}
+                  style={styles.payBtn}
+                />
+              ))}
+            </View>
+          </FadeSlideIn>
         </>
       )}
     </ScrollView>
   );
 }
 
-function DetailRow({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+function DetailRow({ label, value, highlight, last }: { label: string; value: string; highlight?: boolean; last?: boolean }) {
   return (
-    <View style={styles.detailRow}>
+    <View style={[styles.detailRow, last && { borderBottomWidth: 0 }]}>
       <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={[styles.detailValue, highlight && { color: "#E23744" }]}>{value}</Text>
+      <Text style={[styles.detailValue, highlight && { color: ACCENT }]}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
-  heading: { color: "#fff", fontSize: 22, fontWeight: "800", marginBottom: 16 },
+  heading: { ...t.title, marginBottom: 16 },
   inputRow: { flexDirection: "row", gap: 8, marginBottom: 16 },
   input: {
     flex: 1,
-    backgroundColor: "#1a1a1a",
-    color: "#fff",
-    borderRadius: 8,
+    backgroundColor: colors.surface,
+    color: colors.text,
+    borderRadius: radius.md,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 14,
     borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderColor: colors.borderLight,
   },
-  loadBtn: {
-    backgroundColor: "#E23744",
-    borderRadius: 8,
-    paddingHorizontal: 18,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  loadBtnText: { color: "#fff", fontWeight: "700", fontSize: 14 },
-  statusCard: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
+  statusCard: { marginBottom: 16, overflow: "hidden" },
   statusRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2a2a2a",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderLight,
   },
-  statusLabel: { color: "#ccc", fontSize: 14 },
-  badge: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  badgeText: { color: "#fff", fontSize: 11, fontWeight: "600" },
+  statusLabel: { color: colors.text, fontSize: 14, fontWeight: "600" },
   detailRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
     paddingHorizontal: 14,
     paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: "#2a2a2a",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderLight,
     gap: 8,
   },
-  detailLabel: { color: "#888", fontSize: 13, flexShrink: 0 },
-  detailValue: { color: "#fff", fontSize: 13, fontWeight: "600", textAlign: "right", flex: 1 },
-  etaCard: {
-    backgroundColor: "#1a1a1a",
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
-  },
-  sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 },
-  etaRow: { flexDirection: "row", justifyContent: "space-around", alignItems: "center" },
-  etaStat: { alignItems: "center" },
-  etaValue: { color: "#fff", fontSize: 22, fontWeight: "800" },
-  etaUnit: { color: "#888", fontSize: 11, marginTop: 2 },
-  etaDivider: { width: 1, height: 32, backgroundColor: "#2a2a2a" },
-  paymentRow: { flexDirection: "row", gap: 8 },
-  payBtn: {
-    flex: 1,
-    backgroundColor: "#1a1a1a",
-    borderRadius: 8,
-    paddingVertical: 12,
+  detailLabel: { color: TEXT2, fontSize: 13, flexShrink: 0 },
+  detailValue: { color: colors.text, fontSize: 13, fontWeight: "600", textAlign: "right", flex: 1 },
+  etaCard: { marginBottom: 16 },
+  etaHeroRow: { flexDirection: "row", alignItems: "baseline", gap: 6, marginBottom: 12 },
+  etaHeroValue: { ...t.stat, fontSize: 44, color: ACCENT },
+  etaHeroUnit: { color: TEXT2, fontSize: 15, fontWeight: "600" },
+  etaRow: {
+    flexDirection: "row",
     alignItems: "center",
-    borderWidth: 1,
-    borderColor: "#2a2a2a",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderLight,
+    paddingTop: 12,
   },
-  payBtnText: { color: "#fff", fontWeight: "600", fontSize: 13 },
+  etaStat: { flex: 1, alignItems: "center" },
+  etaValue: { color: colors.text, fontSize: 16, fontWeight: "800", letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
+  etaUnit: { ...t.label, marginTop: 3 },
+  etaDivider: { width: StyleSheet.hairlineWidth, height: 32, backgroundColor: colors.borderLight },
+  paymentRow: { flexDirection: "row", gap: 8 },
+  payBtn: { ...shadows.sm, backgroundColor: colors.surface, borderColor: alpha(ACCENT, "30") },
 });

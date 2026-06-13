@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Modal, Pressable, StyleSheet, Text, View,
+  Animated, Modal, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { showToast } from './Toast';
-import { colors, radius, spacing, typography } from '../theme';
+import {
+  colors, fontWeights, letterSpacing, radius, shadows, spacing, typography,
+} from '../theme';
+import { Button, PressableScale } from './ui';
+import { selectionTap, successFeedback } from '../utils/haptics';
 import type { TrendingRestaurant } from '../api';
 import type { NavigationProp } from '@react-navigation/native';
 
@@ -73,6 +77,7 @@ export default function BookTableModal({ visible, restaurant, navigation, onClos
         items: [],
       });
       setBookedOrderId(result.id);
+      successFeedback();
     } catch (e) {
       showToast({ message: e instanceof Error ? e.message : 'Could not request table', type: 'error' });
     } finally {
@@ -96,8 +101,8 @@ export default function BookTableModal({ visible, restaurant, navigation, onClos
       </Animated.View>
 
       <Animated.View style={[s.sheet, { transform: [{ translateY: slideAnim }] }]}>
-        {/* Handle */}
-        <View style={s.handle} />
+        {/* Grabber handle */}
+        <View style={s.grabber} />
 
         {bookedOrderId ? (
           // ── Success state ──────────────────────────────────────────────────
@@ -115,17 +120,26 @@ export default function BookTableModal({ visible, restaurant, navigation, onClos
                 { icon: 'time-outline' as const, text: SLOTS[selectedSlot].label === 'Now' ? 'Arriving now' : `Arriving ${SLOTS[selectedSlot].label}` },
               ].map((p, i) => (
                 <View key={i} style={s.successPill}>
-                  <Ionicons name={p.icon} size={13} color={colors.info} />
+                  <Ionicons name={p.icon} size={13} color={colors.accentIndigo} />
                   <Text style={s.successPillText}>{p.text}</Text>
                 </View>
               ))}
             </View>
-            <Pressable style={s.viewBtn} onPress={goToBooking}>
-              <Text style={s.viewBtnText}>Track My Booking</Text>
-            </Pressable>
-            <Pressable style={s.doneBtn} onPress={onClose}>
-              <Text style={s.doneBtnText}>Done</Text>
-            </Pressable>
+            <Button
+              label="Track My Booking"
+              size="lg"
+              fullWidth
+              style={s.viewBtn}
+              textStyle={s.indigoBtnText}
+              onPress={goToBooking}
+            />
+            <Button
+              label="Done"
+              variant="ghost"
+              size="sm"
+              textStyle={s.doneBtnText}
+              onPress={onClose}
+            />
           </View>
         ) : (
           // ── Booking form ───────────────────────────────────────────────────
@@ -133,56 +147,59 @@ export default function BookTableModal({ visible, restaurant, navigation, onClos
             {/* Header */}
             <View style={s.formHeader}>
               <View style={s.restaurantBadge}>
-                <Ionicons name="restaurant-outline" size={16} color={colors.info} />
+                <Ionicons name="restaurant-outline" size={16} color={colors.accentIndigo} />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.formTitle}>{restaurant?.name ?? 'Book a Table'}</Text>
                 <Text style={s.formSub}>Choose party size and arrival time</Text>
               </View>
-              <Pressable onPress={onClose} style={s.closeBtn}>
+              <PressableScale onPress={onClose} style={s.closeBtn} scaleTo={0.9}>
                 <Ionicons name="close" size={20} color={colors.textMuted} />
-              </Pressable>
+              </PressableScale>
             </View>
 
             {/* Party size */}
             <View style={s.sectionCard}>
-              <Text style={s.sectionLabel}>How many guests?</Text>
+              <Text style={s.sectionLabel}>Party size</Text>
               <View style={s.stepper}>
-                <Pressable
+                <PressableScale
+                  scaleTo={0.9}
                   style={[s.stepBtn, partySize <= PARTY_MIN && s.stepBtnDisabled]}
-                  onPress={() => setPartySize(v => Math.max(PARTY_MIN, v - 1))}
+                  onPress={() => { selectionTap(); setPartySize(v => Math.max(PARTY_MIN, v - 1)); }}
                   disabled={partySize <= PARTY_MIN}
                 >
                   <Text style={s.stepBtnText}>−</Text>
-                </Pressable>
+                </PressableScale>
                 <View style={s.stepValueWrap}>
                   <Text style={s.stepValue}>{partySize}</Text>
                   <Text style={s.stepValueLabel}>{partySize === 1 ? 'guest' : 'guests'}</Text>
                 </View>
-                <Pressable
+                <PressableScale
+                  scaleTo={0.9}
                   style={[s.stepBtn, partySize >= PARTY_MAX && s.stepBtnDisabled]}
-                  onPress={() => setPartySize(v => Math.min(PARTY_MAX, v + 1))}
+                  onPress={() => { selectionTap(); setPartySize(v => Math.min(PARTY_MAX, v + 1)); }}
                   disabled={partySize >= PARTY_MAX}
                 >
                   <Text style={s.stepBtnText}>+</Text>
-                </Pressable>
+                </PressableScale>
               </View>
             </View>
 
             {/* Time slot */}
             <View style={s.sectionCard}>
-              <Text style={s.sectionLabel}>When would you like to arrive?</Text>
+              <Text style={s.sectionLabel}>Arrival time</Text>
               <View style={s.slotRow}>
                 {SLOTS.map((slot, i) => (
-                  <Pressable
+                  <PressableScale
                     key={i}
+                    scaleTo={0.94}
                     style={[s.slotChip, selectedSlot === i && s.slotChipActive]}
-                    onPress={() => setSelectedSlot(i)}
+                    onPress={() => { selectionTap(); setSelectedSlot(i); }}
                   >
                     <Text style={[s.slotChipText, selectedSlot === i && s.slotChipTextActive]}>
                       {slot.label}
                     </Text>
-                  </Pressable>
+                  </PressableScale>
                 ))}
               </View>
             </View>
@@ -196,18 +213,16 @@ export default function BookTableModal({ visible, restaurant, navigation, onClos
             </View>
 
             {/* CTA */}
-            <Pressable
-              style={[s.requestBtn, booking && { opacity: 0.65 }]}
+            <Button
+              label="Request Table"
+              size="lg"
+              fullWidth
+              loading={booking}
+              leftIcon={<Ionicons name="restaurant-outline" size={18} color={colors.onDark} />}
+              style={s.requestBtn}
+              textStyle={s.indigoBtnText}
               onPress={requestTable}
-              disabled={booking}
-            >
-              {booking
-                ? <ActivityIndicator color="#fff" size="small" />
-                : <>
-                    <Ionicons name="restaurant-outline" size={18} color="#fff" />
-                    <Text style={s.requestBtnText}>Request Table</Text>
-                  </>}
-            </Pressable>
+            />
           </View>
         )}
       </Animated.View>
@@ -218,22 +233,23 @@ export default function BookTableModal({ visible, restaurant, navigation, onClos
 const s = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.7)',
+    backgroundColor: colors.overlay,
   },
   overlayTouch: { flex: 1 },
 
   sheet: {
     position: 'absolute',
     bottom: 0, left: 0, right: 0,
-    backgroundColor: colors.card,
-    borderTopLeftRadius: 28, borderTopRightRadius: 28,
-    borderTopWidth: 1.5, borderColor: colors.info,
+    backgroundColor: colors.surfaceElevated,
+    borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
+    borderTopWidth: 1, borderColor: colors.border,
     paddingBottom: 44,
+    ...shadows.lg,
   },
 
-  handle: {
-    width: 40, height: 4, borderRadius: 2,
-    backgroundColor: colors.border,
+  grabber: {
+    width: 40, height: 4, borderRadius: radius.full,
+    backgroundColor: colors.borderStrong,
     alignSelf: 'center', marginTop: spacing.md, marginBottom: spacing.lg,
   },
 
@@ -241,15 +257,18 @@ const s = StyleSheet.create({
   form: { paddingHorizontal: spacing.xl, gap: spacing.lg, paddingBottom: spacing.md },
   formHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   restaurantBadge: {
-    width: 40, height: 40, borderRadius: 20,
-    backgroundColor: colors.infoFaded,
-    borderWidth: 1, borderColor: colors.info,
+    width: 40, height: 40, borderRadius: radius.full,
+    backgroundColor: colors.accentIndigoFaded,
+    borderWidth: 1, borderColor: colors.accentIndigo,
     alignItems: 'center', justifyContent: 'center',
   },
-  formTitle: { fontSize: 17, fontWeight: '900', color: colors.text },
+  formTitle: {
+    fontSize: 17, fontWeight: fontWeights.heavy, color: colors.text,
+    letterSpacing: letterSpacing.snug,
+  },
   formSub: { ...typography.xs, color: colors.textSub, marginTop: 2 },
   closeBtn: {
-    width: 32, height: 32, borderRadius: 16,
+    width: 32, height: 32, borderRadius: radius.full,
     backgroundColor: colors.surface,
     alignItems: 'center', justifyContent: 'center',
   },
@@ -259,19 +278,22 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border,
     padding: spacing.lg, gap: spacing.md,
   },
-  sectionLabel: { fontSize: 13, fontWeight: '800', color: colors.textSub },
+  sectionLabel: {
+    fontSize: 11, fontWeight: fontWeights.heavy, color: colors.textMuted,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
+  },
 
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   stepBtn: {
-    width: 48, height: 48, borderRadius: 24,
-    backgroundColor: colors.infoFaded,
-    borderWidth: 1.5, borderColor: colors.info,
+    width: 48, height: 48, borderRadius: radius.full,
+    backgroundColor: colors.accentIndigoFaded,
+    borderWidth: 1.5, borderColor: colors.accentIndigo,
     alignItems: 'center', justifyContent: 'center',
   },
   stepBtnDisabled: { opacity: 0.35 },
-  stepBtnText: { fontSize: 22, fontWeight: '700', color: colors.info, lineHeight: 26 },
+  stepBtnText: { fontSize: 22, fontWeight: fontWeights.bold, color: colors.accentIndigo, lineHeight: 26 },
   stepValueWrap: { alignItems: 'center', gap: 2 },
-  stepValue: { fontSize: 40, fontWeight: '900', color: colors.text },
+  stepValue: { fontSize: 40, fontWeight: fontWeights.black, color: colors.text, letterSpacing: letterSpacing.tight },
   stepValueLabel: { ...typography.xs, color: colors.textSub },
 
   slotRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -280,21 +302,18 @@ const s = StyleSheet.create({
     borderRadius: radius.full, borderWidth: 1.5, borderColor: colors.border,
     backgroundColor: colors.bg,
   },
-  slotChipActive: { borderColor: colors.info, backgroundColor: colors.infoFaded },
-  slotChipText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
-  slotChipTextActive: { color: colors.info },
+  slotChipActive: { borderColor: colors.accentIndigo, backgroundColor: colors.accentIndigoFaded },
+  slotChipText: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.textSub },
+  slotChipTextActive: { color: colors.accentIndigo },
 
   noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
   noteText: { flex: 1, ...typography.xs, color: colors.textMuted, lineHeight: 16 },
 
   requestBtn: {
-    backgroundColor: colors.info, borderRadius: radius.lg,
-    paddingVertical: spacing.xl,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
-    shadowColor: colors.info, shadowOpacity: 0.4, shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 }, elevation: 6,
+    backgroundColor: colors.accentIndigo,
+    ...shadows.glowIndigo,
   },
-  requestBtnText: { fontSize: 16, fontWeight: '900', color: '#fff' },
+  indigoBtnText: { color: colors.onDark },
 
   // Success
   successWrap: {
@@ -302,28 +321,27 @@ const s = StyleSheet.create({
     alignItems: 'center', gap: spacing.lg,
   },
   successIcon: {
-    width: 80, height: 80, borderRadius: 40,
-    backgroundColor: `${colors.success}18`,
+    width: 80, height: 80, borderRadius: radius.full,
+    backgroundColor: colors.successFaded,
     borderWidth: 2, borderColor: colors.success,
     alignItems: 'center', justifyContent: 'center',
   },
-  successTitle: { fontSize: 22, fontWeight: '900', color: colors.text, textAlign: 'center' },
+  successTitle: {
+    fontSize: 22, fontWeight: fontWeights.heavy, color: colors.text,
+    letterSpacing: letterSpacing.snug, textAlign: 'center',
+  },
   successSub: { fontSize: 14, color: colors.textSub, textAlign: 'center', lineHeight: 20 },
   successPills: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', justifyContent: 'center' },
   successPill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
-    backgroundColor: colors.infoFaded, borderRadius: radius.full,
-    borderWidth: 1, borderColor: colors.info,
+    backgroundColor: colors.accentIndigoFaded, borderRadius: radius.full,
+    borderWidth: 1, borderColor: colors.accentIndigo,
     paddingHorizontal: spacing.md, paddingVertical: 5,
   },
-  successPillText: { fontSize: 12, fontWeight: '700', color: colors.info },
+  successPillText: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.accentIndigo },
   viewBtn: {
-    width: '100%', backgroundColor: colors.info, borderRadius: radius.lg,
-    paddingVertical: spacing.xl, alignItems: 'center',
-    shadowColor: colors.info, shadowOpacity: 0.35, shadowRadius: 10,
-    shadowOffset: { width: 0, height: 3 }, elevation: 5,
+    backgroundColor: colors.accentIndigo,
+    ...shadows.glowIndigo,
   },
-  viewBtnText: { fontSize: 15, fontWeight: '900', color: '#fff' },
-  doneBtn: { paddingVertical: spacing.sm },
-  doneBtnText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
+  doneBtnText: { fontSize: 14, fontWeight: fontWeights.semibold, color: colors.textMuted },
 });

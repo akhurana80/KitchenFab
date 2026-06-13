@@ -3,7 +3,8 @@ import {
   Animated, Modal, Pressable, StyleSheet, Text, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, radius, spacing } from '../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing } from '../theme';
+import { Button } from './ui';
 
 type Props = {
   visible: boolean;
@@ -17,7 +18,7 @@ const STEPS = [
     icon: '🪑',
     title: 'Request a table',
     sub: 'Choose party size and arrival time. No food order yet — just secure your spot. Restaurant confirms within 15 minutes.',
-    color: '#6366F1',
+    color: colors.accentIndigo,
   },
   {
     number: '2',
@@ -177,14 +178,24 @@ export default function DineInInfoModal({ visible, onConfirm, onDismiss }: Props
         </View>
 
         {/* CTA */}
-        <Pressable style={({ pressed }) => [s.cta, pressed && s.ctaPressed]} onPress={onConfirm}>
-          <Ionicons name="restaurant-outline" size={20} color="#fff" />
-          <Text style={s.ctaText}>Got it — Book a Table</Text>
-        </Pressable>
+        <Button
+          label="Got it — Book a Table"
+          size="lg"
+          fullWidth
+          leftIcon={<Ionicons name="restaurant-outline" size={20} color={colors.onDark} />}
+          style={s.cta}
+          textStyle={s.ctaText}
+          onPress={onConfirm}
+        />
 
-        <Pressable onPress={onDismiss} style={s.dismissBtn}>
-          <Text style={s.dismissText}>Switch back to Delivery</Text>
-        </Pressable>
+        <Button
+          label="Switch back to Delivery"
+          variant="ghost"
+          size="sm"
+          textStyle={s.dismissText}
+          style={s.dismissBtn}
+          onPress={onDismiss}
+        />
       </Animated.ScrollView>
     </Modal>
   );
@@ -193,7 +204,7 @@ export default function DineInInfoModal({ visible, onConfirm, onDismiss }: Props
 const s = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: colors.overlay,
   },
   overlayTouchable: { flex: 1 },
 
@@ -206,6 +217,7 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: colors.info,
     maxHeight: '92%',
+    ...shadows.lg,
   },
   sheetContent: {
     paddingHorizontal: spacing.xl,
@@ -214,8 +226,8 @@ const s = StyleSheet.create({
   },
 
   handle: {
-    width: 40, height: 4, borderRadius: 2,
-    backgroundColor: colors.border,
+    width: 40, height: 4, borderRadius: radius.full,
+    backgroundColor: colors.borderStrong,
     alignSelf: 'center', marginBottom: spacing.lg,
   },
 
@@ -226,8 +238,8 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: colors.info,
     paddingHorizontal: spacing.md, paddingVertical: 4,
   },
-  heroBadgeText: { fontSize: 10, fontWeight: '900', color: colors.info, letterSpacing: 1.5 },
-  heroTitle: { fontSize: 28, fontWeight: '900', color: colors.text, textAlign: 'center' },
+  heroBadgeText: { fontSize: 10, fontWeight: fontWeights.black, color: colors.info, letterSpacing: letterSpacing.widest },
+  heroTitle: { fontSize: 28, fontWeight: fontWeights.black, color: colors.text, textAlign: 'center', letterSpacing: letterSpacing.tight },
   heroSub: { fontSize: 13, color: colors.textSub, textAlign: 'center', lineHeight: 20 },
   savingsPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,
@@ -235,11 +247,11 @@ const s = StyleSheet.create({
     borderRadius: radius.full, borderWidth: 1, borderColor: colors.info,
     paddingHorizontal: spacing.md, paddingVertical: 5,
   },
-  savingsPillText: { fontSize: 12, fontWeight: '700', color: colors.info },
+  savingsPillText: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.info },
 
   sectionHeading: {
-    fontSize: 12, fontWeight: '800', color: colors.textSub,
-    textTransform: 'uppercase', letterSpacing: 1, marginBottom: spacing.md,
+    fontSize: 12, fontWeight: fontWeights.heavy, color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider, marginBottom: spacing.md,
   },
 
   // Steps
@@ -250,12 +262,12 @@ const s = StyleSheet.create({
     width: 32, height: 32, borderRadius: 16,
     alignItems: 'center', justifyContent: 'center',
   },
-  stepNumber: { fontSize: 14, fontWeight: '900', color: '#fff' },
+  stepNumber: { fontSize: 14, fontWeight: fontWeights.black, color: colors.onDark },
   connector: { flex: 1, width: 2, backgroundColor: colors.border, marginVertical: 4 },
   stepContent: { flex: 1, paddingTop: 5, paddingBottom: spacing.xl },
   stepTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: 4 },
   stepIcon: { fontSize: 18 },
-  stepTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+  stepTitle: { fontSize: 15, fontWeight: fontWeights.heavy, color: colors.text },
   stepSub: { fontSize: 13, color: colors.textSub, lineHeight: 19 },
 
   // Benefits
@@ -269,7 +281,7 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: spacing.md, paddingVertical: 6,
   },
-  benefitLabel: { fontSize: 12, fontWeight: '600', color: colors.textSub },
+  benefitLabel: { fontSize: 12, fontWeight: fontWeights.semibold, color: colors.textSub },
 
   // Rules
   rulesContainer: { gap: spacing.sm, marginBottom: spacing.xl },
@@ -285,24 +297,19 @@ const s = StyleSheet.create({
     flexShrink: 0,
   },
   ruleBody: { flex: 1, gap: 3 },
-  ruleTitle: { fontSize: 13, fontWeight: '800', color: colors.text },
+  ruleTitle: { fontSize: 13, fontWeight: fontWeights.heavy, color: colors.text },
   ruleSub: { fontSize: 12, color: colors.textSub, lineHeight: 18 },
 
   // CTA
   cta: {
     backgroundColor: colors.info,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.xl,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: spacing.sm,
     shadowColor: colors.info,
-    shadowOpacity: 0.45, shadowRadius: 14,
+    shadowOpacity: 0.4, shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
-  ctaPressed: { opacity: 0.85 },
-  ctaText: { fontSize: 16, fontWeight: '900', color: '#fff' },
+  ctaText: { color: colors.onDark },
 
-  dismissBtn: { alignItems: 'center', marginTop: spacing.lg, paddingVertical: spacing.sm },
-  dismissText: { fontSize: 13, color: colors.textMuted, fontWeight: '600' },
+  dismissBtn: { marginTop: spacing.md },
+  dismissText: { fontSize: 13, color: colors.textMuted, fontWeight: fontWeights.semibold },
 });

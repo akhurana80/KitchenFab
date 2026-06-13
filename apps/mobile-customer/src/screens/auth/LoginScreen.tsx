@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView,
+  KeyboardAvoidingView, Linking, Platform, ScrollView,
   StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, radius, spacing, typography } from '../../theme';
+import { Button, Card, FadeSlideIn, PressableScale } from '../../components/ui';
+import { errorFeedback, successFeedback } from '../../utils/haptics';
 
 export default function LoginScreen() {
   const { login } = useAuth();
@@ -40,6 +42,7 @@ export default function LoginScreen() {
 
   async function sendOtp() {
     if (!phoneValid) {
+      errorFeedback();
       showToast({ message: 'Enter a valid 10-digit number', type: 'error' });
       return;
     }
@@ -51,6 +54,7 @@ export default function LoginScreen() {
       setResendIn(60);
       showToast({ message: 'OTP sent!', type: 'success' });
     } catch (e) {
+      errorFeedback();
       showToast({ message: e instanceof Error ? e.message : 'Failed to send OTP', type: 'error' });
     } finally {
       setLoading(false);
@@ -59,14 +63,17 @@ export default function LoginScreen() {
 
   async function verifyOtp() {
     if (otp.trim().length < 4) {
+      errorFeedback();
       showToast({ message: 'Enter the OTP', type: 'error' });
       return;
     }
     setLoading(true);
     try {
       const res = await api.verifyOtp(phoneClean, otp.trim());
+      successFeedback();
       await login(res.token);
     } catch (e) {
+      errorFeedback();
       showToast({ message: e instanceof Error ? e.message : 'Invalid OTP', type: 'error' });
     } finally {
       setLoading(false);
@@ -76,6 +83,7 @@ export default function LoginScreen() {
   async function saveName() {
     const name = firstName.trim();
     if (!name) {
+      errorFeedback();
       showToast({ message: 'Enter your name to continue', type: 'error' });
       return;
     }
@@ -83,6 +91,7 @@ export default function LoginScreen() {
     try {
       api.setToken(pendingToken);
       await api.updateProfile({ first_name: name });
+      successFeedback();
       await login(pendingToken);
     } catch {
       await login(pendingToken);
@@ -106,129 +115,141 @@ export default function LoginScreen() {
       >
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           {/* Header */}
-          <View style={styles.header}>
-            <Text style={styles.logo}>🔥</Text>
-            <Text style={styles.brand}>OG</Text>
-            <Text style={styles.tagline}>The original, delivered.</Text>
-          </View>
+          <FadeSlideIn fromY={16} duration={420}>
+            <View style={styles.header}>
+              <Text style={styles.logo}>🔥</Text>
+              <Text style={styles.brand}>OG</Text>
+              <Text style={styles.tagline}>The original, delivered.</Text>
+            </View>
+          </FadeSlideIn>
 
           {/* Card */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              {step === 'phone' ? 'Sign in' : step === 'otp' ? 'Enter OTP' : 'What\'s your name?'}
-            </Text>
-            <Text style={styles.cardSub}>
-              {step === 'phone'
-                ? 'Enter your phone number to continue'
-                : step === 'otp'
-                  ? `Code sent to +91 ${phone}`
-                  : 'So restaurants know who to serve 👋'}
-            </Text>
+          <FadeSlideIn delay={120}>
+            <Card elevation="lg" style={styles.card}>
+              <Text style={styles.cardTitle}>
+                {step === 'phone' ? 'Sign in' : step === 'otp' ? 'Enter OTP' : 'What\'s your name?'}
+              </Text>
+              <Text style={styles.cardSub}>
+                {step === 'phone'
+                  ? 'Enter your phone number to continue'
+                  : step === 'otp'
+                    ? `Code sent to +91 ${phone}`
+                    : 'So restaurants know who to serve 👋'}
+              </Text>
 
-            {step === 'name' ? (
-              <>
-                <TextInput
-                  style={styles.nameInput}
-                  value={firstName}
-                  onChangeText={setFirstName}
-                  placeholder="Your first name"
-                  placeholderTextColor={colors.textMuted}
-                  autoFocus
-                  autoCapitalize="words"
-                  returnKeyType="done"
-                  onSubmitEditing={saveName}
-                />
-                <Pressable
-                  style={[styles.btn, (!firstName.trim() || loading) && styles.btnDisabled]}
-                  onPress={saveName}
-                  disabled={!firstName.trim() || loading}
-                >
-                  <Text style={styles.btnText}>{loading ? 'Saving…' : 'Continue'}</Text>
-                </Pressable>
-              </>
-            ) : step === 'phone' ? (
-              <>
-                <View style={styles.phoneRow}>
-                  <View style={styles.countryCode}>
-                    <Text style={styles.countryCodeText}>🇮🇳 +91</Text>
-                  </View>
+              {step === 'name' ? (
+                <>
                   <TextInput
-                    style={styles.phoneInput}
-                    value={phone}
-                    onChangeText={setPhone}
-                    placeholder="98765 43210"
+                    style={styles.nameInput}
+                    value={firstName}
+                    onChangeText={setFirstName}
+                    placeholder="Your first name"
                     placeholderTextColor={colors.textMuted}
-                    keyboardType="phone-pad"
                     autoFocus
-                    maxLength={10}
+                    autoCapitalize="words"
+                    returnKeyType="done"
+                    onSubmitEditing={saveName}
                   />
-                </View>
-                {phone.length > 0 && !phoneValid && (
-                  <Text style={styles.validationHint}>Enter a 10-digit number</Text>
-                )}
-                <Pressable
-                  style={[styles.btn, (!phoneValid || loading) && styles.btnDisabled]}
-                  onPress={sendOtp}
-                  disabled={!phoneValid || loading}
-                >
-                  <Text style={styles.btnText}>{loading ? 'Sending…' : 'Send OTP'}</Text>
-                </Pressable>
-              </>
-            ) : (
-              <>
-                {devCode && (
-                  <View style={styles.devCodeBanner}>
-                    <Text style={styles.devCodeLabel}>Dev OTP  </Text>
-                    <Text style={styles.devCodeValue}>{devCode}</Text>
+                  <Button
+                    label="Continue"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    loading={loading}
+                    disabled={!firstName.trim() || loading}
+                    onPress={saveName}
+                  />
+                </>
+              ) : step === 'phone' ? (
+                <>
+                  <View style={styles.phoneRow}>
+                    <View style={styles.countryCode}>
+                      <Text style={styles.countryCodeText}>🇮🇳 +91</Text>
+                    </View>
+                    <TextInput
+                      style={styles.phoneInput}
+                      value={phone}
+                      onChangeText={setPhone}
+                      placeholder="98765 43210"
+                      placeholderTextColor={colors.textMuted}
+                      keyboardType="phone-pad"
+                      autoFocus
+                      maxLength={10}
+                    />
                   </View>
-                )}
-                <TextInput
-                  style={styles.otpInput}
-                  value={otp}
-                  onChangeText={setOtp}
-                  placeholder="• • • • • •"
-                  placeholderTextColor={colors.textMuted}
-                  keyboardType="number-pad"
-                  autoFocus
-                  maxLength={6}
-                  textAlign="center"
-                />
-                <Pressable
-                  style={[styles.btn, loading && styles.btnDisabled]}
-                  onPress={verifyOtp}
-                  disabled={loading}
-                >
-                  <Text style={styles.btnText}>{loading ? 'Verifying…' : 'Verify & Login'}</Text>
-                </Pressable>
-
-                {/* Resend row */}
-                <View style={styles.resendRow}>
-                  {resendIn > 0 ? (
-                    <Text style={styles.resendTimer}>Resend in {resendIn}s</Text>
-                  ) : (
-                    <Pressable onPress={sendOtp} disabled={loading}>
-                      <Text style={styles.resendLink}>Resend OTP</Text>
-                    </Pressable>
+                  {phone.length > 0 && !phoneValid && (
+                    <Text style={styles.validationHint}>Enter a 10-digit number</Text>
                   )}
-                  <Text style={styles.resendSep}>·</Text>
-                  <Pressable onPress={handleChangeNumber}>
-                    <Text style={styles.changeLinkText}>Change number</Text>
-                  </Pressable>
-                </View>
-              </>
-            )}
-          </View>
+                  <Button
+                    label="Send OTP"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    loading={loading}
+                    disabled={!phoneValid || loading}
+                    onPress={sendOtp}
+                  />
+                </>
+              ) : (
+                <>
+                  {devCode && (
+                    <View style={styles.devCodeBanner}>
+                      <Text style={styles.devCodeLabel}>Dev OTP  </Text>
+                      <Text style={styles.devCodeValue}>{devCode}</Text>
+                    </View>
+                  )}
+                  <TextInput
+                    style={styles.otpInput}
+                    value={otp}
+                    onChangeText={setOtp}
+                    placeholder="• • • • • •"
+                    placeholderTextColor={colors.textMuted}
+                    keyboardType="number-pad"
+                    autoFocus
+                    maxLength={6}
+                    textAlign="center"
+                  />
+                  <Button
+                    label="Verify & Login"
+                    variant="primary"
+                    size="lg"
+                    fullWidth
+                    loading={loading}
+                    disabled={loading}
+                    onPress={verifyOtp}
+                  />
 
-          <Text style={styles.legal}>
-            By continuing, you agree to our{' '}
-            <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>
-              Terms of Service
+                  {/* Resend row */}
+                  <View style={styles.resendRow}>
+                    {resendIn > 0 ? (
+                      <Text style={styles.resendTimer}>Resend in {resendIn}s</Text>
+                    ) : (
+                      <PressableScale haptic onPress={sendOtp} disabled={loading} hitSlop={8}>
+                        <Text style={styles.resendLink}>Resend OTP</Text>
+                      </PressableScale>
+                    )}
+                    <Text style={styles.resendSep}>·</Text>
+                    <PressableScale haptic onPress={handleChangeNumber} hitSlop={8}>
+                      <Text style={styles.changeLinkText}>Change number</Text>
+                    </PressableScale>
+                  </View>
+                </>
+              )}
+            </Card>
+          </FadeSlideIn>
+
+          <FadeSlideIn delay={220}>
+            <Text style={styles.legal}>
+              By continuing, you agree to our{' '}
+              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>
+                Terms of Service
+              </Text>
+              {' '}and{' '}
+              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>
+                Privacy Policy
+              </Text>
             </Text>
-            {' '}and{' '}
-            <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>
-              Privacy Policy
-            </Text>
-          </Text>
+          </FadeSlideIn>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -242,18 +263,16 @@ const styles = StyleSheet.create({
 
   header: { alignItems: 'center', gap: spacing.sm },
   logo: { fontSize: 52 },
-  brand: { fontSize: 34, fontWeight: '900', color: colors.primary, letterSpacing: -0.5 },
+  brand: { fontSize: 34, fontWeight: fontWeights.black, color: colors.primary, letterSpacing: letterSpacing.tight },
   tagline: { ...typography.base, color: colors.textSub },
 
   card: {
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
     padding: spacing.xxl,
-    borderWidth: 1,
-    borderColor: colors.border,
     gap: spacing.lg,
   },
-  cardTitle: { fontSize: 22, fontWeight: '800', color: colors.text },
+  cardTitle: { fontSize: 22, fontWeight: fontWeights.heavy, color: colors.text, letterSpacing: letterSpacing.snug },
   cardSub: { ...typography.sm, color: colors.textSub, marginTop: -spacing.sm },
 
   phoneRow: { flexDirection: 'row', gap: spacing.sm },
@@ -265,7 +284,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     justifyContent: 'center',
   },
-  countryCodeText: { color: colors.text, fontWeight: '600', fontSize: 15 },
+  countryCodeText: { color: colors.text, fontWeight: fontWeights.semibold, fontSize: 15 },
   phoneInput: {
     flex: 1,
     backgroundColor: colors.card,
@@ -276,7 +295,7 @@ const styles = StyleSheet.create({
     paddingVertical: Platform.OS === 'ios' ? spacing.md : spacing.sm,
     fontSize: 16,
     color: colors.text,
-    fontWeight: '600',
+    fontWeight: fontWeights.semibold,
   },
   validationHint: { fontSize: 12, color: colors.error, marginTop: -spacing.sm },
   nameInput: {
@@ -288,7 +307,7 @@ const styles = StyleSheet.create({
     paddingVertical: Platform.OS === 'ios' ? spacing.md : spacing.sm,
     fontSize: 16,
     color: colors.text,
-    fontWeight: '600',
+    fontWeight: fontWeights.semibold,
   },
 
   otpInput: {
@@ -298,19 +317,10 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
     paddingVertical: spacing.lg,
     fontSize: 24,
-    fontWeight: '800',
+    fontWeight: fontWeights.heavy,
     color: colors.text,
     letterSpacing: 8,
   },
-
-  btn: {
-    backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: spacing.lg,
-    alignItems: 'center',
-  },
-  btnDisabled: { opacity: 0.5 },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 16 },
 
   resendRow: {
     flexDirection: 'row',
@@ -320,24 +330,27 @@ const styles = StyleSheet.create({
     marginTop: -spacing.xs,
   },
   resendTimer: { ...typography.sm, color: colors.textMuted },
-  resendLink: { ...typography.sm, color: colors.primary, fontWeight: '700' },
+  resendLink: { ...typography.sm, color: colors.primary, fontWeight: fontWeights.bold },
   resendSep: { color: colors.textMuted },
-  changeLinkText: { ...typography.sm, color: colors.primary, fontWeight: '700' },
+  changeLinkText: { ...typography.sm, color: colors.primary, fontWeight: fontWeights.bold },
 
   legal: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18 },
-  legalLink: { color: colors.primary, fontWeight: '600' },
+  legalLink: { color: colors.primary, fontWeight: fontWeights.semibold },
 
   devCodeBanner: {
-    backgroundColor: '#1c1400',
+    backgroundColor: colors.goldTint,
     borderRadius: radius.sm,
     borderWidth: 1,
-    borderColor: '#d97706',
+    borderColor: colors.primaryDark,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
   },
-  devCodeLabel: { fontSize: 11, fontWeight: '700', color: '#d97706', textTransform: 'uppercase', letterSpacing: 0.5 },
-  devCodeValue: { fontSize: 22, fontWeight: '900', color: '#fbbf24', letterSpacing: 6 },
+  devCodeLabel: {
+    fontSize: 11, fontWeight: fontWeights.bold, color: colors.primaryDark,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wide,
+  },
+  devCodeValue: { fontSize: 22, fontWeight: fontWeights.black, color: colors.goldStart, letterSpacing: 6 },
 });

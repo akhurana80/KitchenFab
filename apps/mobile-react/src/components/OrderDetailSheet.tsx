@@ -12,33 +12,18 @@ import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
 import { OrderSummary } from "../types";
 import { formatCurrency, timeAgo, titleCase } from "../utils";
+import { colors, radius, alpha } from "../theme";
+import { Badge, Button, Card, FadeSlideIn, SectionLabel, statusMeta } from "./ui";
+import { haptics } from "../utils/haptics";
 
-const BG     = "#0A0A0A";
-const CARD   = "#141414";
-const BORDER = "#1E1E1E";
-const TEXT   = "#FFFFFF";
-const TEXT2  = "#8E8E93";
-const TEXT3  = "#3A3A3C";
-const GREEN  = "#34C759";
-const AMBER  = "#FF9F0A";
-const RED    = "#FF3B30";
-const BLUE   = "#0A84FF";
-const PURPLE = "#BF5AF2";
-
-const STATUS_COLORS: Record<string, string> = {
-  created:         AMBER,
-  accepted:        BLUE,
-  preparing:       PURPLE,
-  ready:           GREEN,
-  picked_up:       BLUE,
-  out_for_delivery: GREEN,
-  delivered:       GREEN,
-  completed:       GREEN,
-  table_confirmed: BLUE,
-  deposit_paid:    PURPLE,
-  dine_in_arrived: GREEN,
-  cancelled:       RED,
-};
+const TEXT   = colors.text;
+const TEXT2  = colors.sub;
+const TEXT3  = colors.borderStrong;
+const GREEN  = colors.success;
+const AMBER  = colors.pending;
+const RED    = colors.danger;
+const BLUE   = colors.info;
+const PURPLE = colors.purple;
 
 const ORDER_TYPE_META: Record<string, { icon: string; label: string; color: string }> = {
   delivery:      { icon: "🛵", label: "Delivery",  color: AMBER },
@@ -69,7 +54,6 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
       .finally(() => setLoading(false));
   }, [orderId, token]);
 
-  const statusColor = (s: string) => STATUS_COLORS[s] ?? TEXT3;
   const typeMeta = order?.order_type
     ? (ORDER_TYPE_META[order.order_type] ?? { icon: "📦", label: titleCase(order.order_type ?? ""), color: TEXT3 })
     : hint?.order_type
@@ -80,47 +64,44 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
   const displayTotal  = order?.total_paise ?? hint?.total_paise;
   const displayId     = orderId ? `#${orderId.slice(-8).toUpperCase()}` : "";
 
+  const handleClose = () => { haptics.light(); onClose(); };
+
   return (
     <Modal visible={!!orderId} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      <Pressable style={styles.backdrop} onPress={handleClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
+          {/* Grabber handle */}
           <View style={styles.handle} />
 
           {/* Header */}
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                <Text style={styles.orderId}>{displayId}</Text>
-                {order?.customer_name && order?.order_type !== "delivery" && (
-                  <View style={styles.customerNamePill}>
-                    <Text style={styles.customerNamePillText}>👤 {order.customer_name}</Text>
-                  </View>
+          <FadeSlideIn index={0} stagger={50}>
+            <View style={styles.header}>
+              <View style={{ flex: 1 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                  <Text style={styles.orderId}>{displayId}</Text>
+                  {order?.customer_name && order?.order_type !== "delivery" && (
+                    <Badge label={`👤 ${order.customer_name}`} color={BLUE} />
+                  )}
+                </View>
+                {typeMeta && (
+                  <Text style={styles.orderTypeLine}>
+                    {typeMeta.icon} {typeMeta.label}
+                    {order?.table_number ? ` · Table ${order.table_number}` : ""}
+                    {order?.party_size ? ` · ${order.party_size} guests` : ""}
+                    {order?.scheduled_at
+                      ? ` · ${new Date(order.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}`
+                      : ""}
+                  </Text>
                 )}
               </View>
-              {typeMeta && (
-                <Text style={styles.orderTypeLine}>
-                  {typeMeta.icon} {typeMeta.label}
-                  {order?.table_number ? ` · Table ${order.table_number}` : ""}
-                  {order?.party_size ? ` · ${order.party_size} guests` : ""}
-                  {order?.scheduled_at
-                    ? ` · ${new Date(order.scheduled_at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}`
-                    : ""}
-                </Text>
-              )}
+              <View style={styles.headerRight}>
+                {displayStatus && <Badge status={displayStatus} size="md" dot />}
+                <Pressable onPress={handleClose} hitSlop={16} style={styles.closeBtn}>
+                  <Text style={styles.closeText}>✕</Text>
+                </Pressable>
+              </View>
             </View>
-            <View style={styles.headerRight}>
-              {displayStatus && (
-                <View style={[styles.statusPill, { backgroundColor: statusColor(displayStatus) + "20", borderColor: statusColor(displayStatus) + "60" }]}>
-                  <Text style={[styles.statusPillText, { color: statusColor(displayStatus) }]}>
-                    {titleCase(displayStatus.replace(/_/g, " "))}
-                  </Text>
-                </View>
-              )}
-              <Pressable onPress={onClose} hitSlop={16} style={styles.closeBtn}>
-                <Text style={styles.closeText}>✕</Text>
-              </Pressable>
-            </View>
-          </View>
+          </FadeSlideIn>
 
           {/* Hint restaurant name while loading */}
           {hint?.restaurant_name && (
@@ -144,23 +125,25 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
             <ScrollView style={styles.scroll} showsVerticalScrollIndicator={false}>
               {/* Items */}
               {order.items && order.items.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>ITEMS</Text>
-                  <View style={styles.card}>
-                    {order.items.map((item, i) => (
-                      <View
-                        key={i}
-                        style={[styles.itemRow, i < order.items.length - 1 && styles.itemRowBorder]}
-                      >
-                        <Text style={styles.itemQty}>{item.quantity}×</Text>
-                        <Text style={styles.itemName}>{item.name}</Text>
-                        <Text style={styles.itemPrice}>
-                          {formatCurrency(item.price_paise * item.quantity)}
-                        </Text>
-                      </View>
-                    ))}
+                <FadeSlideIn index={1} stagger={50}>
+                  <View style={styles.section}>
+                    <SectionLabel line>Items</SectionLabel>
+                    <Card elevated={false} unpadded style={styles.card}>
+                      {order.items.map((item, i) => (
+                        <View
+                          key={i}
+                          style={[styles.itemRow, i < order.items.length - 1 && styles.itemRowBorder]}
+                        >
+                          <Text style={styles.itemQty}>{item.quantity}×</Text>
+                          <Text style={styles.itemName}>{item.name}</Text>
+                          <Text style={styles.itemPrice}>
+                            {formatCurrency(item.price_paise * item.quantity)}
+                          </Text>
+                        </View>
+                      ))}
+                    </Card>
                   </View>
-                </View>
+                </FadeSlideIn>
               )}
 
               {order.items && order.items.length === 0 && (
@@ -168,109 +151,128 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
               )}
 
               {/* Total */}
-              <View style={styles.totalRow}>
-                {order.discount_paise && order.discount_paise > 0 ? (
-                  <>
+              <FadeSlideIn index={2} stagger={50}>
+                <View style={styles.totalRow}>
+                  {order.discount_paise && order.discount_paise > 0 ? (
+                    <>
+                      <View style={styles.totalSubRow}>
+                        <Text style={styles.totalSubLabel}>Subtotal</Text>
+                        <Text style={styles.totalSubValue}>{formatCurrency(order.total_paise)}</Text>
+                      </View>
+                      <View style={styles.totalSubRow}>
+                        <Text style={[styles.totalSubLabel, { color: GREEN }]}>Discount</Text>
+                        <Text style={[styles.totalSubValue, { color: GREEN }]}>−{formatCurrency(order.discount_paise)}</Text>
+                      </View>
+                      <View style={[styles.totalSubRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.border }]}>
+                        <Text style={styles.grandTotalLabel}>Total</Text>
+                        <Text style={styles.grandTotalValue}>{formatCurrency(order.final_paise ?? order.total_paise)}</Text>
+                      </View>
+                    </>
+                  ) : (
                     <View style={styles.totalSubRow}>
-                      <Text style={styles.totalSubLabel}>Subtotal</Text>
-                      <Text style={styles.totalSubValue}>{formatCurrency(order.total_paise)}</Text>
-                    </View>
-                    <View style={styles.totalSubRow}>
-                      <Text style={[styles.totalSubLabel, { color: GREEN }]}>Discount</Text>
-                      <Text style={[styles.totalSubValue, { color: GREEN }]}>−{formatCurrency(order.discount_paise)}</Text>
-                    </View>
-                    <View style={[styles.totalSubRow, { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: BORDER }]}>
                       <Text style={styles.grandTotalLabel}>Total</Text>
-                      <Text style={styles.grandTotalValue}>{formatCurrency(order.final_paise ?? order.total_paise)}</Text>
+                      <Text style={styles.grandTotalValue}>{formatCurrency(displayTotal ?? 0)}</Text>
                     </View>
-                  </>
-                ) : (
-                  <View style={styles.totalSubRow}>
-                    <Text style={styles.grandTotalLabel}>Total</Text>
-                    <Text style={styles.grandTotalValue}>{formatCurrency(displayTotal ?? 0)}</Text>
-                  </View>
-                )}
-              </View>
+                  )}
+                </View>
+              </FadeSlideIn>
 
               {/* Timeline */}
               {order.history && order.history.length > 0 && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>STATUS TIMELINE</Text>
-                  <View style={styles.card}>
-                    {[...order.history].reverse().map((h, i) => {
-                      const color = statusColor(h.status);
-                      return (
-                        <View key={i} style={[styles.timelineRow, i < order.history.length - 1 && styles.itemRowBorder]}>
-                          <View style={[styles.timelineDot, { backgroundColor: color }]} />
-                          <View style={styles.timelineInfo}>
-                            <Text style={[styles.timelineStatus, { color }]}>
-                              {titleCase(h.status.replace(/_/g, " "))}
-                            </Text>
-                            {h.note ? <Text style={styles.timelineNote}>{h.note}</Text> : null}
+                <FadeSlideIn index={3} stagger={50}>
+                  <View style={styles.section}>
+                    <SectionLabel line>Status Timeline</SectionLabel>
+                    <Card elevated={false} unpadded style={styles.card}>
+                      {[...order.history].reverse().map((h, i) => {
+                        const color = statusMeta(h.status).color;
+                        return (
+                          <View key={i} style={[styles.timelineRow, i < order.history.length - 1 && styles.itemRowBorder]}>
+                            <View style={[styles.timelineDot, { backgroundColor: color, ...{ shadowColor: color, shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } } }]} />
+                            <View style={styles.timelineInfo}>
+                              <Text style={[styles.timelineStatus, { color }]}>
+                                {titleCase(h.status.replace(/_/g, " "))}
+                              </Text>
+                              {h.note ? <Text style={styles.timelineNote}>{h.note}</Text> : null}
+                            </View>
+                            <Text style={styles.timelineTime}>{timeAgo(h.created_at)}</Text>
                           </View>
-                          <Text style={styles.timelineTime}>{timeAgo(h.created_at)}</Text>
-                        </View>
-                      );
-                    })}
+                        );
+                      })}
+                    </Card>
                   </View>
-                </View>
+                </FadeSlideIn>
               )}
 
               {/* Customer info — for in-person orders */}
               {order.order_type !== "delivery" && (order.customer_name || order.customer_phone || order.table_number) && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>CUSTOMER</Text>
-                  <View style={styles.card}>
-                    {order.customer_name && (
-                      <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Name</Text>
-                        <Text style={styles.infoValue}>{order.customer_name}</Text>
-                      </View>
-                    )}
-                    {order.customer_phone && (
-                      <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Phone</Text>
-                        <Text style={styles.infoValue}>{order.customer_phone}</Text>
-                      </View>
-                    )}
-                    {order.table_number && (
-                      <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Table</Text>
-                        <Text style={[styles.infoValue, { color: AMBER, fontWeight: "800" }]}>{order.table_number}</Text>
-                      </View>
-                    )}
+                <FadeSlideIn index={4} stagger={50}>
+                  <View style={styles.section}>
+                    <SectionLabel line>Customer</SectionLabel>
+                    <Card elevated={false} unpadded style={styles.card}>
+                      {order.customer_name && (
+                        <View style={styles.infoRow}>
+                          <Text style={styles.infoLabel}>Name</Text>
+                          <Text style={styles.infoValue}>{order.customer_name}</Text>
+                        </View>
+                      )}
+                      {order.customer_phone && (
+                        <View style={styles.infoRow}>
+                          <Text style={styles.infoLabel}>Phone</Text>
+                          <Text style={styles.infoValue}>{order.customer_phone}</Text>
+                        </View>
+                      )}
+                      {order.table_number && (
+                        <View style={styles.infoRow}>
+                          <Text style={styles.infoLabel}>Table</Text>
+                          <Text style={[styles.infoValue, { color: AMBER, fontWeight: "800" }]}>{order.table_number}</Text>
+                        </View>
+                      )}
+                    </Card>
                   </View>
-                </View>
+                </FadeSlideIn>
               )}
 
               {/* Delivery info */}
               {order.delivery_address && order.order_type === "delivery" && (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>DELIVERY</Text>
-                  <View style={styles.card}>
-                    <View style={styles.infoRow}>
-                      <Text style={styles.infoLabel}>Address</Text>
-                      <Text style={styles.infoValue}>{order.delivery_address}</Text>
-                    </View>
-                    {order.driver_phone && (
+                <FadeSlideIn index={5} stagger={50}>
+                  <View style={styles.section}>
+                    <SectionLabel line>Delivery</SectionLabel>
+                    <Card elevated={false} unpadded style={styles.card}>
                       <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>Driver</Text>
-                        <Text style={styles.infoValue}>{order.driver_phone}</Text>
+                        <Text style={styles.infoLabel}>Address</Text>
+                        <Text style={styles.infoValue}>{order.delivery_address}</Text>
                       </View>
-                    )}
-                    {order.estimated_delivery_at && (
-                      <View style={styles.infoRow}>
-                        <Text style={styles.infoLabel}>ETA</Text>
-                        <Text style={styles.infoValue}>
-                          {new Date(order.estimated_delivery_at).toLocaleTimeString("en-IN", {
-                            hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata"
-                          })}
-                        </Text>
-                      </View>
-                    )}
+                      {order.driver_phone && (
+                        <View style={styles.infoRow}>
+                          <Text style={styles.infoLabel}>Driver</Text>
+                          <Text style={styles.infoValue}>{order.driver_phone}</Text>
+                        </View>
+                      )}
+                      {order.estimated_delivery_at && (
+                        <View style={styles.infoRow}>
+                          <Text style={styles.infoLabel}>ETA</Text>
+                          <Text style={styles.infoValue}>
+                            {new Date(order.estimated_delivery_at).toLocaleTimeString("en-IN", {
+                              hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata"
+                            })}
+                          </Text>
+                        </View>
+                      )}
+                    </Card>
                   </View>
-                </View>
+                </FadeSlideIn>
               )}
+
+              <FadeSlideIn index={6} stagger={50}>
+                <Button
+                  title="Done"
+                  variant="secondary"
+                  haptic="light"
+                  onPress={onClose}
+                  style={{ width: "100%" }}
+                  textStyle={{ color: TEXT2 }}
+                />
+              </FadeSlideIn>
 
               <View style={{ height: 32 }} />
             </ScrollView>
@@ -284,22 +286,24 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.7)",
+    backgroundColor: colors.backdrop,
     justifyContent: "flex-end",
   },
   sheet: {
-    backgroundColor: CARD,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
     maxHeight: "85%",
     minHeight: 200,
-    paddingTop: 12,
+    paddingTop: 10,
   },
   handle: {
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: "#333",
+    backgroundColor: colors.borderStrong,
     alignSelf: "center",
     marginBottom: 16,
   },
@@ -312,20 +316,7 @@ const styles = StyleSheet.create({
   },
   orderId: { color: TEXT, fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
   orderTypeLine: { color: TEXT2, fontSize: 13, marginTop: 3 },
-  customerNamePill: {
-    backgroundColor: BLUE + "20", borderRadius: 8,
-    paddingHorizontal: 8, paddingVertical: 3,
-    borderWidth: 1, borderColor: BLUE + "50",
-  },
-  customerNamePillText: { color: BLUE, fontSize: 12, fontWeight: "700" },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 10 },
-  statusPill: {
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderWidth: 1,
-  },
-  statusPillText: { fontSize: 11, fontWeight: "700" },
   closeBtn: { padding: 4 },
   closeText: { color: TEXT2, fontSize: 16 },
 
@@ -338,20 +329,8 @@ const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 20 },
 
   section: { marginBottom: 16 },
-  sectionLabel: {
-    color: TEXT3,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 1.5,
-    textTransform: "uppercase",
-    marginBottom: 8,
-    marginTop: 8,
-  },
   card: {
-    backgroundColor: BG,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: BORDER,
+    backgroundColor: colors.bg,
     overflow: "hidden",
   },
 
@@ -362,19 +341,19 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     gap: 10,
   },
-  itemRowBorder: { borderBottomWidth: 1, borderBottomColor: BORDER },
-  itemQty: { color: TEXT3, fontSize: 13, fontWeight: "700", width: 24, textAlign: "right" },
+  itemRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  itemQty: { color: TEXT3, fontSize: 13, fontWeight: "700", width: 24, textAlign: "right", fontVariant: ["tabular-nums"] },
   itemName: { flex: 1, color: TEXT, fontSize: 14 },
-  itemPrice: { color: TEXT2, fontSize: 13, fontWeight: "600" },
+  itemPrice: { color: TEXT2, fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
 
   emptyItems: { color: TEXT3, fontSize: 13, textAlign: "center", paddingVertical: 20 },
 
   totalRow: { marginBottom: 16 },
   totalSubRow: { flexDirection: "row", justifyContent: "space-between", marginBottom: 4, paddingHorizontal: 4 },
   totalSubLabel: { color: TEXT2, fontSize: 13 },
-  totalSubValue: { color: TEXT2, fontSize: 13 },
+  totalSubValue: { color: TEXT2, fontSize: 13, fontVariant: ["tabular-nums"] },
   grandTotalLabel: { color: TEXT, fontSize: 16, fontWeight: "700" },
-  grandTotalValue: { color: GREEN, fontSize: 18, fontWeight: "800" },
+  grandTotalValue: { color: GREEN, fontSize: 18, fontWeight: "800", fontVariant: ["tabular-nums"] },
 
   timelineRow: {
     flexDirection: "row",
@@ -395,7 +374,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: BORDER,
+    borderBottomColor: colors.border,
     gap: 12,
   },
   infoLabel: { color: TEXT2, fontSize: 13 },

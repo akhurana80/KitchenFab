@@ -9,8 +9,9 @@ import { api } from '../../api';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
-import { successFeedback } from '../../utils/haptics';
-import { colors, radius, spacing, typography } from '../../theme';
+import { errorFeedback, selectionTap, successFeedback } from '../../utils/haptics';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
+import { Badge, Button, Card, Celebration, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
 import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
@@ -76,6 +77,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   );
   const [loading, setLoading] = useState(false);
   const [confirmation, setConfirmation] = useState<{ orderId: string; isDineIn: boolean; isPickup: boolean } | null>(null);
+  const [celebrationDone, setCelebrationDone] = useState(false);
 
   useEffect(() => {
     if (!confirmation) return;
@@ -142,10 +144,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     if (!coupon.trim()) return;
     // Coupon validation happens server-side on order creation; here we just mark it staged
     setCouponApplied(true);
+    successFeedback();
     showToast({ message: `Coupon "${coupon.trim()}" will be applied`, type: 'success' });
   }
 
   function clearCoupon() {
+    selectionTap();
     setCoupon('');
     setCouponApplied(false);
     clearCouponCode();
@@ -153,10 +157,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
   async function placeOrder() {
     if (!isPickup && !isDineIn && !isQuickDineIn && !address.trim()) {
+      errorFeedback();
       showToast({ message: 'Enter your delivery address', type: 'error' });
       return;
     }
     if (isDineIn && selectedDate !== 'asap' && !selectedTime) {
+      errorFeedback();
       showToast({ message: 'Select a time slot to continue', type: 'error' });
       return;
     }
@@ -234,8 +240,10 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         return;
       }
 
+      setCelebrationDone(false);
       setConfirmation({ orderId: order.id, isDineIn, isPickup });
     } catch (e) {
+      errorFeedback();
       showToast({ message: e instanceof Error ? e.message : 'Could not place order', type: 'error' });
     } finally {
       setLoading(false);
@@ -245,12 +253,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   if (items.length === 0) {
     return (
       <View style={styles.empty}>
-        <Text style={styles.emptyIcon}>🛒</Text>
-        <Text style={styles.emptyTitle}>Your cart is empty</Text>
-        <Text style={styles.emptySub}>Add items from a restaurant to get started</Text>
-        <Pressable style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Text style={styles.backBtnText}>Browse Restaurants</Text>
-        </Pressable>
+        <EmptyState
+          icon="🛒"
+          title="Your cart is empty"
+          subtitle="Add items from a restaurant to get started"
+          cta={{ label: 'Browse Restaurants', onPress: () => navigation.goBack() }}
+        />
       </View>
     );
   }
@@ -260,231 +268,258 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
         {/* Restaurant header + mode indicator inline */}
-        <View style={styles.restaurantRow}>
-          <View style={styles.restaurantBadge}>
-            <Text style={styles.restaurantIcon}>🏪</Text>
-            <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
+        <FadeSlideIn>
+          <View style={styles.restaurantRow}>
+            <View style={styles.restaurantBadge}>
+              <Text style={styles.restaurantIcon}>🏪</Text>
+              <Text style={styles.restaurantName} numberOfLines={1}>{restaurantName}</Text>
+            </View>
+            <PressableScale
+              style={[styles.modePill, { borderColor: modeMeta[orderMode].color, backgroundColor: modeMeta[orderMode].faded }]}
+              onPress={() => { selectionTap(); setModePicker(true); }}
+            >
+              <Ionicons name={modeMeta[orderMode].icon} size={13} color={modeMeta[orderMode].color} />
+              <Text style={[styles.modePillText, { color: modeMeta[orderMode].color }]}>
+                {modeMeta[orderMode].label}
+              </Text>
+              <Text style={styles.modePillChange}>Change</Text>
+            </PressableScale>
           </View>
-          <View style={[styles.modePill,
-            isPickup ? styles.modePillPickup : (isDineIn || isQuickDineIn) ? styles.modePillDineIn : styles.modePillDelivery
-          ]}>
-            <Ionicons
-              name={isPickup ? 'storefront' : isDineIn ? 'restaurant' : isQuickDineIn ? 'flash' : 'bicycle'}
-              size={13}
-              color={isPickup ? colors.success : (isDineIn || isQuickDineIn) ? colors.info : colors.primary}
-            />
-            <Text style={[styles.modePillText,
-              isPickup ? styles.modePillTextPickup : (isDineIn || isQuickDineIn) ? styles.modePillTextDineIn : styles.modePillTextDelivery
-            ]}>
-              {isPickup ? 'Pickup' : isDineIn ? 'Dine-In' : isQuickDineIn ? 'Instant Table' : 'Delivery'}
-            </Text>
-            <Text style={styles.modePillChange} onPress={() => setModePicker(true)}>Change</Text>
-          </View>
-        </View>
+        </FadeSlideIn>
 
         {/* Cart items */}
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Your Order</Text>
-          {items.map(line => (
-            <View key={line.menuItemId} style={styles.cartLine}>
-              <View style={[styles.vegDot, { borderColor: line.isVeg ? colors.success : colors.error }]}>
-                <View style={[styles.vegInner, { backgroundColor: line.isVeg ? colors.success : colors.error }]} />
+        <FadeSlideIn delay={60}>
+          <Card elevation="sm" style={styles.cardGap}>
+            <Text style={styles.sectionLabel}>Your Order</Text>
+            {items.map(line => (
+              <View key={line.menuItemId} style={styles.cartLine}>
+                <View style={[styles.vegDot, { borderColor: line.isVeg ? colors.success : colors.error }]}>
+                  <View style={[styles.vegInner, { backgroundColor: line.isVeg ? colors.success : colors.error }]} />
+                </View>
+                <Text style={styles.lineName} numberOfLines={1}>{line.name}</Text>
+                <Text style={styles.lineQty}>×{line.quantity}</Text>
+                <Text style={styles.linePrice}>{formatCurrency(line.pricePaise * line.quantity)}</Text>
               </View>
-              <Text style={styles.lineName} numberOfLines={1}>{line.name}</Text>
-              <Text style={styles.lineQty}>×{line.quantity}</Text>
-              <Text style={styles.linePrice}>{formatCurrency(line.pricePaise * line.quantity)}</Text>
-            </View>
-          ))}
-        </View>
+            ))}
+          </Card>
+        </FadeSlideIn>
 
         {/* Dine-In party size picker */}
         {isDineIn && (
-          <View style={styles.card}>
-            <Text style={styles.sectionLabel}>Party Size</Text>
-            <View style={styles.partySizeRow}>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-                <Pressable
-                  key={n}
-                  style={[styles.partySizeBtn, partySize === n && styles.partySizeBtnActive]}
-                  onPress={() => setPartySize(n)}
-                >
-                  <Text style={[styles.partySizeBtnText, partySize === n && styles.partySizeBtnTextActive]}>{n}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text style={styles.partySizeHint}>Number of guests (including yourself)</Text>
-          </View>
+          <FadeSlideIn delay={120}>
+            <Card elevation="sm" style={styles.cardGap}>
+              <Text style={styles.sectionLabel}>Party Size</Text>
+              <View style={styles.partySizeRow}>
+                {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
+                  <PressableScale
+                    key={n}
+                    scaleTo={0.92}
+                    style={[styles.partySizeBtn, partySize === n && styles.partySizeBtnActive]}
+                    onPress={() => { selectionTap(); setPartySize(n); }}
+                  >
+                    <Text style={[styles.partySizeBtnText, partySize === n && styles.partySizeBtnTextActive]}>{n}</Text>
+                  </PressableScale>
+                ))}
+              </View>
+              <Text style={styles.partySizeHint}>Number of guests (including yourself)</Text>
+            </Card>
+          </FadeSlideIn>
         )}
 
         {/* Dine-In date & time slot picker */}
         {isDineIn && (
-          <View style={styles.card}>
-            <Text style={styles.sectionLabel}>Select Date & Time</Text>
-            {/* Date chips */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.dateScrollView}
-              contentContainerStyle={styles.dateRow}
-            >
-              {dateSlots.map(slot => (
-                <Pressable
-                  key={slot.key}
-                  style={[styles.dateChip, selectedDate === slot.key && styles.dateChipActive]}
-                  onPress={() => { setSelectedDate(slot.key); setSelectedTime(null); }}
-                >
-                  <Text style={[styles.dateChipText, selectedDate === slot.key && styles.dateChipTextActive]}>{slot.label}</Text>
-                  {slot.sub ? (
-                    <Text style={[styles.dateChipSub, selectedDate === slot.key && styles.dateChipSubActive]}>{slot.sub}</Text>
-                  ) : null}
-                </Pressable>
-              ))}
-            </ScrollView>
-            {/* Time chips */}
-            {selectedDate === 'asap' ? (
-              <Text style={styles.asapHint}>Restaurant will seat you as soon as possible. Select a specific date above to pre-book a time.</Text>
-            ) : timeSlots.length === 0 ? (
-              <Text style={styles.noSlotsText}>No available slots for this date</Text>
-            ) : (
-              <View style={styles.timeGrid}>
-                {timeSlots.map(slot => (
-                  <Pressable
-                    key={slot}
-                    style={[styles.timeSlot, selectedTime === slot && styles.timeSlotActive]}
-                    onPress={() => setSelectedTime(slot)}
+          <FadeSlideIn delay={180}>
+            <Card elevation="sm" style={styles.cardGap}>
+              <Text style={styles.sectionLabel}>Select Date & Time</Text>
+              {/* Date chips */}
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.dateScrollView}
+                contentContainerStyle={styles.dateRow}
+              >
+                {dateSlots.map(slot => (
+                  <PressableScale
+                    key={slot.key}
+                    style={[styles.dateChip, selectedDate === slot.key && styles.dateChipActive]}
+                    onPress={() => { selectionTap(); setSelectedDate(slot.key); setSelectedTime(null); }}
                   >
-                    <Text style={[styles.timeSlotText, selectedTime === slot && styles.timeSlotTextActive]}>{slot}</Text>
-                  </Pressable>
+                    <Text style={[styles.dateChipText, selectedDate === slot.key && styles.dateChipTextActive]}>{slot.label}</Text>
+                    {slot.sub ? (
+                      <Text style={[styles.dateChipSub, selectedDate === slot.key && styles.dateChipSubActive]}>{slot.sub}</Text>
+                    ) : null}
+                  </PressableScale>
                 ))}
-              </View>
-            )}
-          </View>
+              </ScrollView>
+              {/* Time chips */}
+              {selectedDate === 'asap' ? (
+                <Text style={styles.asapHint}>Restaurant will seat you as soon as possible. Select a specific date above to pre-book a time.</Text>
+              ) : timeSlots.length === 0 ? (
+                <Text style={styles.noSlotsText}>No available slots for this date</Text>
+              ) : (
+                <View style={styles.timeGrid}>
+                  {timeSlots.map(slot => (
+                    <PressableScale
+                      key={slot}
+                      style={[styles.timeSlot, selectedTime === slot && styles.timeSlotActive]}
+                      onPress={() => { selectionTap(); setSelectedTime(slot); }}
+                    >
+                      <Text style={[styles.timeSlotText, selectedTime === slot && styles.timeSlotTextActive]}>{slot}</Text>
+                    </PressableScale>
+                  ))}
+                </View>
+              )}
+            </Card>
+          </FadeSlideIn>
         )}
 
         {/* Pricing */}
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Bill Details</Text>
-          <PricingRow label="Subtotal" value={totalPaise} />
-          <PricingRow label="Delivery fee" value={deliveryFee} free={deliveryFee === 0 && totalPaise > 0} />
-          <PricingRow label="GST (5%)" value={taxPaise} />
-          {platformFee > 0 && <PricingRow label="Platform fee" value={platformFee} />}
-          {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
-          <View style={styles.divider} />
-          <PricingRow label="Total" value={grandTotal} bold />
-          {isDineIn && (
-            <>
-              <View style={styles.divider} />
-              <PricingRow label="Deposit now (50%)" value={depositPaise} note="Paid after restaurant confirms" />
-              <PricingRow label="Remaining (50%)" value={grandTotal - depositPaise} note="Paid when bill is sent" />
-            </>
-          )}
-        </View>
+        <FadeSlideIn delay={120}>
+          <Card elevation="sm" style={styles.cardGap}>
+            <Text style={styles.sectionLabel}>Bill Details</Text>
+            <PricingRow label="Subtotal" value={totalPaise} />
+            <PricingRow label="Delivery fee" value={deliveryFee} free={deliveryFee === 0 && totalPaise > 0} />
+            <PricingRow label="GST (5%)" value={taxPaise} />
+            {platformFee > 0 && <PricingRow label="Platform fee" value={platformFee} />}
+            {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
+            <View style={styles.divider} />
+            <PricingRow label="Total" value={grandTotal} bold />
+            {grandTotal >= 1000 && (
+              <View style={styles.pointsRow}>
+                <Ionicons name="star" size={12} color={colors.primary} />
+                <Text style={styles.pointsText}>
+                  You'll earn ~{Math.floor(grandTotal / 1000)} pts on this order
+                </Text>
+              </View>
+            )}
+            {isDineIn && (
+              <>
+                <View style={styles.divider} />
+                <PricingRow label="Deposit now (50%)" value={depositPaise} note="Paid after restaurant confirms" />
+                <PricingRow label="Remaining (50%)" value={grandTotal - depositPaise} note="Paid when bill is sent" />
+              </>
+            )}
+          </Card>
+        </FadeSlideIn>
 
         {/* Delivery address (delivery only) */}
         {!isPickup && !isDineIn && (
-          <View style={styles.card}>
-            <Text style={styles.sectionLabel}>Delivery Address</Text>
-            <TextInput
-              style={styles.input}
-              value={address}
-              onChangeText={setAddress}
-              placeholder="Enter your full delivery address"
-              placeholderTextColor={colors.textMuted}
-              multiline
-              numberOfLines={3}
-              textAlignVertical="top"
-            />
-          </View>
+          <FadeSlideIn delay={180}>
+            <Card elevation="sm" style={styles.cardGap}>
+              <Text style={styles.sectionLabel}>Delivery Address</Text>
+              <TextInput
+                style={styles.input}
+                value={address}
+                onChangeText={setAddress}
+                placeholder="Enter your full delivery address"
+                placeholderTextColor={colors.textMuted}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+              />
+            </Card>
+          </FadeSlideIn>
         )}
 
         {/* Special instructions */}
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Special Instructions</Text>
-          <TextInput
-            style={[styles.input, { minHeight: 60 }]}
-            value={notes}
-            onChangeText={setNotes}
-            placeholder="E.g. no onions, extra spicy, ring bell… (optional)"
-            placeholderTextColor={colors.textMuted}
-            multiline
-            numberOfLines={2}
-            textAlignVertical="top"
-          />
-        </View>
+        <FadeSlideIn delay={240}>
+          <Card elevation="sm" style={styles.cardGap}>
+            <Text style={styles.sectionLabel}>Special Instructions</Text>
+            <TextInput
+              style={[styles.input, { minHeight: 60 }]}
+              value={notes}
+              onChangeText={setNotes}
+              placeholder="E.g. no onions, extra spicy, ring bell… (optional)"
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={2}
+              textAlignVertical="top"
+            />
+          </Card>
+        </FadeSlideIn>
 
         {/* Coupon */}
-        <View style={styles.couponCard}>
-          <Ionicons name="pricetag-outline" size={16} color={couponApplied ? colors.success : colors.textMuted} />
-          <TextInput
-            style={styles.couponInput}
-            value={coupon}
-            onChangeText={t => { setCoupon(t); if (couponApplied) setCouponApplied(false); }}
-            placeholder="Enter coupon code"
-            placeholderTextColor={colors.textMuted}
-            autoCapitalize="characters"
-            editable={!couponApplied}
-          />
-          {couponApplied ? (
-            <Pressable onPress={clearCoupon} hitSlop={8}>
-              <Ionicons name="close-circle" size={20} color={colors.success} />
-            </Pressable>
-          ) : (
-            <Pressable
-              style={[styles.applyBtn, !coupon.trim() && { opacity: 0.4 }]}
-              onPress={applyCoupon}
-              disabled={!coupon.trim()}
-            >
-              <Text style={styles.applyBtnText}>Apply</Text>
-            </Pressable>
-          )}
-        </View>
+        <FadeSlideIn delay={300}>
+          <Card elevation="sm" noPadding style={styles.couponCard}>
+            <Ionicons name="pricetag-outline" size={16} color={couponApplied ? colors.success : colors.textMuted} />
+            <TextInput
+              style={styles.couponInput}
+              value={coupon}
+              onChangeText={t => { setCoupon(t); if (couponApplied) setCouponApplied(false); }}
+              placeholder="Enter coupon code"
+              placeholderTextColor={colors.textMuted}
+              autoCapitalize="characters"
+              editable={!couponApplied}
+            />
+            {couponApplied ? (
+              <PressableScale scaleTo={0.85} onPress={clearCoupon} hitSlop={8}>
+                <Ionicons name="close-circle" size={20} color={colors.success} />
+              </PressableScale>
+            ) : (
+              <PressableScale
+                scaleTo={0.92}
+                style={[styles.applyBtn, !coupon.trim() && { opacity: 0.4 }]}
+                onPress={applyCoupon}
+                disabled={!coupon.trim()}
+              >
+                <Text style={styles.applyBtnText}>Apply</Text>
+              </PressableScale>
+            )}
+          </Card>
+        </FadeSlideIn>
 
         {/* Payment method */}
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel}>Payment Method</Text>
-          {availablePaymentMethods.map(m => (
-            <Pressable
-              key={m.key}
-              style={[styles.methodRow, paymentMethod === m.key && styles.methodRowActive]}
-              onPress={() => setPaymentMethod(m.key)}
-            >
-              <Text style={styles.methodIcon}>{m.icon}</Text>
-              <View style={styles.methodBody}>
-                <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive]}>{m.label}</Text>
-                <Text style={styles.methodSub}>{m.sub}</Text>
-              </View>
-              <View style={[styles.radio, paymentMethod === m.key && styles.radioActive]}>
-                {paymentMethod === m.key && <View style={styles.radioInner} />}
-              </View>
-            </Pressable>
-          ))}
-        </View>
+        <FadeSlideIn delay={360}>
+          <Card elevation="sm" style={styles.cardGap}>
+            <Text style={styles.sectionLabel}>Payment Method</Text>
+            {availablePaymentMethods.map(m => (
+              <PressableScale
+                key={m.key}
+                style={[styles.methodRow, paymentMethod === m.key && styles.methodRowActive]}
+                onPress={() => { selectionTap(); setPaymentMethod(m.key); }}
+              >
+                <Text style={styles.methodIcon}>{m.icon}</Text>
+                <View style={styles.methodBody}>
+                  <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive]}>{m.label}</Text>
+                  <Text style={styles.methodSub}>{m.sub}</Text>
+                </View>
+                <View style={[styles.radio, paymentMethod === m.key && styles.radioActive]}>
+                  {paymentMethod === m.key && <View style={styles.radioInner} />}
+                </View>
+              </PressableScale>
+            ))}
+          </Card>
+        </FadeSlideIn>
 
         {/* Place order CTA */}
-        <Pressable
-          style={[styles.ctaBtn, loading && styles.ctaBtnDisabled]}
-          onPress={placeOrder}
-          disabled={loading}
-        >
-          <Text style={styles.ctaBtnText}>
-            {loading ? 'Placing order…'
-              : isDineIn
-              ? scheduledAt
-                ? `Book ${selectedTime} Table · Deposit after confirm`
-                : `Request Table · Deposit after confirm`
-              : isQuickDineIn ? `Place Instant Table Order · ${formatCurrency(grandTotal)}`
-              : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
-              : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
-              : `Pay ${formatCurrency(grandTotal)}`}
-          </Text>
-        </Pressable>
+        <FadeSlideIn delay={420}>
+          <Button
+            variant="primary"
+            size="lg"
+            fullWidth
+            loading={loading}
+            style={styles.ctaBtn}
+            onPress={placeOrder}
+            label={
+              loading ? 'Placing order…'
+                : isDineIn
+                ? scheduledAt
+                  ? `Book ${selectedTime} Table · Deposit after confirm`
+                  : `Request Table · Deposit after confirm`
+                : isQuickDineIn ? `Place Instant Table Order · ${formatCurrency(grandTotal)}`
+                : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
+                : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
+                : `Pay ${formatCurrency(grandTotal)}`
+            }
+          />
 
-        <Text style={styles.terms}>
-          By placing this order you agree to our{' '}
-          <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>Terms of Service</Text>
-          {' '}and{' '}
-          <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>Privacy Policy</Text>
-        </Text>
+          <Text style={styles.terms}>
+            By placing this order you agree to our{' '}
+            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>Terms of Service</Text>
+            {' '}and{' '}
+            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>Privacy Policy</Text>
+          </Text>
+        </FadeSlideIn>
 
       </ScrollView>
 
@@ -496,61 +531,64 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Text style={styles.pickerTitle}>Change Order Mode</Text>
 
             {modeSupported('delivery') && (
-            <Pressable
+            <PressableScale
               style={[styles.pickerOption, orderMode === 'delivery' && styles.pickerOptionActive]}
               onPress={() => {
+                selectionTap();
                 setOrderMode('delivery');
                 setPaymentMethod('cod');
                 setModePicker(false);
               }}
             >
               <View style={[styles.pickerIconWrap, orderMode === 'delivery' && styles.pickerIconWrapDelivery]}>
-                <Ionicons name="bicycle" size={22} color={orderMode === 'delivery' ? '#000' : colors.textMuted} />
+                <Ionicons name={modeMeta.delivery.icon} size={22} color={orderMode === 'delivery' ? colors.onPrimary : colors.textMuted} />
               </View>
               <View style={styles.pickerOptionBody}>
                 <Text style={[styles.pickerOptionLabel, orderMode === 'delivery' && styles.pickerOptionLabelDelivery]}>Home Delivery</Text>
                 <Text style={styles.pickerOptionSub}>30–45 min · ₹39 delivery fee</Text>
               </View>
               {orderMode === 'delivery' && <Ionicons name="checkmark-circle" size={22} color={colors.primary} />}
-            </Pressable>
+            </PressableScale>
             )}
 
             {modeSupported('pickup') && (
-            <Pressable
+            <PressableScale
               style={[styles.pickerOption, isPickup && styles.pickerOptionActivePickup]}
               onPress={() => {
+                selectionTap();
                 setModePicker(false);
                 if (!isPickup) setPickupInfoVisible(true);
               }}
             >
               <View style={[styles.pickerIconWrap, isPickup && styles.pickerIconWrapPickup]}>
-                <Ionicons name="storefront" size={22} color={isPickup ? '#000' : colors.textMuted} />
+                <Ionicons name={modeMeta.pickup.icon} size={22} color={isPickup ? colors.onPrimary : colors.textMuted} />
               </View>
               <View style={styles.pickerOptionBody}>
                 <Text style={[styles.pickerOptionLabel, isPickup && styles.pickerOptionLabelPickup]}>Pickup at Counter</Text>
                 <Text style={styles.pickerOptionSub}>No delivery fee · Always fresh</Text>
               </View>
               {isPickup && <Ionicons name="checkmark-circle" size={22} color={colors.success} />}
-            </Pressable>
+            </PressableScale>
             )}
 
             {modeSupported('dine_in') && (
-            <Pressable
+            <PressableScale
               style={[styles.pickerOption, isDineIn && styles.pickerOptionActiveDineIn]}
               onPress={() => {
+                selectionTap();
                 setModePicker(false);
                 if (!isDineIn) setDineInInfoVisible(true);
               }}
             >
               <View style={[styles.pickerIconWrap, isDineIn && styles.pickerIconWrapDineIn]}>
-                <Ionicons name="restaurant" size={22} color={isDineIn ? '#fff' : colors.textMuted} />
+                <Ionicons name={modeMeta.dine_in.icon} size={22} color={isDineIn ? colors.onDark : colors.textMuted} />
               </View>
               <View style={styles.pickerOptionBody}>
                 <Text style={[styles.pickerOptionLabel, isDineIn && styles.pickerOptionLabelDineIn]}>Dine-In</Text>
                 <Text style={styles.pickerOptionSub}>Sit & eat · Pay deposit to hold table</Text>
               </View>
-              {isDineIn && <Ionicons name="checkmark-circle" size={22} color={colors.info} />}
-            </Pressable>
+              {isDineIn && <Ionicons name="checkmark-circle" size={22} color={modeMeta.dine_in.color} />}
+            </PressableScale>
             )}
           </Pressable>
         </Pressable>
@@ -584,23 +622,35 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       {/* Order confirmation overlay */}
       <Modal visible={!!confirmation} transparent animationType="fade">
         <View style={styles.confirmOverlay}>
-          <View style={styles.confirmCard}>
-            <View style={styles.confirmIconWrap}>
-              <Ionicons name="checkmark" size={42} color="#fff" />
-            </View>
-            <Text style={styles.confirmTitle}>
-              {confirmation?.isDineIn ? 'Table Requested!' : 'Order Placed!'}
-            </Text>
-            <Text style={styles.confirmSub}>
-              {confirmation?.isDineIn
-                ? 'Restaurant will confirm your table within 15 min'
-                : confirmation?.isPickup
-                ? 'Your order is confirmed — head over when ready!'
-                : 'Your order is confirmed and on its way!'}
-            </Text>
-            <Text style={styles.confirmRestaurant}>{restaurantName}</Text>
-            <Text style={styles.confirmHint}>Taking you to order details…</Text>
-          </View>
+          <FadeSlideIn fromY={20} style={styles.confirmCardWrap}>
+            <Card elevation="lg" style={styles.confirmCard}>
+              {celebrationDone ? (
+                <View style={styles.confirmIconWrap}>
+                  <Ionicons name="checkmark" size={42} color={colors.onDark} />
+                </View>
+              ) : (
+                <View style={styles.confirmCelebration}>
+                  <Celebration
+                    visible={!!confirmation}
+                    accent={modeMeta[orderMode].color}
+                    onDone={() => setCelebrationDone(true)}
+                  />
+                </View>
+              )}
+              <Text style={styles.confirmTitle}>
+                {confirmation?.isDineIn ? 'Table Requested!' : 'Order Placed!'}
+              </Text>
+              <Text style={styles.confirmSub}>
+                {confirmation?.isDineIn
+                  ? 'Restaurant will confirm your table within 15 min'
+                  : confirmation?.isPickup
+                  ? 'Your order is confirmed — head over when ready!'
+                  : 'Your order is confirmed and on its way!'}
+              </Text>
+              <Text style={styles.confirmRestaurant}>{restaurantName}</Text>
+              <Text style={styles.confirmHint}>Taking you to order details…</Text>
+            </Card>
+          </FadeSlideIn>
         </View>
       </Modal>
     </KeyboardAvoidingView>
@@ -614,9 +664,13 @@ function PricingRow({ label, value, bold, note, free }: { label: string; value: 
         <Text style={[styles.pricingLabel, bold && styles.bold]}>{label}</Text>
         {note && <Text style={styles.pricingNote}>{note}</Text>}
       </View>
-      <Text style={[styles.pricingValue, bold && styles.pricingValueBold, free && { color: colors.success, fontWeight: '700' }]}>
-        {free ? 'FREE' : value === 0 && note ? '—' : formatCurrency(value)}
-      </Text>
+      {free ? (
+        <Badge label="FREE" color={colors.success} size="sm" />
+      ) : (
+        <Text style={[styles.pricingValue, bold && styles.pricingValueBold]}>
+          {value === 0 && note ? '—' : formatCurrency(value)}
+        </Text>
+      )}
     </View>
   );
 }
@@ -635,29 +689,36 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.primary,
   },
   restaurantIcon: { fontSize: 16 },
-  restaurantName: { color: colors.primary, fontWeight: '700', fontSize: 14 },
+  restaurantName: { color: colors.primary, fontWeight: fontWeights.bold, fontSize: 14, letterSpacing: letterSpacing.snug },
 
-  card: {
-    backgroundColor: colors.card, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border,
-    padding: spacing.lg, gap: spacing.sm,
+  cardGap: { gap: spacing.sm },
+  sectionLabel: {
+    fontSize: 12, fontWeight: fontWeights.bold, color: colors.textSub,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
   },
-  sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
 
   cartLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   vegDot: { width: 14, height: 14, borderRadius: 3, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   vegInner: { width: 7, height: 7, borderRadius: 3.5 },
-  lineName: { flex: 1, color: colors.text, fontWeight: '600', fontSize: 14 },
-  lineQty: { color: colors.textSub, fontSize: 13, fontWeight: '600' },
-  linePrice: { color: colors.text, fontWeight: '700', fontSize: 14, minWidth: 56, textAlign: 'right' },
+  lineName: { flex: 1, color: colors.text, fontWeight: fontWeights.semibold, fontSize: 14 },
+  lineQty: { color: colors.textSub, fontSize: 13, fontWeight: fontWeights.semibold },
+  linePrice: { color: colors.text, fontWeight: fontWeights.bold, fontSize: 14, minWidth: 56, textAlign: 'right' },
 
   pricingRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   pricingLabel: { color: colors.textSub, fontSize: 14 },
   pricingNote: { ...typography.xs, color: colors.success, marginTop: 1 },
   pricingValue: { color: colors.text, fontSize: 14 },
-  pricingValueBold: { color: colors.primary, fontWeight: '900', fontSize: 16 },
-  bold: { fontWeight: '700', color: colors.text },
+  pricingValueBold: { color: colors.primary, fontWeight: fontWeights.black, fontSize: 16 },
+  bold: { fontWeight: fontWeights.bold, color: colors.text },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
+  pointsRow: {
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: colors.primaryFaded,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm, paddingVertical: spacing.xs,
+    alignSelf: 'flex-start',
+  },
+  pointsText: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.primary },
 
   input: {
     backgroundColor: colors.surface, borderRadius: radius.sm,
@@ -667,17 +728,15 @@ const styles = StyleSheet.create({
 
   couponCard: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: colors.card, borderRadius: radius.lg,
-    borderWidth: 1, borderColor: colors.border,
     paddingHorizontal: spacing.lg, paddingVertical: spacing.md,
   },
-  couponInput: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
+  couponInput: { flex: 1, color: colors.text, fontSize: 15, fontWeight: fontWeights.semibold },
   applyBtn: {
     backgroundColor: colors.primaryFaded, borderRadius: radius.sm,
     paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
     borderWidth: 1, borderColor: colors.primary,
   },
-  applyBtnText: { color: colors.primary, fontWeight: '800', fontSize: 13 },
+  applyBtnText: { color: colors.primary, fontWeight: fontWeights.heavy, fontSize: 13 },
 
   methodRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
@@ -688,7 +747,7 @@ const styles = StyleSheet.create({
   methodRowActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
   methodIcon: { fontSize: 22, width: 32, textAlign: 'center' },
   methodBody: { flex: 1 },
-  methodLabel: { fontSize: 14, fontWeight: '700', color: colors.text },
+  methodLabel: { fontSize: 14, fontWeight: fontWeights.bold, color: colors.text },
   methodLabelActive: { color: colors.primary },
   methodSub: { ...typography.xs, color: colors.textMuted, marginTop: 2 },
   radio: {
@@ -699,17 +758,10 @@ const styles = StyleSheet.create({
   radioActive: { borderColor: colors.primary },
   radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
 
-  ctaBtn: {
-    backgroundColor: colors.primary, borderRadius: radius.lg,
-    paddingVertical: spacing.xl, alignItems: 'center',
-    shadowColor: colors.primary, shadowOpacity: 0.4,
-    shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6,
-  },
-  ctaBtnDisabled: { opacity: 0.6 },
-  ctaBtnText: { color: '#fff', fontWeight: '900', fontSize: 17 },
+  ctaBtn: { ...shadows.glow },
 
-  terms: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18 },
-  termsLink: { color: colors.primary, fontWeight: '600' },
+  terms: { ...typography.xs, color: colors.textMuted, textAlign: 'center', lineHeight: 18, marginTop: spacing.md },
+  termsLink: { color: colors.primary, fontWeight: fontWeights.semibold },
 
   modePill: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
@@ -725,17 +777,17 @@ const styles = StyleSheet.create({
   modePillDineIn: {
     backgroundColor: colors.infoFaded, borderColor: colors.info,
   },
-  modePillText: { fontSize: 13, fontWeight: '700' },
+  modePillText: { fontSize: 13, fontWeight: fontWeights.bold },
   modePillTextDelivery: { color: colors.primary },
   modePillTextPickup: { color: colors.success },
   modePillTextDineIn: { color: colors.info },
-  modePillChange: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
+  modePillChange: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.textMuted },
 
   pickerOverlay: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end',
+    flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end',
   },
   pickerSheet: {
-    backgroundColor: colors.card, borderTopLeftRadius: 24, borderTopRightRadius: 24,
+    backgroundColor: colors.card, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
     padding: spacing.xl, paddingBottom: 36, gap: spacing.md,
     borderTopWidth: 1, borderColor: colors.border,
   },
@@ -743,7 +795,10 @@ const styles = StyleSheet.create({
     width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border,
     alignSelf: 'center', marginBottom: spacing.sm,
   },
-  pickerTitle: { fontSize: 16, fontWeight: '800', color: colors.text, marginBottom: spacing.xs },
+  pickerTitle: {
+    fontSize: 17, fontWeight: fontWeights.heavy, color: colors.text,
+    letterSpacing: letterSpacing.snug, marginBottom: spacing.xs,
+  },
   pickerOption: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     padding: spacing.md, borderRadius: radius.lg,
@@ -751,19 +806,19 @@ const styles = StyleSheet.create({
   },
   pickerOptionActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
   pickerOptionActivePickup: { borderColor: colors.success, backgroundColor: colors.successFaded },
-  pickerOptionActiveDineIn: { borderColor: colors.info, backgroundColor: colors.infoFaded },
+  pickerOptionActiveDineIn: { borderColor: modeMeta.dine_in.color, backgroundColor: modeMeta.dine_in.faded },
   pickerIconWrap: {
     width: 46, height: 46, borderRadius: 23, backgroundColor: colors.border,
     alignItems: 'center', justifyContent: 'center',
   },
   pickerIconWrapDelivery: { backgroundColor: colors.primary },
   pickerIconWrapPickup: { backgroundColor: colors.success },
-  pickerIconWrapDineIn: { backgroundColor: colors.info },
+  pickerIconWrapDineIn: { backgroundColor: modeMeta.dine_in.color },
   pickerOptionBody: { flex: 1 },
-  pickerOptionLabel: { fontSize: 15, fontWeight: '700', color: colors.textSub },
+  pickerOptionLabel: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.textSub },
   pickerOptionLabelDelivery: { color: colors.primary },
   pickerOptionLabelPickup: { color: colors.success },
-  pickerOptionLabelDineIn: { color: colors.info },
+  pickerOptionLabelDineIn: { color: modeMeta.dine_in.color },
   pickerOptionSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
   dateScrollView: { marginHorizontal: -spacing.sm },
@@ -775,7 +830,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface, minWidth: 70,
   },
   dateChipActive: { borderColor: colors.info, backgroundColor: colors.infoFaded },
-  dateChipText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  dateChipText: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.textSub },
   dateChipTextActive: { color: colors.info },
   dateChipSub: { fontSize: 10, color: colors.textMuted, marginTop: 1 },
   dateChipSubActive: { color: colors.info },
@@ -786,7 +841,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   timeSlotActive: { borderColor: colors.info, backgroundColor: colors.infoFaded },
-  timeSlotText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  timeSlotText: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.textSub },
   timeSlotTextActive: { color: colors.info },
   noSlotsText: { fontSize: 13, color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.md },
   asapHint: { fontSize: 11, color: colors.textMuted, marginTop: spacing.xs, lineHeight: 16 },
@@ -802,36 +857,34 @@ const styles = StyleSheet.create({
   partySizeBtnActive: {
     borderColor: colors.info, backgroundColor: colors.infoFaded,
   },
-  partySizeBtnText: { fontSize: 15, fontWeight: '700', color: colors.textSub },
+  partySizeBtnText: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.textSub },
   partySizeBtnTextActive: { color: colors.info },
   partySizeHint: { ...typography.xs, color: colors.textMuted, marginTop: spacing.xs },
 
-  empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.xxxl },
-  emptyIcon: { fontSize: 52 },
-  emptyTitle: { fontSize: 20, fontWeight: '800', color: colors.text },
-  emptySub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
-  backBtn: { marginTop: spacing.md, borderWidth: 1.5, borderColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
-  backBtnText: { color: colors.primary, fontWeight: '700', fontSize: 15 },
+  empty: { flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
 
   confirmOverlay: {
     flex: 1, backgroundColor: 'rgba(0,0,0,0.88)',
     alignItems: 'center', justifyContent: 'center', padding: spacing.xl,
   },
+  confirmCardWrap: { width: '100%', maxWidth: 320 },
   confirmCard: {
-    backgroundColor: colors.card, borderRadius: radius.xl,
+    borderRadius: radius.xl,
     padding: spacing.xxxl, alignItems: 'center', gap: spacing.md,
-    borderWidth: 1, borderColor: colors.border,
-    width: '100%', maxWidth: 320,
+    width: '100%',
   },
   confirmIconWrap: {
     width: 80, height: 80, borderRadius: 40,
     backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center',
     marginBottom: spacing.sm,
-    shadowColor: colors.success, shadowOpacity: 0.5, shadowRadius: 16,
-    shadowOffset: { width: 0, height: 4 }, elevation: 8,
+    ...shadows.glowSuccess,
   },
-  confirmTitle: { fontSize: 24, fontWeight: '900', color: colors.text, textAlign: 'center' },
+  confirmCelebration: { width: 80, height: 80, marginBottom: spacing.sm },
+  confirmTitle: {
+    ...typography.xxl, fontWeight: fontWeights.black, color: colors.text,
+    textAlign: 'center', letterSpacing: letterSpacing.tight,
+  },
   confirmSub: { fontSize: 14, color: colors.textSub, textAlign: 'center', lineHeight: 22 },
-  confirmRestaurant: { fontSize: 13, fontWeight: '700', color: colors.primary, textAlign: 'center' },
+  confirmRestaurant: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.primary, textAlign: 'center' },
   confirmHint: { ...typography.xs, color: colors.textMuted, marginTop: spacing.sm },
 });

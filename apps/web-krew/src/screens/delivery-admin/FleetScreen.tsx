@@ -3,7 +3,9 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { TableSkeleton } from '../../components/Skeleton';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { shortId } from '../../utils/format';
+import { X, Truck, Bike, ShieldCheck, RefreshCw, Spinner, Zap } from '../../components/icons';
 import type { DriverOnboardingApplication } from '../../types';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -37,16 +39,15 @@ type Tab = 'orders' | 'drivers' | 'kyc';
 
 function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    pending:    'bg-warning/15 text-warning',
-    approved:   'bg-success/15 text-success',
-    rejected:   'bg-primary/15 text-primary',
-    completed:  'bg-info/15 text-info',
-    in_progress:'bg-info/15 text-info',
-    failed:     'bg-primary/15 text-primary',
+    pending:    'badge-warning',
+    approved:   'badge-success',
+    rejected:   'badge-danger',
+    completed:  'badge-info',
+    in_progress:'badge-info',
+    failed:     'badge-danger',
   };
-  const cls = map[status] ?? 'bg-border/50 text-sub';
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${cls}`}>
+    <span className={map[status] ?? 'badge-neutral'}>
       {status.replace(/_/g, ' ')}
     </span>
   );
@@ -54,18 +55,17 @@ function StatusBadge({ status }: { status: string }) {
 
 function OrderStatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    pending:     'bg-warning/15 text-warning',
-    accepted:    'bg-info/15 text-info',
-    preparing:   'bg-info/15 text-info',
-    ready:       'bg-success/15 text-success',
-    picked_up:   'bg-success/15 text-success',
-    on_the_way:  'bg-success/15 text-success',
-    delivered:   'bg-success/15 text-success',
-    cancelled:   'bg-primary/15 text-primary',
+    pending:     'badge-warning',
+    accepted:    'badge-info',
+    preparing:   'badge-info',
+    ready:       'badge-success',
+    picked_up:   'badge-success',
+    on_the_way:  'badge-success',
+    delivered:   'badge-success',
+    cancelled:   'badge-danger',
   };
-  const cls = map[status] ?? 'bg-border/50 text-sub';
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold capitalize ${cls}`}>
+    <span className={map[status] ?? 'badge-neutral'}>
       {status.replace(/_/g, ' ')}
     </span>
   );
@@ -85,6 +85,13 @@ function AssignDriverModal({
   onClose: () => void;
 }) {
   const [assigning, setAssigning] = useState<string | null>(null);
+  const panelRef = useFocusTrap<HTMLDivElement>();
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose]);
 
   async function handleAssign(driverId: string) {
     setAssigning(driverId);
@@ -97,27 +104,37 @@ function AssignDriverModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface border border-border rounded-2xl w-full max-w-md shadow-2xl">
+    <div
+      className="modal-overlay flex items-center justify-center p-4"
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Assign driver"
+        className="modal-panel w-full max-w-md"
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
           <div>
             <h3 className="text-base font-black text-text">Assign Driver</h3>
-            <p className="text-xs text-sub mt-0.5">Order #{shortId(orderId)}</p>
+            <p className="text-xs text-sub mt-0.5 font-mono">Order #{shortId(orderId)}</p>
           </div>
-          <button
-            onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-lg text-muted hover:text-text hover:bg-card transition-all"
-          >
-            ✕
+          <button onClick={onClose} aria-label="Close" className="btn-ghost btn-sm !px-2">
+            <X size={18} />
           </button>
         </div>
 
         {/* Driver List */}
         <div className="p-4 space-y-2 max-h-80 overflow-y-auto">
           {drivers.length === 0 ? (
-            <p className="text-sm text-muted text-center py-6">No available drivers</p>
+            <div className="py-8 flex flex-col items-center gap-3 text-center">
+              <span className="icon-chip w-12 h-12 bg-card text-muted">
+                <Bike size={22} />
+              </span>
+              <p className="text-sm text-sub">No available drivers</p>
+            </div>
           ) : (
             drivers.map((driver) => (
               <button
@@ -131,7 +148,10 @@ function AssignDriverModal({
                   <p className="text-xs text-sub mt-0.5">{driver.phone ?? '—'}</p>
                 </div>
                 {assigning === driver.id ? (
-                  <span className="text-xs text-muted">Assigning…</span>
+                  <span className="flex items-center gap-1.5 text-xs text-muted">
+                    <Spinner size={14} />
+                    Assigning…
+                  </span>
                 ) : (
                   <span className="text-xs font-semibold text-primary">Assign</span>
                 )}
@@ -220,35 +240,39 @@ function OrdersTab() {
       <section>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-black text-text">Active Delivery Orders</h2>
-          <button
-            onClick={() => void fetchAll()}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-sub border border-border hover:border-muted hover:text-text transition-all"
-          >
+          <button onClick={() => void fetchAll()} className="btn-secondary btn-sm">
+            <RefreshCw size={14} />
             Refresh
           </button>
         </div>
 
         {orders.length === 0 ? (
-          <div className="bg-surface border border-border rounded-xl p-10 text-center">
-            <p className="text-sm text-muted">No active delivery orders.</p>
+          <div className="card p-10 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+              <Truck size={26} />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-text">No active delivery orders</p>
+              <p className="text-xs text-sub mt-1">New delivery orders will appear here.</p>
+            </div>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-card">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">ID</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Restaurant</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Customer</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Delivery Address</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Driver</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Actions</th>
+                  <th className="th">ID</th>
+                  <th className="th">Status</th>
+                  <th className="th">Restaurant</th>
+                  <th className="th">Customer</th>
+                  <th className="th">Delivery Address</th>
+                  <th className="th">Driver</th>
+                  <th className="th">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/60">
                 {orders.map((order) => (
-                  <tr key={order.id} className="bg-surface hover:bg-card transition-colors">
+                  <tr key={order.id} className="bg-surface hover:bg-card/60 transition-colors">
                     <td className="px-4 py-3 font-mono text-xs text-muted font-semibold">
                       #{shortId(order.id)}
                     </td>
@@ -288,9 +312,19 @@ function OrdersTab() {
                         <button
                           onClick={() => void handleAutoAssign(order.id)}
                           disabled={autoAssigning === order.id}
-                          className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 transition-all"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 transition-all"
                         >
-                          {autoAssigning === order.id ? 'Assigning…' : 'Auto-Assign Best'}
+                          {autoAssigning === order.id ? (
+                            <>
+                              <Spinner size={12} />
+                              Assigning…
+                            </>
+                          ) : (
+                            <>
+                              <Zap size={12} />
+                              Auto-Assign Best
+                            </>
+                          )}
                         </button>
                       </div>
                     </td>
@@ -307,22 +341,25 @@ function OrdersTab() {
         <h2 className="text-base font-black text-text mb-4">Driver Load Balancing</h2>
 
         {loadDrivers.length === 0 ? (
-          <div className="bg-surface border border-border rounded-xl p-8 text-center">
-            <p className="text-sm text-muted">No driver load data available.</p>
+          <div className="card p-8 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-12 h-12 bg-card text-muted">
+              <Bike size={22} />
+            </span>
+            <p className="text-sm text-sub">No driver load data available.</p>
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-card">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Driver</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Phone</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Active Orders</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Capacity Score</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Load</th>
+                  <th className="th">Driver</th>
+                  <th className="th">Phone</th>
+                  <th className="th">Active Orders</th>
+                  <th className="th">Capacity Score</th>
+                  <th className="th">Load</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/60">
                 {loadDrivers.map((d) => {
                   const score = d.capacity_score ?? 0;
                   const barColor =
@@ -330,14 +367,14 @@ function OrdersTab() {
                     score >= 0.4  ? 'bg-warning' :
                     'bg-success';
                   return (
-                    <tr key={d.id} className="bg-surface hover:bg-card transition-colors">
+                    <tr key={d.id} className="bg-surface hover:bg-card/60 transition-colors">
                       <td className="px-4 py-3 font-mono text-xs text-muted">#{shortId(d.id)}</td>
                       <td className="px-4 py-3 text-sm text-text">{d.phone ?? '—'}</td>
                       <td className="px-4 py-3">
-                        <span className="text-sm font-bold text-text">{d.active_orders}</span>
+                        <span className="text-sm font-bold text-text tabular-nums">{d.active_orders}</span>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="text-sm font-semibold text-sub">{score.toFixed(2)}</span>
+                        <span className="text-sm font-semibold text-sub tabular-nums">{score.toFixed(2)}</span>
                       </td>
                       <td className="px-4 py-3 min-w-[120px]">
                         <div className="flex items-center gap-2">
@@ -347,7 +384,7 @@ function OrdersTab() {
                               style={{ width: `${Math.min(score * 100, 100)}%` }}
                             />
                           </div>
-                          <span className="text-xs text-muted w-8">{Math.round(score * 100)}%</span>
+                          <span className="text-xs text-muted w-8 tabular-nums">{Math.round(score * 100)}%</span>
                         </div>
                       </td>
                     </tr>
@@ -398,28 +435,31 @@ function DriversTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-black text-text">All Drivers</h2>
-        <span className="text-xs text-muted">{drivers.length} total</span>
+        <span className="text-xs text-muted tabular-nums">{drivers.length} total</span>
       </div>
 
       {drivers.length === 0 ? (
-        <div className="bg-surface border border-border rounded-xl p-10 text-center">
-          <p className="text-sm text-muted">No drivers found.</p>
+        <div className="card p-10 flex flex-col items-center gap-3 text-center">
+          <span className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+            <Bike size={26} />
+          </span>
+          <p className="text-sm text-sub">No drivers found.</p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-card">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">#</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Driver ID</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Name</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Phone</th>
+                <th className="th">#</th>
+                <th className="th">Driver ID</th>
+                <th className="th">Name</th>
+                <th className="th">Phone</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border/60">
               {drivers.map((driver, idx) => (
-                <tr key={driver.id} className="bg-surface hover:bg-card transition-colors">
-                  <td className="px-4 py-3 text-xs text-muted">{idx + 1}</td>
+                <tr key={driver.id} className="bg-surface hover:bg-card/60 transition-colors">
+                  <td className="px-4 py-3 text-xs text-muted tabular-nums">{idx + 1}</td>
                   <td className="px-4 py-3 font-mono text-xs text-muted">#{shortId(driver.id)}</td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-3">
@@ -499,31 +539,34 @@ function KycTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-black text-text">Driver KYC Applications</h2>
-        <span className="text-xs text-muted">{apps.length} applications</span>
+        <span className="text-xs text-muted tabular-nums">{apps.length} applications</span>
       </div>
 
       {apps.length === 0 ? (
-        <div className="bg-surface border border-border rounded-xl p-10 text-center">
-          <p className="text-sm text-muted">No KYC applications found.</p>
+        <div className="card p-10 flex flex-col items-center gap-3 text-center">
+          <span className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+            <ShieldCheck size={26} />
+          </span>
+          <p className="text-sm text-sub">No KYC applications found.</p>
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-card">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Name</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Phone</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Aadhaar</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">OCR</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Selfie</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Background</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Approval</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider min-w-[280px]">Actions</th>
+                <th className="th">Name</th>
+                <th className="th">Phone</th>
+                <th className="th">Aadhaar</th>
+                <th className="th">OCR</th>
+                <th className="th">Selfie</th>
+                <th className="th">Background</th>
+                <th className="th">Approval</th>
+                <th className="th min-w-[280px]">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-border/60">
               {apps.map((app) => (
-                <tr key={app.id} className="bg-surface hover:bg-card transition-colors align-top">
+                <tr key={app.id} className="bg-surface hover:bg-card/60 transition-colors align-top">
                   <td className="px-4 py-3">
                     <span className="text-sm font-semibold text-text">{app.full_name}</span>
                   </td>
@@ -552,22 +595,22 @@ function KycTab() {
                         placeholder="Admin note…"
                         value={notes[app.id] ?? ''}
                         onChange={(e) => setNotes((prev) => ({ ...prev, [app.id]: e.target.value }))}
-                        className="w-full px-3 py-1.5 rounded-lg text-xs bg-card border border-border text-text placeholder-muted focus:outline-none focus:border-muted transition-colors"
+                        className="input min-h-[32px] px-3 py-1.5 text-xs rounded-lg"
                       />
                       <div className="flex gap-2">
                         <button
                           onClick={() => void handleApproval(app.id, 'approved')}
                           disabled={updating === app.id}
-                          className="flex-1 py-1.5 rounded-lg text-xs font-bold text-white bg-success hover:bg-success/90 disabled:opacity-50 transition-all"
+                          className="btn-success btn-sm flex-1"
                         >
-                          {updating === app.id ? '…' : 'Approve'}
+                          {updating === app.id ? <Spinner size={12} /> : 'Approve'}
                         </button>
                         <button
                           onClick={() => void handleApproval(app.id, 'rejected')}
                           disabled={updating === app.id}
-                          className="flex-1 py-1.5 rounded-lg text-xs font-bold text-white bg-primary hover:bg-primary/90 disabled:opacity-50 transition-all"
+                          className="btn-danger btn-sm flex-1"
                         >
-                          {updating === app.id ? '…' : 'Reject'}
+                          {updating === app.id ? <Spinner size={12} /> : 'Reject'}
                         </button>
                       </div>
                     </div>
@@ -594,7 +637,7 @@ export default function FleetScreen() {
   const [activeTab, setActiveTab] = useState<Tab>('orders');
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-text">
+    <div className="min-h-screen bg-[#0A0A0A] text-text animate-page-in">
       <div className="max-w-screen-xl mx-auto px-6 py-8 space-y-6">
 
         {/* Header */}

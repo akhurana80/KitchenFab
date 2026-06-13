@@ -4,6 +4,9 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { Skeleton, TableSkeleton } from '../../components/Skeleton';
 import OrderDetailModal from '../../components/OrderDetailModal';
+import { BarChart, DonutChart, type BarDatum, type DonutDatum } from '../../components/charts';
+import { Users, IndianRupee, Receipt, Zap, TrendingUp, CreditCard, Truck } from '../../components/icons';
+import { ModeChip } from '../../utils/modeMeta';
 import { fmt, timeAgo, shortId } from '../../utils/format';
 import type { AdminDashboard } from '../../types';
 
@@ -13,31 +16,33 @@ const ACTIVE_STATUSES = new Set([
   'pending', 'created', 'accepted', 'preparing', 'ready', 'picked_up', 'on_the_way',
 ]);
 
-const STATUS_COLOR: Record<string, string> = {
-  pending:    'bg-yellow-500/20 text-yellow-400',
-  created:    'bg-yellow-500/20 text-yellow-400',
-  accepted:   'bg-blue-500/20 text-blue-400',
-  preparing:  'bg-orange-500/20 text-orange-400',
-  ready:      'bg-green-500/20 text-green-400',
-  picked_up:  'bg-purple-500/20 text-purple-400',
-  on_the_way: 'bg-purple-500/20 text-purple-400',
-  delivered:  'bg-success/20 text-success',
-  completed:  'bg-success/20 text-success',
-  cancelled:  'bg-primary/20 text-primary',
+const STATUS_BADGE: Record<string, string> = {
+  pending:    'badge-warning',
+  created:    'badge-warning',
+  accepted:   'badge-info',
+  preparing:  'badge-orange',
+  ready:      'badge-success',
+  picked_up:  'badge-purple',
+  on_the_way: 'badge-purple',
+  delivered:  'badge-success',
+  completed:  'badge-success',
+  cancelled:  'badge-danger',
 };
 
-const PIPELINE_DOT: Record<string, string> = {
-  pending:    'bg-yellow-400',
-  created:    'bg-yellow-400',
-  accepted:   'bg-blue-400',
-  preparing:  'bg-orange-400',
-  ready:      'bg-green-400',
-  picked_up:  'bg-purple-400',
-  on_the_way: 'bg-purple-400',
-  delivered:  'bg-success',
-  completed:  'bg-success',
-  cancelled:  'bg-primary',
+const STATUS_CHART_COLOR: Record<string, string> = {
+  pending:    '#FF9F0A',
+  created:    '#FF9F0A',
+  accepted:   '#0A84FF',
+  preparing:  '#FF6B35',
+  ready:      '#34C759',
+  picked_up:  '#BF5AF2',
+  on_the_way: '#BF5AF2',
+  delivered:  '#34C759',
+  completed:  '#34C759',
+  cancelled:  '#E23744',
 };
+
+const PROVIDER_COLORS = ['#0A84FF', '#BF5AF2', '#FF9F0A', '#34C759', '#FF6B35', '#E23744'];
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
 
@@ -46,26 +51,28 @@ function MetricCard({
   value,
   color = 'text-text',
   icon,
+  chip,
 }: {
   label: string;
   value: string | number;
   color?: string;
-  icon: string;
+  icon: React.ReactNode;
+  chip: string;
 }) {
   return (
-    <div className="bg-surface border border-border rounded-2xl p-5 flex flex-col gap-2">
+    <div className="card card-hover p-5 flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-muted uppercase tracking-wider">{label}</span>
-        <span className="text-xl">{icon}</span>
+        <span className={`icon-chip ${chip}`}>{icon}</span>
       </div>
-      <p className={`text-2xl font-black leading-none ${color}`}>{value}</p>
+      <p className={`text-2xl font-black leading-none tabular-nums ${color}`}>{value}</p>
     </div>
   );
 }
 
 function StatusBadge({ status }: { status: string }) {
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase ${STATUS_COLOR[status] ?? 'bg-card text-sub'}`}>
+    <span className={STATUS_BADGE[status] ?? 'badge-neutral'}>
       {status.replace(/_/g, ' ')}
     </span>
   );
@@ -86,9 +93,12 @@ function DashboardSkeleton() {
         {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-28 rounded-2xl" />)}
       </div>
       {/* Pipeline */}
-      <Skeleton className="h-24 rounded-2xl" />
-      {/* Payments table */}
-      <Skeleton className="h-48 rounded-2xl" />
+      <Skeleton className="h-56 rounded-2xl" />
+      {/* Charts */}
+      <div className="grid grid-cols-2 gap-4">
+        <Skeleton className="h-56 rounded-2xl" />
+        <Skeleton className="h-56 rounded-2xl" />
+      </div>
       {/* Recent orders */}
       <TableSkeleton rows={5} cols={6} />
     </div>
@@ -143,6 +153,37 @@ export default function DashboardScreen() {
     .filter(r => ACTIVE_STATUSES.has(r.status))
     .reduce((s, r) => s + r.count, 0) ?? 0;
 
+  // Pipeline → BarChart
+  const pipelineData: BarDatum[] = (data?.ordersByStatus ?? []).map(({ status, count }) => ({
+    label: status.replace(/_/g, ' '),
+    value: count,
+    color: STATUS_CHART_COLOR[status] ?? '#6B6B76',
+  }));
+
+  // Payments → provider breakdown DonutChart
+  const providerTotals = new Map<string, number>();
+  for (const p of data?.payments ?? []) {
+    providerTotals.set(p.provider, (providerTotals.get(p.provider) ?? 0) + p.count);
+  }
+  const providerData: DonutDatum[] = [...providerTotals.entries()].map(([provider, count], i) => ({
+    label: provider,
+    value: count,
+    color: PROVIDER_COLORS[i % PROVIDER_COLORS.length],
+  }));
+
+  // Delivery outcomes (completed / cancelled / in-flight) → DonutChart
+  const deliveredCount = (data?.ordersByStatus ?? [])
+    .filter(r => r.status === 'delivered' || r.status === 'completed')
+    .reduce((s, r) => s + r.count, 0);
+  const cancelledCount = (data?.ordersByStatus ?? [])
+    .filter(r => r.status === 'cancelled')
+    .reduce((s, r) => s + r.count, 0);
+  const outcomeData: DonutDatum[] = [
+    { label: 'Delivered / completed', value: deliveredCount, color: '#34C759' },
+    { label: 'In progress',           value: activeOrders,   color: '#0A84FF' },
+    { label: 'Cancelled',             value: cancelledCount, color: '#E23744' },
+  ];
+
   // ── Loading ───────────────────────────────────────────────────────────────
 
   if (loading) return <DashboardSkeleton />;
@@ -150,13 +191,13 @@ export default function DashboardScreen() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 space-y-6 max-w-7xl mx-auto animate-page-in">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-black text-text tracking-tight">Dashboard</h1>
-        <div className="flex items-center gap-2 text-xs text-muted">
-          <span className="inline-block w-2 h-2 rounded-full bg-success animate-pulse" />
+        <div className="flex items-center gap-2 text-xs text-muted tabular-nums">
+          <span className="inline-block w-2 h-2 rounded-full bg-success pulse-dot" />
           <span>Auto-refresh in {countdown}s</span>
           <span className="text-border">·</span>
           <span>Updated {timeAgo(lastRefresh.toISOString())}</span>
@@ -168,51 +209,79 @@ export default function DashboardScreen() {
         <MetricCard
           label="Total Users"
           value={(data?.users ?? 0).toLocaleString()}
-          icon="👥"
+          icon={<Users size={20} />}
+          chip="bg-info/15 text-info"
         />
         <MetricCard
           label="GMV Today"
           value={fmt(data?.revenuePaise ?? 0)}
           color="text-success"
-          icon="💰"
+          icon={<IndianRupee size={20} />}
+          chip="bg-success/15 text-success"
         />
         <MetricCard
           label="Total Orders"
           value={totalOrders.toLocaleString()}
-          icon="📋"
+          icon={<Receipt size={20} />}
+          chip="bg-purple/15 text-purple"
         />
         <MetricCard
           label="Active Orders"
           value={activeOrders.toLocaleString()}
           color="text-warning"
-          icon="🔥"
+          icon={<Zap size={20} />}
+          chip="bg-warning/15 text-warning"
         />
       </div>
 
-      {/* ── Order pipeline ─────────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl p-5">
-        <p className="text-xs font-bold text-muted uppercase tracking-wider mb-4">Order Pipeline</p>
-        <div className="flex flex-wrap gap-3">
-          {(data?.ordersByStatus ?? []).map(({ status, count }) => (
-            <div
-              key={status}
-              className="bg-card border border-border rounded-xl px-4 py-3 flex items-center gap-2.5 min-w-[100px]"
-            >
-              <span className={`w-2 h-2 rounded-full flex-shrink-0 ${PIPELINE_DOT[status] ?? 'bg-muted'}`} />
-              <div>
-                <p className="text-xs text-muted capitalize leading-none mb-1">{status.replace(/_/g, ' ')}</p>
-                <p className="text-lg font-black text-text leading-none">{count}</p>
-              </div>
-            </div>
-          ))}
-          {(!data?.ordersByStatus || data.ordersByStatus.length === 0) && (
+      {/* ── Order pipeline (bar chart) ─────────────────────────────────────── */}
+      <div className="card p-5">
+        <div className="flex items-center gap-2.5 mb-5">
+          <span className="icon-chip w-8 h-8 rounded-lg bg-info/15 text-info">
+            <TrendingUp size={16} />
+          </span>
+          <p className="text-xs font-bold text-muted uppercase tracking-wider">Order Pipeline</p>
+        </div>
+        {pipelineData.length > 0 ? (
+          <BarChart data={pipelineData} height={150} />
+        ) : (
+          <p className="text-sm text-muted">No order data.</p>
+        )}
+      </div>
+
+      {/* ── Charts row: payments + delivery outcomes ───────────────────────── */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="card p-5">
+          <div className="flex items-center gap-2.5 mb-5">
+            <span className="icon-chip w-8 h-8 rounded-lg bg-purple/15 text-purple">
+              <CreditCard size={16} />
+            </span>
+            <p className="text-xs font-bold text-muted uppercase tracking-wider">Payments by Provider</p>
+          </div>
+          {providerData.length > 0 ? (
+            <DonutChart data={providerData} centerSub="payments" />
+          ) : (
+            <p className="text-sm text-muted">No payment data.</p>
+          )}
+        </div>
+
+        <div className="card p-5">
+          <div className="flex items-center gap-2.5 mb-5">
+            <span className="icon-chip w-8 h-8 rounded-lg bg-success/15 text-success">
+              <Truck size={16} />
+            </span>
+            <p className="text-xs font-bold text-muted uppercase tracking-wider">Delivery Outcomes</p>
+          </div>
+          {totalOrders > 0 ? (
+            <DonutChart data={outcomeData} centerSub="orders" />
+          ) : (
             <p className="text-sm text-muted">No order data.</p>
           )}
         </div>
       </div>
 
-      {/* ── Payment provider stats ─────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      {/* ── Payment provider stats table ───────────────────────────────────── */}
+      <div className="card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border">
           <p className="text-xs font-bold text-muted uppercase tracking-wider">Payment Provider Stats</p>
         </div>
@@ -223,27 +292,27 @@ export default function DashboardScreen() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Provider</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Count</th>
+                  <th className="th px-5">Provider</th>
+                  <th className="th px-5">Status</th>
+                  <th className="th px-5 text-right">Count</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {data.payments.map((p, i) => (
-                  <tr key={i} className="hover:bg-card/50 transition-colors">
+                  <tr key={i} className="tr-hover">
                     <td className="px-5 py-3.5 font-semibold text-text capitalize">{p.provider}</td>
                     <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize ${
+                      <span className={`${
                         p.status === 'success' || p.status === 'captured'
-                          ? 'bg-success/15 text-success'
+                          ? 'badge-success'
                           : p.status === 'failed' || p.status === 'failure'
-                          ? 'bg-primary/15 text-primary'
-                          : 'bg-warning/15 text-warning'
-                      }`}>
+                          ? 'badge-danger'
+                          : 'badge-warning'
+                      } capitalize`}>
                         {p.status}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-right font-bold text-text">{p.count.toLocaleString()}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-text tabular-nums">{p.count.toLocaleString()}</td>
                   </tr>
                 ))}
               </tbody>
@@ -253,7 +322,7 @@ export default function DashboardScreen() {
       </div>
 
       {/* ── Recent orders ──────────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-border">
           <p className="text-xs font-bold text-muted uppercase tracking-wider">Recent Orders</p>
         </div>
@@ -264,20 +333,20 @@ export default function DashboardScreen() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">ID</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Restaurant</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Customer</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Amount</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Time</th>
+                  <th className="th px-5">ID</th>
+                  <th className="th px-5">Status</th>
+                  <th className="th px-5">Restaurant</th>
+                  <th className="th px-5">Customer</th>
+                  <th className="th px-5 text-right">Amount</th>
+                  <th className="th px-5 text-right">Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody>
                 {data.recentOrders.map(order => (
                   <tr
                     key={order.id}
                     onClick={() => setModalId(order.id)}
-                    className="hover:bg-card/50 transition-colors cursor-pointer"
+                    className="tr-hover cursor-pointer"
                   >
                     <td className="px-5 py-3.5">
                       <span className="font-mono text-xs text-info font-bold">#{shortId(order.id)}</span>
@@ -285,22 +354,27 @@ export default function DashboardScreen() {
                     <td className="px-5 py-3.5">
                       <StatusBadge status={order.status} />
                     </td>
-                    <td className="px-5 py-3.5 text-sub max-w-[160px] truncate">{order.restaurant_name}</td>
+                    <td className="px-5 py-3.5 text-sub max-w-[200px]">
+                      <div className="flex items-center gap-2">
+                        {order.order_type ? <ModeChip orderType={order.order_type} /> : null}
+                        <span className="truncate">{order.restaurant_name}</span>
+                      </div>
+                    </td>
                     <td className="px-5 py-3.5">
                       <div className="leading-tight">
                         {order.customer_name && (
                           <p className="text-text font-medium text-xs">{order.customer_name}</p>
                         )}
                         {order.customer_phone && (
-                          <p className="text-muted text-xs">{order.customer_phone}</p>
+                          <p className="text-muted text-xs tabular-nums">{order.customer_phone}</p>
                         )}
                         {!order.customer_name && !order.customer_phone && (
                           <span className="text-muted">—</span>
                         )}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-right font-bold text-text">{fmt(order.total_paise)}</td>
-                    <td className="px-5 py-3.5 text-right text-muted text-xs">{timeAgo(order.created_at)}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-text tabular-nums">{fmt(order.total_paise)}</td>
+                    <td className="px-5 py-3.5 text-right text-muted text-xs tabular-nums">{timeAgo(order.created_at)}</td>
                   </tr>
                 ))}
               </tbody>

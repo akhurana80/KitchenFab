@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { TableSkeleton } from '../../components/Skeleton';
 import { fmt, timeAgo } from '../../utils/format';
+import { MapPin, Star, Bell, Wallet, RefreshCw } from '../../components/icons';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -48,47 +49,43 @@ type MainTab = 'zones' | 'offers' | 'campaigns' | 'payouts';
 
 function PayoutStatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    pending:  'bg-warning/15 text-warning',
-    approved: 'bg-info/15 text-info',
-    paid:     'bg-success/15 text-success',
-    rejected: 'bg-primary/15 text-primary',
+    pending:  'badge-warning',
+    approved: 'badge-info',
+    paid:     'badge-success',
+    rejected: 'badge-danger',
   };
-  const cls = map[status] ?? 'bg-border/50 text-sub';
-  return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${cls}`}>
-      {status}
-    </span>
-  );
+  return <span className={map[status] ?? 'badge-neutral'}>{status}</span>;
 }
 
 function CampaignStatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    active:   'bg-success/15 text-success',
-    paused:   'bg-warning/15 text-warning',
-    ended:    'bg-border/50 text-muted',
-    draft:    'bg-card text-sub border border-border',
+    active:   'badge-success',
+    paused:   'badge-warning',
+    ended:    'badge-neutral',
+    draft:    'badge-neutral',
   };
-  const cls = map[status] ?? 'bg-border/50 text-sub';
-  return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold capitalize ${cls}`}>
-      {status}
-    </span>
-  );
+  return <span className={map[status] ?? 'badge-neutral'}>{status}</span>;
 }
 
 function ChannelBadge({ channel }: { channel: string }) {
   const map: Record<string, string> = {
-    sms:       'bg-info/15 text-info',
-    email:     'bg-primary/15 text-primary',
-    push:      'bg-warning/15 text-warning',
-    whatsapp:  'bg-success/15 text-success',
-    in_app:    'bg-info/15 text-info',
+    sms:       'badge-info',
+    email:     'badge-danger',
+    push:      'badge-warning',
+    whatsapp:  'badge-success',
+    in_app:    'badge-info',
   };
-  const cls = map[channel] ?? 'bg-border/50 text-sub';
+  return <span className={map[channel] ?? 'badge-neutral'}>{channel.replace(/_/g, ' ')}</span>;
+}
+
+// ── Empty state ───────────────────────────────────────────────────────────────
+
+function EmptyCard({ icon, message }: { icon: React.ReactNode; message: string }) {
   return (
-    <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold uppercase tracking-wide ${cls}`}>
-      {channel.replace(/_/g, ' ')}
-    </span>
+    <div className="card px-5 py-12 flex flex-col items-center gap-3 text-center">
+      <span className="icon-chip w-12 h-12 rounded-2xl bg-card text-muted">{icon}</span>
+      <p className="text-sm text-sub">{message}</p>
+    </div>
   );
 }
 
@@ -115,46 +112,46 @@ function ZonesTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-black text-text">Marketplace Zones</h2>
-        <span className="text-xs text-muted">{zones.length} zones</span>
+        <span className="text-xs text-muted tabular-nums">{zones.length} zones</span>
       </div>
 
       {zones.length === 0 ? (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-10 text-center">
-          <p className="text-sm text-muted">No zones configured.</p>
-        </div>
+        <EmptyCard icon={<MapPin size={22} />} message="No zones configured." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#2A2A2A]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[#2A2A2A] bg-[#1E1E1E]">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Zone Name</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">City</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">SLA (mins)</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Surge Multiplier</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#2A2A2A]">
-              {zones.map((zone) => {
-                const surge = parseFloat(zone.surge_multiplier);
-                const surgeColor = surge > 1.5 ? 'text-primary' : surge > 1.0 ? 'text-warning' : 'text-success';
-                return (
-                  <tr key={zone.id} className="bg-[#141414] hover:bg-[#1E1E1E] transition-colors">
-                    <td className="px-4 py-3">
-                      <span className="text-sm font-bold text-text">{zone.name}</span>
-                    </td>
-                    <td className="px-4 py-3 text-sm text-sub">{zone.city}</td>
-                    <td className="px-4 py-3">
-                      <span className="text-sm font-semibold text-text">{zone.sla_minutes}</span>
-                      <span className="text-xs text-muted ml-1">min</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className={`text-sm font-bold ${surgeColor}`}>{surge.toFixed(2)}×</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="th">Zone Name</th>
+                  <th className="th">City</th>
+                  <th className="th">SLA (mins)</th>
+                  <th className="th">Surge Multiplier</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {zones.map((zone) => {
+                  const surge = parseFloat(zone.surge_multiplier);
+                  const surgeColor = surge > 1.5 ? 'text-primary' : surge > 1.0 ? 'text-warning' : 'text-success';
+                  return (
+                    <tr key={zone.id} className="hover:bg-card/60 transition-colors">
+                      <td className="px-4 py-3">
+                        <span className="text-sm font-bold text-text">{zone.name}</span>
+                      </td>
+                      <td className="px-4 py-3 text-sm text-sub">{zone.city}</td>
+                      <td className="px-4 py-3">
+                        <span className="text-sm font-semibold text-text tabular-nums">{zone.sla_minutes}</span>
+                        <span className="text-xs text-muted ml-1">min</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`text-sm font-bold tabular-nums ${surgeColor}`}>{surge.toFixed(2)}×</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
@@ -184,49 +181,49 @@ function OffersTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-black text-text">Marketplace Offers</h2>
-        <span className="text-xs text-muted">{offers.length} offers</span>
+        <span className="text-xs text-muted tabular-nums">{offers.length} offers</span>
       </div>
 
       {offers.length === 0 ? (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-10 text-center">
-          <p className="text-sm text-muted">No offers configured.</p>
-        </div>
+        <EmptyCard icon={<Star size={22} />} message="No offers configured." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#2A2A2A]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[#2A2A2A] bg-[#1E1E1E]">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Code</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Title</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Discount Type</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Discount Value</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#2A2A2A]">
-              {offers.map((offer) => (
-                <tr key={offer.id} className="bg-[#141414] hover:bg-[#1E1E1E] transition-colors">
-                  <td className="px-4 py-3">
-                    <span className="font-mono text-sm font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">
-                      {offer.code}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-sm font-semibold text-text">{offer.title}</td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs font-semibold text-sub bg-[#1E1E1E] border border-[#2A2A2A] px-2 py-0.5 rounded-md capitalize">
-                      {offer.discount_type.replace(/_/g, ' ')}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm font-bold text-success">
-                      {offer.discount_type === 'percentage'
-                        ? `${offer.discount_value}%`
-                        : fmt(offer.discount_value)}
-                    </span>
-                  </td>
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="th">Code</th>
+                  <th className="th">Title</th>
+                  <th className="th">Discount Type</th>
+                  <th className="th">Discount Value</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {offers.map((offer) => (
+                  <tr key={offer.id} className="hover:bg-card/60 transition-colors">
+                    <td className="px-4 py-3">
+                      <span className="font-mono text-sm font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">
+                        {offer.code}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm font-semibold text-text">{offer.title}</td>
+                    <td className="px-4 py-3">
+                      <span className="badge-neutral capitalize">
+                        {offer.discount_type.replace(/_/g, ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-sm font-bold text-success tabular-nums">
+                        {offer.discount_type === 'percentage'
+                          ? `${offer.discount_value}%`
+                          : fmt(offer.discount_value)}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
@@ -256,43 +253,43 @@ function CampaignsTab() {
     <div>
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-base font-black text-text">Campaigns</h2>
-        <span className="text-xs text-muted">{campaigns.length} campaigns</span>
+        <span className="text-xs text-muted tabular-nums">{campaigns.length} campaigns</span>
       </div>
 
       {campaigns.length === 0 ? (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-10 text-center">
-          <p className="text-sm text-muted">No campaigns found.</p>
-        </div>
+        <EmptyCard icon={<Bell size={22} />} message="No campaigns found." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#2A2A2A]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[#2A2A2A] bg-[#1E1E1E]">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Campaign Name</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Channel</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Budget</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#2A2A2A]">
-              {campaigns.map((campaign) => (
-                <tr key={campaign.id} className="bg-[#141414] hover:bg-[#1E1E1E] transition-colors">
-                  <td className="px-4 py-3">
-                    <span className="text-sm font-bold text-text">{campaign.name}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <ChannelBadge channel={campaign.channel} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm font-semibold text-text">{fmt(campaign.budget_paise)}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <CampaignStatusBadge status={campaign.status} />
-                  </td>
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="th">Campaign Name</th>
+                  <th className="th">Channel</th>
+                  <th className="th">Budget</th>
+                  <th className="th">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {campaigns.map((campaign) => (
+                  <tr key={campaign.id} className="hover:bg-card/60 transition-colors">
+                    <td className="px-4 py-3">
+                      <span className="text-sm font-bold text-text">{campaign.name}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <ChannelBadge channel={campaign.channel} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-sm font-semibold text-text tabular-nums">{fmt(campaign.budget_paise)}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <CampaignStatusBadge status={campaign.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
@@ -372,14 +369,15 @@ function PayoutsTab() {
         <h2 className="text-base font-black text-text">Payout Requests</h2>
         <button
           onClick={() => void fetchPayouts()}
-          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-sub border border-[#2A2A2A] hover:border-muted hover:text-text transition-all"
+          className="btn-secondary btn-sm"
         >
+          <RefreshCw size={14} />
           Refresh
         </button>
       </div>
 
       {/* Filter Tabs */}
-      <div className="flex items-center gap-1 p-1 bg-[#141414] border border-[#2A2A2A] rounded-xl w-fit flex-wrap">
+      <div className="flex items-center gap-1 p-1 bg-surface border border-border rounded-xl w-fit flex-wrap">
         {PAYOUT_FILTER_TABS.map((tab) => {
           const count = tab.key === 'all' ? payouts.length : (counts[tab.key] ?? 0);
           return (
@@ -388,14 +386,14 @@ function PayoutsTab() {
               onClick={() => setFilterTab(tab.key)}
               className={`flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
                 filterTab === tab.key
-                  ? 'bg-[#1E1E1E] text-text shadow-sm'
+                  ? 'bg-card text-text shadow-sm'
                   : 'text-muted hover:text-sub'
               }`}
             >
               {tab.label}
               {count > 0 && (
-                <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
-                  filterTab === tab.key ? 'bg-[#2A2A2A] text-sub' : 'bg-[#1E1E1E] text-muted'
+                <span className={`text-xs px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+                  filterTab === tab.key ? 'bg-border text-sub' : 'bg-card text-muted'
                 }`}>
                   {count}
                 </span>
@@ -407,93 +405,94 @@ function PayoutsTab() {
 
       {/* Payouts Table */}
       {filtered.length === 0 ? (
-        <div className="bg-[#141414] border border-[#2A2A2A] rounded-xl p-10 text-center">
-          <p className="text-sm text-muted">No {filterTab === 'all' ? '' : filterTab} payouts found.</p>
-        </div>
+        <EmptyCard
+          icon={<Wallet size={22} />}
+          message={`No ${filterTab === 'all' ? '' : filterTab} payouts found.`}
+        />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[#2A2A2A]">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-[#2A2A2A] bg-[#1E1E1E]">
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Phone</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Role</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Amount</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Method</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Date</th>
-                <th className="text-left px-4 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#2A2A2A]">
-              {filtered.map((payout) => (
-                <tr key={payout.id} className="bg-[#141414] hover:bg-[#1E1E1E] transition-colors">
-                  <td className="px-4 py-3 text-sm text-text font-semibold">{payout.phone ?? '—'}</td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs font-semibold text-sub capitalize bg-[#1E1E1E] border border-[#2A2A2A] px-2 py-0.5 rounded-md">
-                      {payout.role}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-sm font-bold text-text">{fmt(payout.amount_paise)}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs font-semibold text-sub uppercase tracking-wide">{payout.method}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <PayoutStatusBadge status={payout.status} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="text-xs text-muted" title={payout.created_at}>
-                      {timeAgo(payout.created_at)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1.5">
-                      {payout.status === 'pending' && (
-                        <>
-                          <button
-                            onClick={() => void handleUpdate(payout.id, 'approved')}
-                            disabled={updating === payout.id}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-info/10 text-info hover:bg-info/20 disabled:opacity-50 transition-all"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            onClick={() => void handleUpdate(payout.id, 'rejected')}
-                            disabled={updating === payout.id}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 transition-all"
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )}
-                      {payout.status === 'approved' && (
-                        <>
-                          <button
-                            onClick={() => void handleUpdate(payout.id, 'paid')}
-                            disabled={updating === payout.id}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-success/10 text-success hover:bg-success/20 disabled:opacity-50 transition-all"
-                          >
-                            Mark Paid
-                          </button>
-                          <button
-                            onClick={() => void handleUpdate(payout.id, 'rejected')}
-                            disabled={updating === payout.id}
-                            className="px-2.5 py-1 rounded-lg text-xs font-bold bg-primary/10 text-primary hover:bg-primary/20 disabled:opacity-50 transition-all"
-                          >
-                            Reject
-                          </button>
-                        </>
-                      )}
-                      {(payout.status === 'paid' || payout.status === 'rejected') && (
-                        <span className="text-xs text-muted italic">No actions</span>
-                      )}
-                    </div>
-                  </td>
+        <div className="card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border">
+                  <th className="th">Phone</th>
+                  <th className="th">Role</th>
+                  <th className="th">Amount</th>
+                  <th className="th">Method</th>
+                  <th className="th">Status</th>
+                  <th className="th">Date</th>
+                  <th className="th">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {filtered.map((payout) => (
+                  <tr key={payout.id} className="hover:bg-card/60 transition-colors">
+                    <td className="px-4 py-3 text-sm text-text font-semibold tabular-nums">{payout.phone ?? '—'}</td>
+                    <td className="px-4 py-3">
+                      <span className="badge-neutral capitalize">{payout.role}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-sm font-bold text-text tabular-nums">{fmt(payout.amount_paise)}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-xs font-semibold text-sub uppercase tracking-wide">{payout.method}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <PayoutStatusBadge status={payout.status} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="text-xs text-muted" title={payout.created_at}>
+                        {timeAgo(payout.created_at)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1.5">
+                        {payout.status === 'pending' && (
+                          <>
+                            <button
+                              onClick={() => void handleUpdate(payout.id, 'approved')}
+                              disabled={updating === payout.id}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-info/15 text-info hover:bg-info/25 disabled:opacity-50 transition-all"
+                            >
+                              Approve
+                            </button>
+                            <button
+                              onClick={() => void handleUpdate(payout.id, 'rejected')}
+                              disabled={updating === payout.id}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/15 text-primary hover:bg-primary/25 disabled:opacity-50 transition-all"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        {payout.status === 'approved' && (
+                          <>
+                            <button
+                              onClick={() => void handleUpdate(payout.id, 'paid')}
+                              disabled={updating === payout.id}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-success/15 text-success hover:bg-success/25 disabled:opacity-50 transition-all"
+                            >
+                              Mark Paid
+                            </button>
+                            <button
+                              onClick={() => void handleUpdate(payout.id, 'rejected')}
+                              disabled={updating === payout.id}
+                              className="px-3 py-1.5 rounded-lg text-xs font-bold bg-primary/15 text-primary hover:bg-primary/25 disabled:opacity-50 transition-all"
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+                        {(payout.status === 'paid' || payout.status === 'rejected') && (
+                          <span className="text-xs text-muted italic">No actions</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
@@ -502,19 +501,19 @@ function PayoutsTab() {
 
 // ── Main Screen ───────────────────────────────────────────────────────────────
 
-const MAIN_TABS: { key: MainTab; label: string }[] = [
-  { key: 'zones',     label: 'Zones'     },
-  { key: 'offers',    label: 'Offers'    },
-  { key: 'campaigns', label: 'Campaigns' },
-  { key: 'payouts',   label: 'Payouts'   },
+const MAIN_TABS: { key: MainTab; label: string; icon: React.ReactNode }[] = [
+  { key: 'zones',     label: 'Zones',     icon: <MapPin size={15} /> },
+  { key: 'offers',    label: 'Offers',    icon: <Star size={15} />   },
+  { key: 'campaigns', label: 'Campaigns', icon: <Bell size={15} />   },
+  { key: 'payouts',   label: 'Payouts',   icon: <Wallet size={15} /> },
 ];
 
 export default function OperationsScreen() {
   const [activeTab, setActiveTab] = useState<MainTab>('zones');
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-text">
-      <div className="max-w-screen-xl mx-auto px-6 py-8 space-y-6">
+    <div className="min-h-screen bg-bg text-text">
+      <div className="max-w-screen-xl mx-auto px-6 py-8 space-y-6 animate-page-in">
 
         {/* Header */}
         <div>
@@ -523,17 +522,18 @@ export default function OperationsScreen() {
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-1 p-1 bg-[#141414] border border-[#2A2A2A] rounded-xl w-fit">
+        <div className="flex items-center gap-1 p-1 bg-surface border border-border rounded-xl w-fit">
           {MAIN_TABS.map((tab) => (
             <button
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
-              className={`px-5 py-2 rounded-lg text-sm font-bold transition-all ${
+              className={`flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-bold transition-all ${
                 activeTab === tab.key
-                  ? 'bg-[#1E1E1E] text-text shadow-sm'
+                  ? 'bg-card text-text shadow-sm'
                   : 'text-muted hover:text-sub'
               }`}
             >
+              {tab.icon}
               {tab.label}
             </button>
           ))}

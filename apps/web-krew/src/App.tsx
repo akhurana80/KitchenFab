@@ -19,6 +19,7 @@ import AdminProfileScreen from './screens/admin/ProfileScreen';
 import OperationsScreen from './screens/admin/OperationsScreen';
 import FleetScreen from './screens/delivery-admin/FleetScreen';
 import OfflineBanner from './components/OfflineBanner';
+import { Loader } from './components/icons';
 
 function RoleRoot() {
   const { role } = useAuth();
@@ -34,7 +35,12 @@ export default function App() {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
-        <div className="text-4xl animate-spin">⚙️</div>
+        <div className="flex flex-col items-center gap-4 animate-fade-in">
+          <div className="icon-chip w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20">
+            <Loader size={28} className="animate-spin text-primary" />
+          </div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted">Loading KREW…</p>
+        </div>
       </div>
     );
   }

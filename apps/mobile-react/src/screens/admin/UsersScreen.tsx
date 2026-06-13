@@ -16,16 +16,24 @@ import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { UserCardSkeleton } from "../../components/Skeleton";
 import { titleCase, useOperation } from "../../utils";
+import { colors, radius, alpha, type as ty } from "../../theme";
+import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
+
+const RED   = colors.danger;
+const GREEN = colors.success;
+const TEXT2 = colors.sub;
+const TEXT3 = colors.borderStrong;
 
 type User = { id: string; phone: string | null; email: string | null; name: string | null; role: string; is_banned: boolean };
 
 const ROLE_COLOR: Record<string, string> = {
-  customer:       "#30D158",
-  driver:         "#34C759",
-  restaurant:     "#FF9F0A",
-  admin:          "#0A84FF",
-  super_admin:    "#BF5AF2",
-  delivery_admin: "#FF6B35",
+  customer:       colors.successAlt,
+  driver:         colors.success,
+  restaurant:     colors.warning,
+  admin:          colors.info,
+  super_admin:    colors.purple,
+  delivery_admin: colors.brandAlt,
 };
 
 const ROLE_LABEL: Record<string, string> = {
@@ -63,7 +71,7 @@ function getInitials(user: User): string {
 }
 
 function roleColor(role: string): string {
-  return ROLE_COLOR[role] ?? "#8E8E93";
+  return ROLE_COLOR[role] ?? TEXT2;
 }
 
 function roleLabel(role: string): string {
@@ -151,6 +159,7 @@ export function AdminUsersScreen() {
               const updated = await api.banUser(token, user.id, !user.is_banned);
               if (updated) {
                 updateUser(updated);
+                haptics.success();
                 Toast.show({
                   type: "success",
                   text1: updated.is_banned ? "User banned" : "User unbanned",
@@ -176,6 +185,7 @@ export function AdminUsersScreen() {
             const updated = await api.changeUserRole(token, user.id, r);
             if (updated) {
               updateUser(updated);
+              haptics.success();
               Toast.show({ type: "success", text1: "Role updated", text2: `→ ${roleLabel(updated.role)}`, position: "bottom" });
             }
           });
@@ -200,6 +210,7 @@ export function AdminUsersScreen() {
               const updated = await api.banUser(token, user.id, true);
               if (updated) {
                 updateUser(updated);
+                haptics.success();
                 Toast.show({ type: "success", text1: "Account deactivated", text2: name, position: "bottom" });
               }
             });
@@ -209,58 +220,70 @@ export function AdminUsersScreen() {
     );
   }
 
-  function renderUser({ item }: { item: User }) {
+  function renderUser({ item, index }: { item: User; index: number }) {
     const color    = roleColor(item.role);
     const initStr  = getInitials(item);
     const name     = item.name ?? item.phone ?? item.email ?? item.id.slice(-8);
     const subLine  = [item.phone, item.email].filter(Boolean).join(" · ") || item.id.slice(-12);
 
     return (
-      <View style={styles.card}>
-        <View style={[styles.cardAccent, { backgroundColor: color }]} />
-        <View style={styles.cardBody}>
-          {/* Top row */}
-          <View style={styles.topRow}>
-            <View style={[styles.avatar, { backgroundColor: color + "1A", borderColor: color + "50" }]}>
-              <Text style={[styles.avatarText, { color }]}>{initStr}</Text>
-            </View>
-            <View style={styles.userInfo}>
-              <Text style={styles.userName} numberOfLines={1}>{name}</Text>
-              <Text style={styles.userSub} numberOfLines={1}>{subLine}</Text>
-            </View>
-            <View style={styles.badgeStack}>
-              <View style={[styles.rolePill, { backgroundColor: color + "1A", borderColor: color + "50" }]}>
-                <Text style={[styles.rolePillText, { color }]}>{roleLabel(item.role)}</Text>
+      <FadeSlideIn index={index} stagger={40}>
+        <Card unpadded style={styles.card}>
+          <View style={[styles.cardAccent, { backgroundColor: color }]} />
+          <View style={styles.cardBody}>
+            {/* Top row */}
+            <View style={styles.topRow}>
+              <View style={[styles.avatar, { backgroundColor: alpha(color, "1A"), borderColor: alpha(color, "50") }]}>
+                <Text style={[styles.avatarText, { color }]}>{initStr}</Text>
               </View>
-              {item.is_banned && (
-                <View style={styles.bannedPill}>
-                  <Text style={styles.bannedPillText}>Banned</Text>
-                </View>
+              <View style={styles.userInfo}>
+                <Text style={styles.userName} numberOfLines={1}>{name}</Text>
+                <Text style={styles.userSub} numberOfLines={1}>{subLine}</Text>
+              </View>
+              <View style={styles.badgeStack}>
+                <Badge label={roleLabel(item.role)} color={color} />
+                {item.is_banned && <Badge label="Banned" color={RED} />}
+              </View>
+            </View>
+
+            {/* Actions */}
+            <View style={styles.actionRow}>
+              <Button
+                title={item.is_banned ? "✓ Unban" : "⊘ Ban"}
+                variant={item.is_banned ? "ghost" : "danger"}
+                accent={GREEN}
+                size="sm"
+                haptic={item.is_banned ? "light" : "warning"}
+                onPress={() => handleBanToggle(item)}
+                containerStyle={{ flex: 1 }}
+                style={{ width: "100%" }}
+              />
+              <Button
+                title="Change Role ↓"
+                variant="secondary"
+                size="sm"
+                haptic="light"
+                onPress={() => handleChangeRole(item)}
+                containerStyle={{ flex: 1 }}
+                style={{ width: "100%" }}
+                textStyle={{ color: TEXT2 }}
+              />
+              {!item.is_banned && item.role !== "super_admin" && (
+                <Button
+                  title="Deactivate"
+                  variant="ghost"
+                  accent={colors.brandAlt}
+                  size="sm"
+                  haptic="warning"
+                  onPress={() => handleDeactivate(item)}
+                  containerStyle={{ flex: 1 }}
+                  style={{ width: "100%" }}
+                />
               )}
             </View>
           </View>
-
-          {/* Actions */}
-          <View style={styles.actionRow}>
-            <Pressable
-              style={[styles.actionBtn, item.is_banned ? styles.unbanBtn : styles.banBtn]}
-              onPress={() => handleBanToggle(item)}
-            >
-              <Text style={[styles.actionBtnText, { color: item.is_banned ? "#34C759" : "#FF3B30" }]}>
-                {item.is_banned ? "✓ Unban" : "⊘ Ban"}
-              </Text>
-            </Pressable>
-            <Pressable style={[styles.actionBtn, styles.roleBtn]} onPress={() => handleChangeRole(item)}>
-              <Text style={[styles.actionBtnText, { color: "#8E8E93" }]}>Change Role ↓</Text>
-            </Pressable>
-            {!item.is_banned && item.role !== "super_admin" && (
-              <Pressable style={[styles.actionBtn, styles.deactivateBtn]} onPress={() => handleDeactivate(item)}>
-                <Text style={[styles.actionBtnText, { color: "#FF6B35" }]}>Deactivate</Text>
-              </Pressable>
-            )}
-          </View>
-        </View>
-      </View>
+        </Card>
+      </FadeSlideIn>
     );
   }
 
@@ -268,7 +291,7 @@ export function AdminUsersScreen() {
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF3B30" />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       ListHeaderComponent={
         <>
           {/* Search */}
@@ -279,12 +302,12 @@ export function AdminUsersScreen() {
               value={searchQuery}
               onChangeText={onSearchChange}
               placeholder="Search by name, phone, email…"
-              placeholderTextColor="#3A3A3C"
+              placeholderTextColor={colors.muted}
               returnKeyType="search"
               autoCapitalize="none"
             />
             {searchQuery.length > 0 && (
-              <Pressable onPress={() => onSearchChange("")}>
+              <Pressable onPress={() => { haptics.light(); onSearchChange(""); }}>
                 <Text style={styles.clearText}>✕</Text>
               </Pressable>
             )}
@@ -294,12 +317,14 @@ export function AdminUsersScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterStrip} contentContainerStyle={{ paddingRight: 16 }}>
             {ROLE_FILTERS.map(r => {
               const active = roleFilter === r;
-              const color  = r === "all" ? "#FF3B30" : roleColor(r);
+              const color  = r === "all" ? RED : roleColor(r);
               const count  = r === "all" ? users.length : (roleCounts[r] ?? 0);
               return (
-                <Pressable
+                <PressableScale
                   key={r}
-                  style={[styles.chip, active && { backgroundColor: color + "1A", borderColor: color }]}
+                  haptic="selection"
+                  scaleTo={0.94}
+                  style={[styles.chip, active && { backgroundColor: alpha(color, "1A"), borderColor: color }]}
                   onPress={() => setRoleFilter(r)}
                 >
                   <Text style={[styles.chipText, active && { color }]}>
@@ -310,7 +335,7 @@ export function AdminUsersScreen() {
                       <Text style={[styles.chipCountText, active && { color: "#fff" }]}>{count}</Text>
                     </View>
                   )}
-                </Pressable>
+                </PressableScale>
               );
             })}
           </ScrollView>
@@ -318,7 +343,7 @@ export function AdminUsersScreen() {
           {/* Stats line */}
           <View style={styles.statsBar}>
             {loading && !refreshing
-              ? <ActivityIndicator size="small" color="#FF3B30" />
+              ? <ActivityIndicator size="small" color={RED} />
               : <Text style={styles.statsText}>
                   {total} total users
                   {roleFilter !== "all" && ` · ${displayed.length} ${roleLabel(roleFilter).toLowerCase()}s`}
@@ -334,20 +359,19 @@ export function AdminUsersScreen() {
         loading && !refreshing ? (
           <View>{Array.from({ length: 5 }).map((_, i) => <UserCardSkeleton key={i} />)}</View>
         ) : (
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyIcon}>👤</Text>
-            <Text style={styles.emptyTitle}>No users found</Text>
-            <Text style={styles.emptySub}>
-              {searchQuery.trim() ? "Try a different search." : "No users in the system yet."}
-            </Text>
-          </View>
+          <EmptyState
+            icon="people-outline"
+            title="No users found"
+            subtitle={searchQuery.trim() ? "Try a different search." : "No users in the system yet."}
+            tint={RED}
+          />
         )
       }
       ListFooterComponent={
         page < totalPages ? (
-          <Pressable style={styles.loadMoreBtn} onPress={loadMore} disabled={loadingMore}>
+          <Pressable style={styles.loadMoreBtn} onPress={() => { haptics.light(); void loadMore(); }} disabled={loadingMore}>
             {loadingMore
-              ? <ActivityIndicator color="#FF3B30" />
+              ? <ActivityIndicator color={RED} />
               : <Text style={styles.loadMoreText}>Load more · {total - users.length} remaining</Text>
             }
           </Pressable>
@@ -360,40 +384,40 @@ export function AdminUsersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0A0A0A" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content:   { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 48 },
 
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#141414",
-    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: "#1E1E1E",
+    borderColor: colors.border,
     paddingHorizontal: 12,
     marginBottom: 12,
     gap: 8,
   },
-  searchMagnifier: { fontSize: 16, color: "#3A3A3C" },
-  searchInput:     { flex: 1, color: "#fff", fontSize: 14, paddingVertical: 13 },
-  clearText:       { color: "#3A3A3C", fontSize: 16, paddingLeft: 4 },
+  searchMagnifier: { fontSize: 16, color: TEXT3 },
+  searchInput:     { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 13 },
+  clearText:       { color: TEXT3, fontSize: 16, paddingLeft: 4 },
 
   filterStrip: { marginBottom: 10 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 20,
+    borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: "#1E1E1E",
-    backgroundColor: "#141414",
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     gap: 5,
   },
-  chipText:      { color: "#3A3A3C", fontSize: 12, fontWeight: "600" },
+  chipText:      { color: TEXT3, fontSize: 12, fontWeight: "600" },
   chipCount: {
-    backgroundColor: "#2C2C2E",
+    backgroundColor: colors.card,
     borderRadius: 10,
     minWidth: 18,
     height: 18,
@@ -401,18 +425,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 4,
   },
-  chipCountText: { color: "#8E8E93", fontSize: 10, fontWeight: "700" },
+  chipCountText: { color: TEXT2, fontSize: 10, fontWeight: "700" },
 
   statsBar:    { marginBottom: 14, height: 20, justifyContent: "center" },
-  statsText:   { color: "#3A3A3C", fontSize: 12 },
+  statsText:   { ...ty.caption, color: colors.muted },
 
   card: {
     flexDirection: "row",
-    backgroundColor: "#141414",
-    borderRadius: 14,
     marginBottom: 10,
-    borderWidth: 1,
-    borderColor: "#1E1E1E",
     overflow: "hidden",
   },
   cardAccent: { width: 3 },
@@ -432,47 +452,14 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: 14, fontWeight: "800" },
 
   userInfo:    { flex: 1, marginRight: 8 },
-  userName:    { color: "#fff", fontSize: 14, fontWeight: "700", marginBottom: 3 },
-  userSub:     { color: "#3A3A3C", fontSize: 12 },
+  userName:    { color: colors.text, fontSize: 14, fontWeight: "700", marginBottom: 3 },
+  userSub:     { color: colors.muted, fontSize: 12 },
 
-  badgeStack:    { alignItems: "flex-end", gap: 4 },
-  rolePill: {
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-  },
-  rolePillText:  { fontSize: 11, fontWeight: "700" },
-  bannedPill: {
-    backgroundColor: "#FF3B3015",
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: "#FF3B3060",
-  },
-  bannedPillText: { color: "#FF3B30", fontSize: 10, fontWeight: "700" },
+  badgeStack:  { alignItems: "flex-end", gap: 4 },
 
   actionRow: { flexDirection: "row", gap: 8 },
-  actionBtn: {
-    flex: 1,
-    borderRadius: 8,
-    paddingVertical: 8,
-    alignItems: "center",
-    borderWidth: 1,
-  },
-  banBtn:        { borderColor: "#FF3B3040", backgroundColor: "#FF3B3008" },
-  unbanBtn:      { borderColor: "#34C75940", backgroundColor: "#34C75908" },
-  roleBtn:       { borderColor: "#2C2C2E",   backgroundColor: "#1C1C1E" },
-  deactivateBtn: { borderColor: "#FF6B3540", backgroundColor: "#FF6B3508" },
-  actionBtnText: { fontSize: 12, fontWeight: "600" },
-
-  emptyBox:   { alignItems: "center", paddingVertical: 60 },
-  emptyIcon:  { fontSize: 40, marginBottom: 12 },
-  emptyTitle: { color: "#636366", fontSize: 16, fontWeight: "600", marginBottom: 6 },
-  emptySub:   { color: "#3A3A3C", fontSize: 13, textAlign: "center" },
 
   loadMoreBtn:  { alignItems: "center", paddingVertical: 18 },
-  loadMoreText: { color: "#FF3B30", fontSize: 13, fontWeight: "600" },
-  endLine:      { color: "#2C2C2E", fontSize: 12, textAlign: "center", paddingVertical: 18 },
+  loadMoreText: { color: RED, fontSize: 13, fontWeight: "600" },
+  endLine:      { color: colors.faint, fontSize: 12, textAlign: "center", paddingVertical: 18 },
 });

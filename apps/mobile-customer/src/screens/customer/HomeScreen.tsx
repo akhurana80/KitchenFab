@@ -14,7 +14,10 @@ import { OfferBannerSkeleton, RestaurantCardSkeleton } from '../../components/Sk
 import { OfferBanners as SharedOfferBanners, OfferModal as SharedOfferModal } from '../../components/OfferBanners';
 import { CartPreviewSheet } from '../../components/CartPreviewSheet';
 import { showToast } from '../../components/Toast';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
+import { FadeSlideIn, FoodImage, PressableScale } from '../../components/ui';
+import { lightImpact, selectionTap } from '../../utils/haptics';
+import { walkMinutes } from '../../utils/geo';
 import type { HomeScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
@@ -34,13 +37,27 @@ const CUISINE_CATEGORIES = [
 ] as const;
 
 const BANNER_PALETTES = [
-  { bg: '#E23744', circle: 'rgba(255,255,255,0.14)', emoji: '🍕' },
-  { bg: '#059669', circle: 'rgba(255,255,255,0.14)', emoji: '🍜' },
-  { bg: '#7C3AED', circle: 'rgba(255,255,255,0.14)', emoji: '🍛' },
-  { bg: '#D97706', circle: 'rgba(255,255,255,0.14)', emoji: '🍔' },
-  { bg: '#DB2777', circle: 'rgba(255,255,255,0.14)', emoji: '🎉' },
-  { bg: '#1D4ED8', circle: 'rgba(255,255,255,0.14)', emoji: '🍱' },
+  { bg: colors.accentRose, circle: 'rgba(255,255,255,0.14)', emoji: '🍕' },
+  { bg: colors.accentEmerald, circle: 'rgba(255,255,255,0.14)', emoji: '🍜' },
+  { bg: colors.accentViolet, circle: 'rgba(255,255,255,0.14)', emoji: '🍛' },
+  { bg: colors.primaryDark, circle: 'rgba(255,255,255,0.14)', emoji: '🍔' },
+  { bg: colors.accentPink, circle: 'rgba(255,255,255,0.14)', emoji: '🎉' },
+  { bg: colors.accentBlue, circle: 'rgba(255,255,255,0.14)', emoji: '🍱' },
 ] as const;
+
+/** Presentation-only: maps a cuisine string to an accent tint for the card emoji tile. */
+function cuisineAccent(cuisine?: string | null): string {
+  const c = (cuisine ?? '').toLowerCase();
+  if (c.includes('pizza') || c.includes('italian')) return colors.accentRose;
+  if (c.includes('biryani') || c.includes('north')) return colors.accentViolet;
+  if (c.includes('burger') || c.includes('fast')) return colors.primary;
+  if (c.includes('chinese') || c.includes('asian')) return colors.accentRed;
+  if (c.includes('south')) return colors.accentEmerald;
+  if (c.includes('roll') || c.includes('wrap')) return colors.accentPink;
+  if (c.includes('dessert') || c.includes('bakery') || c.includes('sweet')) return colors.accentMagenta;
+  if (c.includes('healthy') || c.includes('salad')) return colors.accentGreen;
+  return colors.primary;
+}
 
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
@@ -102,6 +119,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [searching, setSearching] = useState(false);
   const [lat, setLat] = useState(28.6139);
   const [lng, setLng] = useState(77.209);
+  const [hasLocation, setHasLocation] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Bounce cart button when item count changes
@@ -157,15 +176,27 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
     );
   }, [trending, searchResults, query, selectedCuisine]);
 
+  // Microzone summary — only when we have real device coords
+  const zone = useMemo(() => {
+    if (!hasLocation) return null;
+    const distances = trending
+      .map(r => (r.distance_km != null ? Number(r.distance_km) : null))
+      .filter((d): d is number => d != null && Number.isFinite(d));
+    const nearby = distances.filter(d => d <= 2);
+    if (nearby.length === 0) return null;
+    return { count: nearby.length, closestWalkMin: walkMinutes(Math.min(...nearby)) };
+  }, [hasLocation, trending]);
+
   useEffect(() => {
     void Location.requestForegroundPermissionsAsync().then(p => {
       if (p.status === 'granted') {
         Location.getCurrentPositionAsync({}).then(pos => {
           setLat(pos.coords.latitude);
           setLng(pos.coords.longitude);
+          setHasLocation(true);
         }).catch(() => {});
       }
-    });
+    }).catch(() => {});
   }, []);
 
   const load = useCallback(async () => {
@@ -211,6 +242,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const onRefresh = useCallback(() => {
+    lightImpact();
     setRefreshing(true);
     load().finally(() => setRefreshing(false));
   }, [load]);
@@ -241,9 +273,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           <Ionicons name="wifi-outline" size={52} color={colors.textMuted} />
           <Text style={styles.errorTitle}>Could not load</Text>
           <Text style={styles.errorSub}>{error}</Text>
-          <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
+          <PressableScale style={styles.retryBtn} haptic onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
             <Text style={styles.retryText}>Try Again</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       </SafeAreaView>
     );
@@ -272,25 +304,34 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             ) : (
               <Text style={styles.subheading}>What are you craving today?</Text>
             )}
+            {zone && (
+              <View style={styles.zoneChip}>
+                <Ionicons name="walk-outline" size={12} color={colors.success} />
+                <Text style={styles.zoneChipText}>
+                  {zone.count} restaurant{zone.count > 1 ? 's' : ''} near you · closest ~{zone.closestWalkMin} min walk
+                </Text>
+              </View>
+            )}
           </View>
 
           {/* Premium cart button top-right */}
           {totalItems > 0 ? (
             <Animated.View style={{ transform: [{ scale: cartScaleAnim }] }}>
-              <Pressable
-                style={({ pressed }) => [styles.cartPill, pressed && { opacity: 0.88 }]}
+              <PressableScale
+                style={styles.cartPill}
+                haptic
                 onPress={() => setCartSheetVisible(true)}
               >
-                <Ionicons name="bag" size={16} color="#000" />
+                <Ionicons name="bag" size={16} color={colors.onPrimary} />
                 <Text style={styles.cartPillCount}>{totalItems}</Text>
                 <View style={styles.cartPillDivider} />
                 <Text style={styles.cartPillTotal}>₹{Math.round(totalPaise / 100)}</Text>
-              </Pressable>
+              </PressableScale>
             </Animated.View>
           ) : (
-            <Pressable style={styles.cartIconEmpty} onPress={() => setCartSheetVisible(true)}>
+            <PressableScale style={styles.cartIconEmpty} scaleTo={0.9} onPress={() => setCartSheetVisible(true)}>
               <Ionicons name="bag-outline" size={22} color={colors.textMuted} />
-            </Pressable>
+            </PressableScale>
           )}
         </View>
 
@@ -301,11 +342,11 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onPress={() => setOrderMode('delivery')}
           >
             <View style={[styles.modeIconWrap, orderMode === 'delivery' && styles.modeIconWrapDelivery]}>
-              <Ionicons name="bicycle" size={20} color={orderMode === 'delivery' ? '#000' : colors.textMuted} />
+              <Ionicons name={modeMeta.delivery.icon} size={20} color={orderMode === 'delivery' ? colors.onPrimary : colors.textMuted} />
             </View>
             <Text style={[styles.modeLabel, orderMode === 'delivery' && styles.modeLabelActive]}>Delivery</Text>
             <Text style={[styles.modeSub, orderMode === 'delivery' && styles.modeSubActive]}>30–45 min</Text>
-            {orderMode === 'delivery' && <View style={styles.modeActiveBadge}><Ionicons name="checkmark" size={10} color="#000" /></View>}
+            {orderMode === 'delivery' && <View style={styles.modeActiveBadge}><Ionicons name="checkmark" size={10} color={colors.onPrimary} /></View>}
           </Pressable>
 
           <Pressable
@@ -313,12 +354,12 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onPress={() => { if (orderMode !== 'pickup') setPickupModalVisible(true); }}
           >
             <View style={[styles.modeIconWrap, orderMode === 'pickup' && styles.modeIconWrapPickup]}>
-              <Ionicons name={orderMode === 'pickup' ? 'walk' : 'walk-outline'} size={20} color={orderMode === 'pickup' ? '#000' : colors.textMuted} />
+              <Ionicons name={orderMode === 'pickup' ? modeMeta.pickup.icon : 'bag-handle-outline'} size={20} color={orderMode === 'pickup' ? colors.onPrimary : colors.textMuted} />
             </View>
             <Text style={[styles.modeLabel, orderMode === 'pickup' && styles.modeLabelPickup]}>Pickup</Text>
             <Text style={[styles.modeSub, orderMode === 'pickup' && styles.modeSubPickup]}>No fee</Text>
             {orderMode !== 'pickup' && <View style={styles.modeNewBadge}><Text style={styles.modeNewBadgeText}>NEW</Text></View>}
-            {orderMode === 'pickup' && <View style={[styles.modeActiveBadge, { backgroundColor: colors.success }]}><Ionicons name="checkmark" size={10} color="#000" /></View>}
+            {orderMode === 'pickup' && <View style={[styles.modeActiveBadge, { backgroundColor: colors.success }]}><Ionicons name="checkmark" size={10} color={colors.onPrimary} /></View>}
           </Pressable>
 
           <Pressable
@@ -326,14 +367,14 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             onPress={() => { if (orderMode !== 'dine_in') setDineInModalVisible(true); }}
           >
             <View style={[styles.modeIconWrap, orderMode === 'dine_in' && styles.modeIconWrapDineIn]}>
-              <Ionicons name="restaurant" size={20} color={orderMode === 'dine_in' ? '#000' : colors.textMuted} />
+              <Ionicons name={modeMeta.dine_in.icon} size={20} color={orderMode === 'dine_in' ? colors.onPrimary : colors.textMuted} />
             </View>
             <Text style={[styles.modeLabel, orderMode === 'dine_in' && styles.modeLabelDineIn]}>Dine-In</Text>
             <Text style={[styles.modeSub, orderMode === 'dine_in' && styles.modeSubDineIn]}>Sit & eat</Text>
             <View style={styles.dineInStarBadge}>
               <Text style={styles.dineInStarText}>★</Text>
             </View>
-            {orderMode === 'dine_in' && <View style={[styles.modeActiveBadge, { backgroundColor: colors.info, top: spacing.sm + 18, right: spacing.sm }]}><Ionicons name="checkmark" size={10} color="#fff" /></View>}
+            {orderMode === 'dine_in' && <View style={[styles.modeActiveBadge, { backgroundColor: modeMeta.dine_in.color, top: spacing.sm + 18, right: spacing.sm }]}><Ionicons name="checkmark" size={10} color={colors.onDark} /></View>}
           </Pressable>
         </View>
 
@@ -342,7 +383,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           styles.quickDineInStrip,
           orderMode === 'quick_dine_in' && styles.quickDineInStripActive,
           orderMode !== 'quick_dine_in' && {
-            borderColor: quickDineInPulse.interpolate({ inputRange: [0, 1], outputRange: [colors.info + '60', colors.info] }),
+            borderColor: quickDineInPulse.interpolate({ inputRange: [0, 1], outputRange: [modeMeta.quick_dine_in.color + '60', modeMeta.quick_dine_in.color] }),
             shadowOpacity: quickDineInPulse.interpolate({ inputRange: [0, 1], outputRange: [0, 0.35] }),
           },
         ]}>
@@ -358,7 +399,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           >
             <View style={styles.quickDineInLeft}>
               <View style={styles.quickDineInIconWrap}>
-                <Text style={styles.quickDineInIcon}>⚡</Text>
+                <Ionicons name={modeMeta.quick_dine_in.icon} size={20} color={modeMeta.quick_dine_in.color} />
               </View>
               <View>
                 <Text style={styles.quickDineInLabel}>
@@ -369,8 +410,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               </View>
             </View>
             {orderMode === 'quick_dine_in'
-              ? <Ionicons name="checkmark-circle" size={22} color="#d97706" />
-              : <Ionicons name="chevron-forward" size={18} color={colors.info} />
+              ? <Ionicons name="checkmark-circle" size={22} color={modeMeta.quick_dine_in.color} />
+              : <Ionicons name="chevron-forward" size={18} color={modeMeta.quick_dine_in.color} />
             }
           </Pressable>
         </Animated.View>
@@ -496,7 +537,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                   <Text style={styles.emptySub}>Try a different search or check back later</Text>
                 </View>
               )
-              : filtered.map(r => <RestaurantCard key={r.id} restaurant={r} onPress={() =>
+              : filtered.map(r => <RestaurantCard key={r.id} restaurant={r} showDistance={hasLocation} onPress={() =>
                   navigation.navigate('RestaurantDetail', { restaurantId: r.id, restaurantName: r.name })
                 } />)
           }
@@ -724,27 +765,45 @@ function OfferBannerCard({ offer, width, palette, isApplied, onPress }: {
   );
 }
 
-function RestaurantCard({ restaurant, onPress }: {
+function RestaurantCard({ restaurant, onPress, showDistance }: {
   restaurant: TrendingRestaurant;
   onPress: () => void;
+  showDistance?: boolean;
 }) {
   const meta = [
     restaurant.cuisine_type,
     restaurant.rating != null ? `⭐ ${Number(restaurant.rating).toFixed(1)}` : null,
-    restaurant.distance_km != null ? `${Number(restaurant.distance_km).toFixed(1)} km` : null,
+    showDistance && restaurant.distance_km != null ? `${Number(restaurant.distance_km).toFixed(1)} km` : null,
     restaurant.predicted_eta_minutes > 0 ? `${restaurant.predicted_eta_minutes} min` : null,
   ].filter(Boolean).join(' · ');
 
+  const distKm = restaurant.distance_km != null ? Number(restaurant.distance_km) : null;
+  const showWalk = showDistance && distKm != null && Number.isFinite(distKm) && distKm <= 2;
+
   return (
     <Pressable style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]} onPress={onPress}>
-      <View style={styles.cardImagePlaceholder}>
-        <Text style={{ fontSize: 28 }}>🍽️</Text>
-      </View>
+      <FoodImage uri={restaurant.photo_url} style={styles.cardImagePlaceholder} emoji="🍽️" emojiSize={28} />
       <View style={styles.cardBody}>
         <Text style={styles.cardName} numberOfLines={1}>{restaurant.name}</Text>
         <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text>
         {restaurant.starting_price_paise != null && (
           <Text style={styles.cardPrice}>from {formatCurrency(restaurant.starting_price_paise)}</Text>
+        )}
+        {(showWalk || restaurant.supports_dine_in === true) && (
+          <View style={styles.cardChipsRow}>
+            {showWalk && (
+              <View style={styles.walkChip}>
+                <Ionicons name="walk-outline" size={10} color={colors.success} />
+                <Text style={styles.walkChipText}>{walkMinutes(distKm!)} min walk</Text>
+              </View>
+            )}
+            {restaurant.supports_dine_in === true && (
+              <View style={styles.tableRow}>
+                <View style={styles.tableDot} />
+                <Text style={styles.tableLabel}>Table available</Text>
+              </View>
+            )}
+          </View>
         )}
       </View>
     </Pressable>
@@ -767,9 +826,9 @@ const styles = StyleSheet.create({
     shadowColor: colors.primary, shadowOpacity: 0.5,
     shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 6,
   },
-  cartPillCount: { fontSize: 13, fontWeight: '900', color: '#000' },
+  cartPillCount: { fontSize: 13, fontWeight: '900', color: colors.onPrimary },
   cartPillDivider: { width: 1, height: 12, backgroundColor: 'rgba(0,0,0,0.2)' },
-  cartPillTotal: { fontSize: 13, fontWeight: '900', color: '#000' },
+  cartPillTotal: { fontSize: 13, fontWeight: '900', color: colors.onPrimary },
   cartIconEmpty: {
     width: 40, height: 40, borderRadius: 20,
     backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border,
@@ -844,7 +903,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6, paddingVertical: 2,
   },
   modeNewBadgeText: {
-    fontSize: 9, fontWeight: '900', color: '#000', letterSpacing: 0.8,
+    fontSize: 9, fontWeight: '900', color: colors.onPrimary, letterSpacing: 0.8,
   },
   modeActiveBadge: {
     position: 'absolute',
@@ -859,21 +918,21 @@ const styles = StyleSheet.create({
     top: spacing.sm, right: spacing.sm,
   },
   dineInStarText: {
-    fontSize: 13, color: '#F59E0B', lineHeight: 16,
+    fontSize: 13, color: colors.primary, lineHeight: 16,
   },
   modeCardActiveDineIn: {
-    borderColor: colors.info,
-    backgroundColor: colors.infoFaded,
+    borderColor: modeMeta.dine_in.color,
+    backgroundColor: modeMeta.dine_in.faded,
   },
-  modeIconWrapDineIn: { backgroundColor: colors.info },
-  modeLabelDineIn: { color: colors.info },
-  modeSubDineIn: { color: colors.info },
+  modeIconWrapDineIn: { backgroundColor: modeMeta.dine_in.color },
+  modeLabelDineIn: { color: modeMeta.dine_in.color },
+  modeSubDineIn: { color: modeMeta.dine_in.color },
 
   quickDineInStrip: {
     backgroundColor: colors.surface,
     borderRadius: radius.xl,
-    borderWidth: 1.5, borderColor: colors.info + '60',
-    shadowColor: colors.info,
+    borderWidth: 1.5, borderColor: modeMeta.quick_dine_in.color + '60',
+    shadowColor: modeMeta.quick_dine_in.color,
     shadowOffset: { width: 0, height: 0 },
     shadowRadius: 8, elevation: 4,
   },
@@ -882,18 +941,18 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   quickDineInStripActive: {
-    borderColor: '#d97706',
+    borderColor: colors.primaryDark,
     backgroundColor: 'rgba(217,119,6,0.08)',
   },
   quickDineInLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   quickDineInIconWrap: {
     width: 40, height: 40, borderRadius: 20,
-    backgroundColor: colors.infoFaded,
+    backgroundColor: modeMeta.quick_dine_in.faded,
     alignItems: 'center', justifyContent: 'center',
   },
   quickDineInIcon: { fontSize: 20 },
-  quickDineInLabel: { fontSize: 14, fontWeight: '800', color: colors.info },
-  quickDineInActive: { color: '#d97706' },
+  quickDineInLabel: { fontSize: 14, fontWeight: '800', color: modeMeta.quick_dine_in.color },
+  quickDineInActive: { color: colors.primaryDark },
   quickDineInSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
   searchRow: {
@@ -910,7 +969,7 @@ const styles = StyleSheet.create({
   errorTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
   errorSub: { ...typography.sm, color: colors.textSub, textAlign: 'center' },
   retryBtn: { marginTop: spacing.sm, backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
-  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  retryText: { color: colors.onDark, fontWeight: '700', fontSize: 15 },
   searchInput: {
     flex: 1,
     paddingVertical: spacing.md,
@@ -950,7 +1009,7 @@ const styles = StyleSheet.create({
   pillActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   pillEmoji: { fontSize: 15 },
   pillLabel: { fontSize: 13, fontWeight: '600', color: colors.textSub },
-  pillLabelActive: { color: '#fff', fontWeight: '700' },
+  pillLabelActive: { color: colors.onDark, fontWeight: '700' },
 
   bannerCard: {
     borderRadius: radius.xl,
@@ -971,7 +1030,7 @@ const styles = StyleSheet.create({
     bottom: -45, right: 30,
   },
   bannerBody: { flex: 1, gap: 5, zIndex: 1 },
-  bannerDiscount: { fontSize: 36, fontWeight: '900', color: '#fff', letterSpacing: -1 },
+  bannerDiscount: { fontSize: 36, fontWeight: '900', color: colors.onDark, letterSpacing: -1 },
   bannerTitle: { fontSize: 12, color: 'rgba(255,255,255,0.88)', fontWeight: '600', lineHeight: 16 },
   bannerMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
   bannerCodePill: {
@@ -980,7 +1039,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8, paddingVertical: 3,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.3)',
   },
-  bannerCodeText: { fontSize: 11, fontWeight: '900', color: '#fff', letterSpacing: 0.8 },
+  bannerCodeText: { fontSize: 11, fontWeight: '900', color: colors.onDark, letterSpacing: 0.8 },
   bannerMinText: { fontSize: 11, color: 'rgba(255,255,255,0.75)', fontWeight: '500' },
   bannerApplied: { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.95)', marginTop: 2 },
   bannerTap: { fontSize: 11, fontWeight: '600', color: 'rgba(255,255,255,0.7)', marginTop: 2 },
@@ -1026,7 +1085,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.lg, paddingHorizontal: spacing.xxxl,
     marginTop: spacing.sm, width: '100%', alignItems: 'center',
   },
-  applyOfferBtnText: { color: '#fff', fontWeight: '900', fontSize: 16 },
+  applyOfferBtnText: { color: colors.onDark, fontWeight: '900', fontSize: 16 },
   modalDismiss: { paddingVertical: spacing.sm },
   modalDismissText: { color: colors.textMuted, fontSize: 14 },
 
@@ -1048,6 +1107,27 @@ const styles = StyleSheet.create({
   cardName: { fontSize: 16, fontWeight: '800', color: colors.text },
   cardMeta: { ...typography.sm, color: colors.textSub },
   cardPrice: { ...typography.sm, color: colors.primary, fontWeight: '700' },
+  cardChipsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2, flexWrap: 'wrap' },
+  walkChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 3,
+    backgroundColor: colors.successFaded,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 2,
+  },
+  walkChipText: { fontSize: 10, fontWeight: '700', color: colors.success },
+  tableRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  tableDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: modeMeta.dine_in.color },
+  tableLabel: { fontSize: 10, fontWeight: '700', color: modeMeta.dine_in.color },
+
+  zoneChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    alignSelf: 'flex-start',
+    backgroundColor: colors.successFaded,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 3,
+    marginTop: 5,
+  },
+  zoneChipText: { fontSize: 11, fontWeight: '700', color: colors.success },
 
   empty: { alignItems: 'center', paddingVertical: spacing.xxxl, gap: spacing.sm },
   emptyIcon: { fontSize: 48 },
@@ -1083,5 +1163,5 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
   },
-  reorderBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  reorderBtnText: { color: colors.onDark, fontWeight: '700', fontSize: 12 },
 });

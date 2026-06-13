@@ -292,7 +292,7 @@ export class ApiClient {
   }
 
   async getRestaurantMenu(token: string, restaurantId: string) {
-    return this.get<Array<{ id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null }>>(
+    return this.get<Array<{ id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null; photo_url?: string | null }>>(
       `/api/v1/restaurants/${restaurantId}/menu?all=true`,
       { token }
     );
@@ -401,7 +401,12 @@ export class ApiClient {
   }
 
   async adminRestaurants(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {
-    type R = { id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean };
+    type R = {
+      id: string; name: string; address: string; approval_status: string;
+      rejection_reason: string | null; is_active: boolean;
+      supports_delivery?: boolean; supports_pickup?: boolean;
+      supports_dine_in?: boolean; supports_quick_dine_in?: boolean;
+    };
     const p = new URLSearchParams();
     if (opts.page)   p.set("page",   String(opts.page));
     if (opts.limit)  p.set("limit",  String(opts.limit));

@@ -13,6 +13,7 @@ export type CartLine = {
   restaurantId: string;
   restaurantName: string;
   isVeg?: boolean;
+  photoUrl?: string;
 };
 
 export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';

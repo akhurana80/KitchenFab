@@ -5,7 +5,9 @@ import { useToast } from '../../components/Toast';
 import { TableSkeleton } from '../../components/Skeleton';
 import Avatar from '../../components/Avatar';
 import OrderDetailModal from '../../components/OrderDetailModal';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { shortId, timeAgo, fmt } from '../../utils/format';
+import { Search, X, Users as UsersIcon, ChevronLeft, ChevronRight } from '../../components/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,24 +43,24 @@ const ROLE_BADGE: Record<string, string> = {
   delivery_admin: 'bg-orange/15 text-orange',
 };
 
-const STATUS_COLOR: Record<string, string> = {
-  pending:    'bg-yellow-500/20 text-yellow-400',
-  created:    'bg-yellow-500/20 text-yellow-400',
-  accepted:   'bg-blue-500/20 text-blue-400',
-  preparing:  'bg-orange-500/20 text-orange-400',
-  ready:      'bg-green-500/20 text-green-400',
-  picked_up:  'bg-purple-500/20 text-purple-400',
-  on_the_way: 'bg-purple-500/20 text-purple-400',
-  delivered:  'bg-success/20 text-success',
-  completed:  'bg-success/20 text-success',
-  cancelled:  'bg-primary/20 text-primary',
+const STATUS_BADGE: Record<string, string> = {
+  pending:    'badge-warning',
+  created:    'badge-warning',
+  accepted:   'badge-info',
+  preparing:  'badge-orange',
+  ready:      'badge-success',
+  picked_up:  'badge-purple',
+  on_the_way: 'badge-purple',
+  delivered:  'badge-success',
+  completed:  'badge-success',
+  cancelled:  'badge-danger',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function RoleBadge({ role }: { role: string }) {
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize ${ROLE_BADGE[role] ?? 'bg-card text-sub'}`}>
+    <span className={`badge ${ROLE_BADGE[role] ?? 'bg-card text-sub'}`}>
       {role.replace(/_/g, ' ')}
     </span>
   );
@@ -79,6 +81,8 @@ function UserOrdersModal({
   onClose: () => void;
   onSelectOrder: (id: string) => void;
 }) {
+  const panelRef = useFocusTrap<HTMLDivElement>();
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', handler);
@@ -86,9 +90,17 @@ function UserOrdersModal({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface border border-border rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col shadow-2xl">
+    <div
+      className="modal-overlay flex items-center justify-center p-4"
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Orders for ${user.name ?? user.phone ?? 'user'}`}
+        className="modal-panel w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="flex items-center gap-3">
@@ -98,7 +110,9 @@ function UserOrdersModal({
               <p className="text-xs text-muted">{user.phone ?? user.email ?? user.id}</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-muted hover:text-text text-2xl leading-none">×</button>
+          <button onClick={onClose} aria-label="Close" className="btn-ghost btn-sm !px-2">
+            <X size={18} />
+          </button>
         </div>
 
         {/* Body */}
@@ -108,35 +122,40 @@ function UserOrdersModal({
               <TableSkeleton rows={4} cols={4} />
             </div>
           ) : orders.length === 0 ? (
-            <div className="p-8 text-center text-muted text-sm">No orders found for this user.</div>
+            <div className="px-8 py-12 flex flex-col items-center gap-3 text-center">
+              <span className="icon-chip w-12 h-12 bg-card text-muted">
+                <UsersIcon size={22} />
+              </span>
+              <p className="text-sm text-sub">No orders found for this user.</p>
+            </div>
           ) : (
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-surface border-b border-border">
                 <tr>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">ID</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Restaurant</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Amount</th>
-                  <th className="text-right px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Date</th>
+                  <th className="th px-5">ID</th>
+                  <th className="th px-5">Status</th>
+                  <th className="th px-5">Restaurant</th>
+                  <th className="th px-5 text-right">Amount</th>
+                  <th className="th px-5 text-right">Date</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/60">
                 {orders.map(o => (
                   <tr
                     key={o.id}
                     onClick={() => onSelectOrder(o.id)}
-                    className="hover:bg-card/50 cursor-pointer transition-colors"
+                    className="hover:bg-card/60 cursor-pointer transition-colors"
                   >
                     <td className="px-5 py-3.5">
                       <span className="font-mono text-xs text-info font-bold">#{shortId(o.id)}</span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold uppercase ${STATUS_COLOR[o.status] ?? 'bg-card text-sub'}`}>
+                      <span className={STATUS_BADGE[o.status] ?? 'badge-neutral'}>
                         {o.status.replace(/_/g, ' ')}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-sub max-w-[160px] truncate">{o.restaurant_name}</td>
-                    <td className="px-5 py-3.5 text-right font-bold text-text">{fmt(o.total_paise)}</td>
+                    <td className="px-5 py-3.5 text-right font-bold text-text tabular-nums">{fmt(o.total_paise)}</td>
                     <td className="px-5 py-3.5 text-right text-xs text-muted">{timeAgo(o.created_at)}</td>
                   </tr>
                 ))}
@@ -276,13 +295,13 @@ export default function UsersScreen() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-5 max-w-7xl mx-auto">
+    <div className="p-6 space-y-5 max-w-7xl mx-auto animate-page-in">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-black text-text tracking-tight">Users</h1>
-          <span className="bg-card border border-border text-sub text-xs font-bold px-2.5 py-1 rounded-full">
+          <span className="bg-card border border-border text-sub text-xs font-bold px-2.5 py-1 rounded-full tabular-nums">
             {total.toLocaleString()}
           </span>
         </div>
@@ -290,17 +309,20 @@ export default function UsersScreen() {
 
       {/* ── Filters ────────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap gap-3">
-        <input
-          type="text"
-          placeholder="Search by name, phone, or email…"
-          value={search}
-          onChange={e => handleSearchChange(e.target.value)}
-          className="flex-1 min-w-[200px] bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
-        />
+        <div className="relative flex-1 min-w-[200px]">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search by name, phone, or email…"
+            value={search}
+            onChange={e => handleSearchChange(e.target.value)}
+            className="input pl-10"
+          />
+        </div>
         <select
           value={roleFilter}
           onChange={e => handleRoleFilterChange(e.target.value)}
-          className="bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-text focus:border-info focus:outline-none transition-colors"
+          className="input w-auto cursor-pointer capitalize"
         >
           <option value="all">All Roles</option>
           {ROLES.map(r => (
@@ -310,28 +332,36 @@ export default function UsersScreen() {
       </div>
 
       {/* ── Table ──────────────────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         {loading ? (
           <div className="p-5">
             <TableSkeleton rows={8} cols={5} />
           </div>
         ) : users.length === 0 ? (
-          <div className="px-5 py-10 text-center text-muted text-sm">No users found.</div>
+          <div className="px-5 py-14 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+              <UsersIcon size={26} />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-text">No users found</p>
+              <p className="text-xs text-sub mt-1">Try adjusting your search or role filter.</p>
+            </div>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">User</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Role</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Email</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Actions</th>
+                  <th className="th px-5">User</th>
+                  <th className="th px-5">Role</th>
+                  <th className="th px-5">Email</th>
+                  <th className="th px-5">Status</th>
+                  <th className="th px-5">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/60">
                 {users.map(user => (
-                  <tr key={user.id} className="hover:bg-card/30 transition-colors">
+                  <tr key={user.id} className="hover:bg-card/60 transition-colors">
                     {/* Avatar + Name/Phone */}
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
@@ -360,12 +390,12 @@ export default function UsersScreen() {
                     {/* Status */}
                     <td className="px-5 py-3.5">
                       {user.is_banned ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/15 text-primary">
+                        <span className="badge-danger">
                           <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                           Banned
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-success/15 text-success">
+                        <span className="badge-success">
                           <span className="w-1.5 h-1.5 rounded-full bg-success" />
                           Active
                         </span>
@@ -380,7 +410,7 @@ export default function UsersScreen() {
                           value={user.role}
                           disabled={roleChanging[user.id]}
                           onChange={e => handleRoleChange(user, e.target.value)}
-                          className="bg-card border border-border rounded-lg px-2 py-1.5 text-xs text-text focus:border-info focus:outline-none transition-colors disabled:opacity-50 cursor-pointer"
+                          className="input w-auto min-h-[34px] px-2 py-1.5 text-xs rounded-lg cursor-pointer capitalize"
                         >
                           {ROLES.map(r => (
                             <option key={r} value={r}>{r.replace(/_/g, ' ')}</option>
@@ -423,19 +453,21 @@ export default function UsersScreen() {
           <button
             disabled={page <= 1}
             onClick={() => setPage(p => p - 1)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold bg-surface border border-border text-sub hover:text-text hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="btn-secondary btn-sm"
           >
+            <ChevronLeft size={14} />
             Previous
           </button>
-          <span className="text-sm text-muted">
+          <span className="text-sm text-muted tabular-nums">
             Page <span className="text-text font-bold">{page}</span> of <span className="text-text font-bold">{totalPages}</span>
           </span>
           <button
             disabled={page >= totalPages}
             onClick={() => setPage(p => p + 1)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold bg-surface border border-border text-sub hover:text-text hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="btn-secondary btn-sm"
           >
             Next
+            <ChevronRight size={14} />
           </button>
         </div>
       )}

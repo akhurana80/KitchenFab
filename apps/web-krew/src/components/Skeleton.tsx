@@ -1,10 +1,10 @@
 export function Skeleton({ className = '' }: { className?: string }) {
-  return <div className={`animate-pulse bg-card rounded-lg ${className}`} />;
+  return <div className={`skeleton-shimmer rounded-lg ${className}`} />;
 }
 
 export function OrderSkeleton() {
   return (
-    <div className="bg-surface border border-border rounded-xl p-4 space-y-3">
+    <div className="card p-4 space-y-3">
       <div className="flex justify-between">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="h-4 w-16" />

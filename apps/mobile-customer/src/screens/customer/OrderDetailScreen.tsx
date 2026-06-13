@@ -8,7 +8,9 @@ import { api, EtaResult, OrderDetail } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { SkeletonBox } from '../../components/Skeleton';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
+import { Button, Celebration, FadeSlideIn, PressableScale } from '../../components/ui';
+import { successFeedback, warningFeedback } from '../../utils/haptics';
 import type { OrderDetailScreenProps } from '../../navigation/types';
 
 type PaymentMethod = 'phonepe' | 'paytm' | 'razorpay';
@@ -145,6 +147,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         {
           text: 'Notify & Pay 50%',
           onPress: async () => {
+            successFeedback();
             setPickupLoading(true);
             try {
               const result = await api.pickupOnMyWay(orderId);
@@ -178,6 +181,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         {
           text: 'Pay Cash at Counter',
           onPress: async () => {
+            successFeedback();
             setPickupLoading(true);
             try {
               await api.pickupArrived(orderId);
@@ -193,6 +197,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         {
           text: 'Pay Online',
           onPress: async () => {
+            successFeedback();
             setPickupLoading(true);
             try {
               const result = await api.pickupArrived(orderId);
@@ -235,6 +240,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         {
           text: 'Pay Deposit',
           onPress: async () => {
+            successFeedback();
             setDineInLoading(true);
             try {
               const result = await api.dineInPayDeposit(orderId);
@@ -265,6 +271,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         {
           text: "I'm Here!",
           onPress: async () => {
+            successFeedback();
             setDineInLoading(true);
             try {
               await api.dineInArrived(orderId);
@@ -292,6 +299,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         {
           text: 'Pay Now',
           onPress: async () => {
+            successFeedback();
             setDineInLoading(true);
             try {
               const result = await api.dineInPayBill(orderId);
@@ -331,6 +339,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         text: 'Cancel Order',
         style: 'destructive',
         onPress: async () => {
+          warningFeedback();
           try {
             await api.cancelOrder(orderId, 'Cancelled by customer');
             showToast({ message: 'Order cancelled', type: 'info' });
@@ -362,9 +371,11 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           <Ionicons name="alert-circle-outline" size={52} color={colors.error} />
           <Text style={styles.emptyTitle}>{error ?? 'Order not found'}</Text>
           {error && (
-            <Pressable style={styles.retryBtn} onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}>
-              <Text style={styles.retryText}>Try Again</Text>
-            </Pressable>
+            <Button
+              label="Try Again"
+              onPress={() => { setLoading(true); load().finally(() => setLoading(false)); }}
+              style={styles.retryBtn}
+            />
           )}
         </View>
       </View>
@@ -382,29 +393,25 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
     >
       {/* Order ID + status */}
+      <FadeSlideIn>
       <View style={styles.headerCard}>
         {order.restaurant_name ? (
           <Text style={styles.orderRestaurant}>{order.restaurant_name}</Text>
         ) : null}
         <View style={styles.headerRow}>
           <Text style={styles.orderId}>#{order.id.slice(-8).toUpperCase()}</Text>
-          {isPickupOrder(order) && (
-            <View style={styles.pickupBadge}>
-              <Text style={styles.pickupBadgeText}>🏪 Pickup</Text>
-            </View>
-          )}
-          {isDineInOrder(order) && (
-            <View style={styles.dineInBadge}>
-              <Text style={styles.dineInBadgeText}>🍽️ Dine-In</Text>
-            </View>
-          )}
-          {order.order_type === 'quick_dine_in' && (
-            <View style={[styles.dineInBadge, { backgroundColor: 'rgba(217,119,6,0.15)', borderColor: 'rgba(217,119,6,0.4)' }]}>
-              <Text style={[styles.dineInBadgeText, { color: '#d97706' }]}>
-                ⚡ Instant Table{order.table_number ? ` · Table ${order.table_number}` : ''}
-              </Text>
-            </View>
-          )}
+          {order.order_type && (() => {
+            const meta = modeMeta[order.order_type];
+            return (
+              <View style={[styles.modeBadge, { backgroundColor: meta.faded, borderColor: meta.color }]}>
+                <Ionicons name={meta.icon} size={11} color={meta.color} />
+                <Text style={[styles.modeBadgeText, { color: meta.color }]}>
+                  {meta.label}
+                  {order.order_type === 'quick_dine_in' && order.table_number ? ` · Table ${order.table_number}` : ''}
+                </Text>
+              </View>
+            );
+          })()}
         </View>
         <Text style={styles.orderStatus}>{titleCase(order.status === 'on_the_way' ? 'On My Way' : order.status)}</Text>
         {isDineInOrder(order) ? (
@@ -419,26 +426,29 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           </Text>
         ) : null}
       </View>
+      </FadeSlideIn>
 
       {/* Pickup action buttons */}
       {isPickupOrder(order) && (
-        <>
+        <FadeSlideIn delay={60} style={{ gap: spacing.md }}>
           {order.status === 'accepted' && (
-            <Pressable
+            <PressableScale
+              haptic
               style={[styles.pickupActionBtn, styles.onMyWayBtn, pickupLoading && { opacity: 0.6 }]}
               onPress={handleOnMyWay}
               disabled={pickupLoading}
             >
               <Text style={styles.pickupActionIcon}>🚶</Text>
               <View style={styles.pickupActionBody}>
-                <Text style={styles.pickupActionTitle}>I'm On My Way</Text>
-                <Text style={styles.pickupActionSub}>Notifies restaurant · 50% charged now</Text>
+                <Text style={[styles.pickupActionTitle, { color: colors.onPrimary }]}>I'm On My Way</Text>
+                <Text style={[styles.pickupActionSub, { color: 'rgba(0,0,0,0.65)' }]}>Notifies restaurant · 50% charged now</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#fff" />
-            </Pressable>
+              <Ionicons name="chevron-forward" size={20} color={colors.onPrimary} />
+            </PressableScale>
           )}
           {['on_the_way', 'preparing', 'ready'].includes(order.status) && (
-            <Pressable
+            <PressableScale
+              haptic
               style={[styles.pickupActionBtn, styles.arrivedBtn, pickupLoading && { opacity: 0.6 }]}
               onPress={handleArrived}
               disabled={pickupLoading}
@@ -448,23 +458,23 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                 <Text style={styles.pickupActionTitle}>I Have Arrived</Text>
                 <Text style={styles.pickupActionSub}>Collect your order · pay remaining 50% cash or online</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#fff" />
-            </Pressable>
+              <Ionicons name="chevron-forward" size={20} color={colors.onDark} />
+            </PressableScale>
           )}
           {order.status === 'on_the_way' && order.on_the_way_expires_at && (
             <View style={styles.forfeitWarning}>
-              <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+              <Ionicons name="warning-outline" size={16} color={colors.warning} />
               <Text style={styles.forfeitWarningText}>
                 Arrive before {formatTime(order.on_the_way_expires_at)} or your deposit will be forfeited
               </Text>
             </View>
           )}
-        </>
+        </FadeSlideIn>
       )}
 
       {/* Dine-in action buttons */}
       {isDineInOrder(order) && (
-        <>
+        <FadeSlideIn delay={60} style={{ gap: spacing.md }}>
           {order.status === 'table_requested' && (() => {
             const ms = order.created_at ? msUntil(addMinutes(order.created_at, 15)) : -1;
             return (
@@ -482,7 +492,8 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
             );
           })()}
           {order.status === 'table_confirmed' && order.items.length === 0 && (
-            <Pressable
+            <PressableScale
+              haptic
               style={[styles.dineInActionBtn, styles.selectFoodBtn]}
               onPress={() => navigation.getParent()?.navigate('HomeTab', {
                 screen: 'RestaurantDetail',
@@ -498,11 +509,12 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                 <Text style={styles.pickupActionTitle}>Select Your Food</Text>
                 <Text style={styles.pickupActionSub}>Table confirmed · browse the menu now</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#fff" />
-            </Pressable>
+              <Ionicons name="chevron-forward" size={20} color={colors.onDark} />
+            </PressableScale>
           )}
           {order.status === 'table_confirmed' && order.items.length > 0 && (
-            <Pressable
+            <PressableScale
+              haptic
               style={[styles.dineInActionBtn, styles.depositBtn, dineInLoading && { opacity: 0.6 }]}
               onPress={handleDineInPayDeposit}
               disabled={dineInLoading}
@@ -512,12 +524,13 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                 <Text style={styles.pickupActionTitle}>Pay 50% Deposit</Text>
                 <Text style={styles.pickupActionSub}>Table confirmed · secure your booking</Text>
               </View>
-              <Ionicons name="chevron-forward" size={20} color="#fff" />
-            </Pressable>
+              <Ionicons name="chevron-forward" size={20} color={colors.onDark} />
+            </PressableScale>
           )}
           {order.status === 'deposit_paid' && (
             <>
-              <Pressable
+              <PressableScale
+                haptic
                 style={[styles.dineInActionBtn, styles.arrivedDineInBtn, dineInLoading && { opacity: 0.6 }]}
                 onPress={handleDineInArrived}
                 disabled={dineInLoading}
@@ -527,13 +540,13 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                   <Text style={styles.pickupActionTitle}>I Have Arrived</Text>
                   <Text style={styles.pickupActionSub}>Tell the restaurant you're here</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color="#fff" />
-              </Pressable>
+                <Ionicons name="chevron-forward" size={20} color={colors.onDark} />
+              </PressableScale>
               {order.no_show_expires_at && (() => {
                 const ms = msUntil(order.no_show_expires_at);
                 return (
                   <View style={styles.forfeitWarning}>
-                    <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+                    <Ionicons name="warning-outline" size={16} color={colors.warning} />
                     <Text style={styles.forfeitWarningText}>
                       {ms > 0
                         ? `Arrive within ${formatCountdown(ms)} to avoid losing your deposit`
@@ -555,25 +568,26 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           )}
           {order.status === 'bill_sent' && (
             <>
-              <Pressable
+              <PressableScale
+                haptic
                 style={[styles.dineInActionBtn, styles.payBillBtn, dineInLoading && { opacity: 0.6 }]}
                 onPress={handleDineInPayBill}
                 disabled={dineInLoading}
               >
                 <Text style={styles.pickupActionIcon}>🧾</Text>
                 <View style={styles.pickupActionBody}>
-                  <Text style={styles.pickupActionTitle}>Pay Your Bill</Text>
-                  <Text style={styles.pickupActionSub}>
+                  <Text style={[styles.pickupActionTitle, { color: colors.onPrimary }]}>Pay Your Bill</Text>
+                  <Text style={[styles.pickupActionSub, { color: 'rgba(0,0,0,0.65)' }]}>
                     {formatCurrency(order.total_paise - Math.round(order.total_paise / 2) + (order.bill_extra_paise ?? 0))} remaining{order.bill_extra_paise ? ' · includes extras' : ''}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color="#fff" />
-              </Pressable>
+                <Ionicons name="chevron-forward" size={20} color={colors.onPrimary} />
+              </PressableScale>
               {order.bill_sent_at && (() => {
                 const ms = msUntil(addMinutes(order.bill_sent_at, 15));
                 return (
                   <View style={styles.forfeitWarning}>
-                    <Ionicons name="warning-outline" size={16} color={colors.warning ?? '#F59E0B'} />
+                    <Ionicons name="warning-outline" size={16} color={colors.warning} />
                     <Text style={styles.forfeitWarningText}>
                       {ms > 0
                         ? `Auto-charged in ${formatCountdown(ms)} if unpaid`
@@ -584,11 +598,12 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               })()}
             </>
           )}
-        </>
+        </FadeSlideIn>
       )}
 
       {/* ETA card — delivery orders only */}
       {active && eta && !isPickupOrder(order) && !isDineInOrder(order) && order.order_type !== 'quick_dine_in' && (
+        <FadeSlideIn delay={60}>
         <View style={styles.etaCard}>
           <View style={styles.etaLeft}>
             <Text style={styles.etaMinutes}>{eta.predictedEtaMinutes}</Text>
@@ -601,12 +616,14 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
             )}
           </View>
         </View>
+        </FadeSlideIn>
       )}
 
       {/* Live map link — when driver is assigned and coordinates are valid */}
       {active && eta && !isPickupOrder(order) && !isDineInOrder(order) && order.order_type !== 'quick_dine_in' &&
        eta.route.origin.lat !== 0 && eta.route.origin.lng !== 0 && (
-        <Pressable
+        <PressableScale
+          haptic
           style={styles.mapLinkBtn}
           onPress={() => {
             const { lat, lng } = eta.route.origin;
@@ -618,11 +635,12 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           }}
         >
           <Text style={styles.mapLinkText}>📍  Track on Google Maps</Text>
-        </Pressable>
+        </PressableScale>
       )}
 
       {/* Progress tracker */}
       {order.status !== 'cancelled' && (
+        <FadeSlideIn delay={120}>
         <View style={styles.progressCard}>
           {order.order_type === 'quick_dine_in'
             ? <QuickDineInProgressBar status={order.status} tableNumber={order.table_number ?? undefined} />
@@ -633,6 +651,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                 : <OrderProgressBar currentStep={currentStep} status={order.status} />
           }
         </View>
+        </FadeSlideIn>
       )}
 
       {/* Queue position — pickup and dine-in */}
@@ -645,6 +664,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
 
       {/* Driver info */}
       {order.driver_name && (
+        <FadeSlideIn delay={180}>
         <View style={styles.driverCard}>
           <View style={styles.driverAvatar}>
             <Text style={{ fontSize: 22 }}>🛵</Text>
@@ -653,7 +673,9 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
             <Text style={styles.driverLabel}>Your delivery partner</Text>
             <Text style={styles.driverName}>{order.driver_name}</Text>
             {order.driver_phone && (
-              <Pressable
+              <PressableScale
+                haptic
+                style={styles.driverContactChip}
                 onPress={() => {
                   const phone = order.driver_phone!;
                   Alert.alert('Contact Driver', phone, [
@@ -663,14 +685,18 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
                   ]);
                 }}
               >
-                <Text style={styles.driverPhone}>{order.driver_phone} <Text style={styles.driverPhoneTap}>· tap to contact</Text></Text>
-              </Pressable>
+                <Ionicons name="call-outline" size={13} color={colors.info} />
+                <Text style={styles.driverPhone}>{order.driver_phone}</Text>
+                <Text style={styles.driverPhoneTap}>· tap to contact</Text>
+              </PressableScale>
             )}
           </View>
         </View>
+        </FadeSlideIn>
       )}
 
       {/* Items */}
+      <FadeSlideIn delay={240}>
       <View style={styles.card}>
         <Text style={styles.sectionLabel}>Items Ordered</Text>
         {order.items.map((item, i) => (
@@ -681,8 +707,10 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           </View>
         ))}
       </View>
+      </FadeSlideIn>
 
       {/* Pricing */}
+      <FadeSlideIn delay={300}>
       <View style={styles.card}>
         <Text style={styles.sectionLabel}>Bill Summary</Text>
         {order.subtotal_paise != null && <PricingRow label="Subtotal" value={order.subtotal_paise} />}
@@ -711,8 +739,10 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         <View style={styles.divider} />
         <PricingRow label="Total" value={order.total_paise} bold />
       </View>
+      </FadeSlideIn>
 
       {/* Address */}
+      <FadeSlideIn delay={360}>
       <View style={styles.card}>
         <Text style={styles.sectionLabel}>
           {isDineInOrder(order) ? 'Dining Location' : isPickupOrder(order) ? 'Pickup Location' : 'Delivery Address'}
@@ -739,38 +769,59 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
           <Text style={styles.address}>{order.delivery_address}</Text>
         )}
       </View>
+      </FadeSlideIn>
 
       {/* History timeline */}
       {order.history.length > 0 && (
+        <FadeSlideIn delay={420}>
         <View style={styles.card}>
           <Text style={styles.sectionLabel}>Activity</Text>
-          {[...order.history].reverse().map((h, i) => (
-            <View key={i} style={styles.historyRow}>
-              <View style={styles.historyDot} />
-              <View style={styles.historyBody}>
-                <Text style={styles.historyStatus}>{titleCase(h.status)}</Text>
-                {h.note ? <Text style={styles.historyNote}>{h.note}</Text> : null}
-              </View>
-            </View>
-          ))}
+          <View style={styles.timeline}>
+            {[...order.history].reverse().map((h, i, arr) => {
+              const isLatest = i === 0;
+              const isLast = i === arr.length - 1;
+              return (
+                <View key={i} style={styles.historyRow}>
+                  <View style={styles.historyRail}>
+                    <View style={[styles.historyDot, isLatest && styles.historyDotLatest]} />
+                    {!isLast && <View style={styles.historyLine} />}
+                  </View>
+                  <View style={styles.historyBody}>
+                    <Text style={[styles.historyStatus, isLatest && styles.historyStatusLatest]}>{titleCase(h.status)}</Text>
+                    {h.note ? <Text style={styles.historyNote}>{h.note}</Text> : null}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
         </View>
+        </FadeSlideIn>
       )}
 
       {/* Rating card for delivered/completed orders */}
       {(order.status === 'delivered' || order.status === 'completed') && (
-        <RatingCard
-          orderId={orderId}
-          restaurantId={order.restaurant_id ?? ''}
-          savedRating={savedRating}
-          onRated={setSavedRating}
-        />
+        <FadeSlideIn delay={480}>
+          <RatingCard
+            orderId={orderId}
+            restaurantId={order.restaurant_id ?? ''}
+            savedRating={savedRating}
+            onRated={setSavedRating}
+          />
+        </FadeSlideIn>
       )}
 
       {/* Actions */}
       {active && (
-        <Pressable style={styles.cancelBtn} onPress={cancelOrder}>
-          <Text style={styles.cancelBtnText}>Cancel Order</Text>
-        </Pressable>
+        <FadeSlideIn delay={480}>
+          <Button
+            label="Cancel Order"
+            variant="secondary"
+            fullWidth
+            onPress={cancelOrder}
+            style={styles.cancelBtn}
+            textStyle={styles.cancelBtnText}
+          />
+        </FadeSlideIn>
       )}
     </ScrollView>
   );
@@ -800,6 +851,7 @@ function PickupProgressBar({ status }: { status: string }) {
   const isDone = status === 'picked_up';
   const pct = Math.round((idx / (PICKUP_STEPS.length - 1)) * 100);
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  const ACCENT = modeMeta.pickup.color;
 
   useEffect(() => {
     if (isDone) { pulseAnim.setValue(1); return; }
@@ -819,8 +871,8 @@ function PickupProgressBar({ status }: { status: string }) {
         <Text style={pb.title}>Pickup Progress</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           {!isDone && <Text style={pb.refreshLabel}>↻ 30s</Text>}
-          <View style={pb.pctBadge}>
-            <Text style={pb.pctText}>{pct}%</Text>
+          <View style={[pb.pctBadge, { borderColor: ACCENT, backgroundColor: modeMeta.pickup.faded }]}>
+            <Text style={[pb.pctText, { color: ACCENT }]}>{pct}%</Text>
           </View>
         </View>
       </View>
@@ -831,19 +883,23 @@ function PickupProgressBar({ status }: { status: string }) {
           return (
             <View key={step.key} style={pb.stepItem}>
               <View style={pb.trackRow}>
-                <View style={[pb.connector, i === 0 && pb.invisible, (i <= idx) && pb.connectorFilled]} />
+                <View style={[pb.connector, i === 0 && pb.invisible, (i <= idx) && { backgroundColor: ACCENT }]} />
                 <View style={pb.dotWrapper}>
                   {isCurrent && !isDone && (
-                    <Animated.View style={[pb.pulseRing, { transform: [{ scale: pulseAnim }] }]} />
+                    <Animated.View style={[pb.pulseRing, { transform: [{ scale: pulseAnim }], backgroundColor: ACCENT + '30' }]} />
                   )}
-                  <View style={[pb.dot, isStepDone && pb.dotDone, isCurrent && pb.dotCurrent]}>
+                  <View style={[pb.dot,
+                    isStepDone && { backgroundColor: ACCENT, borderColor: ACCENT },
+                    isCurrent && { borderColor: ACCENT, borderWidth: 2.5, backgroundColor: colors.bg,
+                      shadowColor: ACCENT, shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
+                  ]}>
                     {isStepDone
-                      ? <Ionicons name="checkmark" size={12} color="#fff" />
-                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? colors.primary : colors.textMuted} />
+                      ? <Ionicons name="checkmark" size={12} color={colors.onPrimary} />
+                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? ACCENT : colors.textMuted} />
                     }
                   </View>
                 </View>
-                <View style={[pb.connector, i === PICKUP_STEPS.length - 1 && pb.invisible, (i < idx) && pb.connectorFilled]} />
+                <View style={[pb.connector, i === PICKUP_STEPS.length - 1 && pb.invisible, (i < idx) && { backgroundColor: ACCENT }]} />
               </View>
               <Text style={[pb.stepLabel, (isStepDone || isCurrent) && pb.stepLabelActive]} numberOfLines={2}>
                 {step.label}
@@ -853,7 +909,7 @@ function PickupProgressBar({ status }: { status: string }) {
         })}
       </View>
       <View style={pb.callout}>
-        <View style={[pb.calloutDot, isDone && { backgroundColor: colors.success }]} />
+        <View style={[pb.calloutDot, { backgroundColor: ACCENT }]} />
         <Text style={pb.calloutText}>
           {isDone ? 'Order collected — enjoy your meal!' : PICKUP_STEPS[idx].label}
         </Text>
@@ -885,7 +941,7 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
   const pct = Math.round((idx / (DINE_NOW_STEPS.length - 1)) * 100);
   const pulseAnim = useRef(new Animated.Value(1)).current;
   const flashAnim = useRef(new Animated.Value(1)).current;
-  const AMBER_DINE = '#d97706';
+  const AMBER_DINE = modeMeta.quick_dine_in.color;
   const BLUE_SERVED = colors.info;
 
   useEffect(() => {
@@ -941,7 +997,7 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
                       shadowColor: AMBER_DINE, shadowOpacity: 0.55, shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6 },
                   ]}>
                     {isStepDone
-                      ? <Ionicons name="checkmark" size={12} color="#fff" />
+                      ? <Ionicons name="checkmark" size={12} color={colors.onPrimary} />
                       : <Ionicons name={step.icon as any} size={12} color={isCurrent ? AMBER_DINE : colors.textMuted} />
                     }
                   </View>
@@ -965,7 +1021,7 @@ function QuickDineInProgressBar({ status, tableNumber }: { status: string; table
         }]}>
           <Text style={{ fontSize: 24 }}>🍽️</Text>
           <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, fontWeight: '900', color: BLUE_SERVED }}>Enjoy your meal!</Text>
+            <Text style={{ fontSize: 16, fontWeight: fontWeights.black, color: BLUE_SERVED }}>Enjoy your meal!</Text>
             <Text style={{ fontSize: 12, color: colors.textSub, marginTop: 2 }}>
               Served & charged · sit back and savour it!
             </Text>
@@ -1001,8 +1057,8 @@ function DineInProgressCard({ status }: { status: string }) {
     <View>
       <View style={pb.header}>
         <Text style={pb.title}>Dine-In Progress</Text>
-        <View style={[pb.pctBadge, { borderColor: colors.info }]}>
-          <Text style={[pb.pctText, { color: colors.info }]}>{Math.round((idx / (DINE_IN_STEPS.length - 1)) * 100)}%</Text>
+        <View style={[pb.pctBadge, { borderColor: modeMeta.dine_in.color }]}>
+          <Text style={[pb.pctText, { color: modeMeta.dine_in.color }]}>{Math.round((idx / (DINE_IN_STEPS.length - 1)) * 100)}%</Text>
         </View>
       </View>
       <View style={pb.stepsRow}>
@@ -1017,15 +1073,15 @@ function DineInProgressCard({ status }: { status: string }) {
                 <View style={[pb.connector, i === 0 && pb.invisible, leftFilled && styles.diConnectorFilled]} />
                 <View style={pb.dotWrapper}>
                   {isCurrent && !isDone && (
-                    <Animated.View style={[pb.pulseRing, { backgroundColor: 'rgba(59,130,246,0.25)' }]} />
+                    <Animated.View style={[pb.pulseRing, { backgroundColor: modeMeta.dine_in.faded }]} />
                   )}
                   <View style={[pb.dot,
                     isStepDone && styles.diDotDone,
                     isCurrent && styles.diDotCurrent,
                   ]}>
                     {isStepDone
-                      ? <Ionicons name="checkmark" size={12} color="#fff" />
-                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? colors.info : colors.textMuted} />
+                      ? <Ionicons name="checkmark" size={12} color={colors.onDark} />
+                      : <Ionicons name={step.icon as any} size={12} color={isCurrent ? modeMeta.dine_in.color : colors.textMuted} />
                     }
                   </View>
                 </View>
@@ -1039,7 +1095,7 @@ function DineInProgressCard({ status }: { status: string }) {
         })}
       </View>
       <View style={pb.callout}>
-        <View style={[pb.calloutDot, { backgroundColor: isDone ? colors.success : colors.info }]} />
+        <View style={[pb.calloutDot, { backgroundColor: isDone ? colors.success : modeMeta.dine_in.color }]} />
         <Text style={pb.calloutText}>
           {isDone ? 'Meal completed — thanks for dining!' : DINE_IN_STEPS[idx].label}
         </Text>
@@ -1100,7 +1156,7 @@ function OrderProgressBar({ currentStep, status }: { currentStep: number; status
                   )}
                   <View style={[pb.dot, isDone && pb.dotDone, isCurrent && pb.dotCurrent]}>
                     {isDone
-                      ? <Ionicons name="checkmark" size={12} color="#fff" />
+                      ? <Ionicons name="checkmark" size={12} color={colors.onPrimary} />
                       : <Ionicons
                           name={step.icon as any}
                           size={12}
@@ -1151,6 +1207,7 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(savedRating > 0);
+  const [celebrate, setCelebrate] = useState(false);
 
   async function submitRating(star: number) {
     if (submitted) return;
@@ -1161,6 +1218,8 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
       await SecureStore.setItemAsync(`amber_rating_${orderId}`, String(star));
       onRated(star);
       setSubmitted(true);
+      setCelebrate(true);
+      successFeedback();
       showToast({ message: 'Thanks for your feedback!', type: 'success' });
     } catch {
       showToast({ message: 'Could not save rating', type: 'error' });
@@ -1178,7 +1237,7 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
             <Ionicons
               name={star <= selected ? 'star' : 'star-outline'}
               size={36}
-              color={star <= selected ? '#FBBF24' : colors.textMuted}
+              color={star <= selected ? colors.star : colors.textMuted}
             />
           </Pressable>
         ))}
@@ -1193,19 +1252,23 @@ function RatingCard({ orderId, restaurantId, savedRating, onRated }: {
             placeholderTextColor={colors.textMuted}
           />
           {selected > 0 && (
-            <Pressable
-              style={[styles.ratingSubmit, submitting && { opacity: 0.6 }]}
+            <Button
+              label="Submit Review"
+              loading={submitting}
               onPress={() => submitRating(selected)}
-              disabled={submitting}
-            >
-              <Text style={styles.ratingSubmitText}>{submitting ? 'Submitting…' : 'Submit Review'}</Text>
-            </Pressable>
+              style={styles.ratingSubmit}
+            />
           )}
         </>
       )}
       {submitted && (
         <Text style={styles.ratingThanks}>Thank you for your feedback!</Text>
       )}
+      <Celebration
+        visible={celebrate}
+        accent={colors.star}
+        onDone={() => setCelebrate(false)}
+      />
     </View>
   );
 }
@@ -1237,10 +1300,11 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.xl,
     gap: 4,
+    ...shadows.sm,
   },
-  orderRestaurant: { fontSize: 18, fontWeight: '800', color: colors.primary, marginBottom: 4 },
-  orderId: { fontSize: 13, color: colors.textSub, fontWeight: '600' },
-  orderStatus: { fontSize: 24, fontWeight: '900', color: colors.text },
+  orderRestaurant: { fontSize: 18, fontWeight: fontWeights.heavy, color: colors.primary, marginBottom: 4 },
+  orderId: { fontSize: 13, color: colors.textSub, fontWeight: fontWeights.semibold },
+  orderStatus: { fontSize: 24, fontWeight: fontWeights.black, color: colors.text, letterSpacing: letterSpacing.tight },
   orderDate: { ...typography.sm, color: colors.textSub, marginTop: 2 },
 
   etaCard: {
@@ -1254,10 +1318,10 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   etaLeft: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
-  etaMinutes: { fontSize: 42, fontWeight: '900', color: colors.primary },
-  etaUnit: { fontSize: 18, fontWeight: '700', color: colors.primaryDark },
+  etaMinutes: { fontSize: 42, fontWeight: fontWeights.black, color: colors.primary, letterSpacing: letterSpacing.tighter },
+  etaUnit: { fontSize: 18, fontWeight: fontWeights.bold, color: colors.primaryDark },
   etaRight: { flex: 1 },
-  etaLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
+  etaLabel: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.text },
   etaSub: { ...typography.sm, color: colors.textSub, marginTop: 2 },
 
   progressCard: {
@@ -1267,6 +1331,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.lg,
     paddingBottom: spacing.xl,
+    ...shadows.sm,
   },
 
   card: {
@@ -1276,8 +1341,9 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.sm,
+    ...shadows.sm,
   },
-  sectionLabel: { fontSize: 12, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
+  sectionLabel: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.textSub, textTransform: 'uppercase', letterSpacing: letterSpacing.wide },
 
   driverCard: {
     backgroundColor: colors.infoFaded,
@@ -1291,13 +1357,22 @@ const styles = StyleSheet.create({
   },
   driverAvatar: {
     width: 48, height: 48, borderRadius: 24,
-    backgroundColor: 'rgba(59,130,246,0.2)',
+    backgroundColor: colors.infoFaded,
+    borderWidth: 1.5, borderColor: colors.info,
     alignItems: 'center', justifyContent: 'center',
   },
   driverInfo: { flex: 1, gap: 3 },
-  driverLabel: { fontSize: 11, fontWeight: '700', color: colors.info, textTransform: 'uppercase', letterSpacing: 0.5 },
-  driverName: { fontSize: 16, fontWeight: '800', color: colors.text },
-  driverPhone: { ...typography.sm, color: colors.info },
+  driverLabel: { fontSize: 11, fontWeight: fontWeights.bold, color: colors.info, textTransform: 'uppercase', letterSpacing: letterSpacing.wide },
+  driverName: { fontSize: 16, fontWeight: fontWeights.heavy, color: colors.text },
+  driverContactChip: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    alignSelf: 'flex-start', marginTop: 2,
+    paddingHorizontal: spacing.sm, paddingVertical: 4,
+    borderRadius: radius.full,
+    backgroundColor: colors.infoFaded,
+    borderWidth: 1, borderColor: colors.info,
+  },
+  driverPhone: { ...typography.sm, color: colors.info, fontWeight: fontWeights.semibold },
   driverPhoneTap: { ...typography.xs, color: colors.textMuted },
 
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -1314,46 +1389,62 @@ const styles = StyleSheet.create({
 
   address: { ...typography.base, color: colors.text, lineHeight: 22 },
 
+  timeline: { marginTop: spacing.xs },
   historyRow: { flexDirection: 'row', gap: spacing.md },
-  historyDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary, marginTop: 6 },
-  historyBody: { flex: 1, gap: 2 },
-  historyStatus: { fontWeight: '700', color: colors.text, fontSize: 14 },
+  historyRail: { width: 12, alignItems: 'center' },
+  historyDot: {
+    width: 10, height: 10, borderRadius: 5,
+    backgroundColor: colors.surface,
+    borderWidth: 2, borderColor: colors.primary,
+    marginTop: 4,
+  },
+  historyDotLatest: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+    ...shadows.glowSoft,
+  },
+  historyLine: { flex: 1, width: 2, borderRadius: 1, backgroundColor: colors.border, marginVertical: 2 },
+  historyBody: { flex: 1, gap: 2, paddingBottom: spacing.md },
+  historyStatus: { fontWeight: fontWeights.bold, color: colors.textSub, fontSize: 14 },
+  historyStatusLatest: { color: colors.text, fontWeight: fontWeights.heavy },
   historyNote: { ...typography.sm, color: colors.textSub },
 
-  cancelBtn: {
-    borderWidth: 1.5,
-    borderColor: colors.error,
-    borderRadius: radius.lg,
-    paddingVertical: spacing.lg,
-    alignItems: 'center',
-  },
-  cancelBtnText: { color: colors.error, fontWeight: '700', fontSize: 15 },
+  cancelBtn: { borderColor: colors.error },
+  cancelBtnText: { color: colors.error },
 
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  modeBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.sm, paddingVertical: 3,
+    borderWidth: 1,
+  },
+  modeBadgeText: { fontSize: 11, fontWeight: fontWeights.heavy },
   pickupBadge: {
     backgroundColor: colors.primaryFaded, borderRadius: radius.full,
     paddingHorizontal: spacing.sm, paddingVertical: 3,
     borderWidth: 1, borderColor: colors.primary,
   },
-  pickupBadgeText: { fontSize: 11, fontWeight: '800', color: colors.primary },
+  pickupBadgeText: { fontSize: 11, fontWeight: fontWeights.heavy, color: colors.primary },
 
   pickupActionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     borderRadius: radius.lg, padding: spacing.lg,
+    ...shadows.md,
   },
-  onMyWayBtn: { backgroundColor: colors.primary },
-  arrivedBtn: { backgroundColor: colors.success ?? '#10B981' },
+  onMyWayBtn: { backgroundColor: colors.primary, ...shadows.glow },
+  arrivedBtn: { backgroundColor: colors.success, ...shadows.glowSuccess },
   pickupActionIcon: { fontSize: 26 },
   pickupActionBody: { flex: 1 },
-  pickupActionTitle: { fontSize: 17, fontWeight: '900', color: '#fff' },
+  pickupActionTitle: { fontSize: 17, fontWeight: fontWeights.black, color: colors.onDark },
   pickupActionSub: { fontSize: 12, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
 
   forfeitWarning: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-    backgroundColor: '#FEF3C7', borderRadius: radius.md,
-    padding: spacing.md, borderWidth: 1, borderColor: '#F59E0B',
+    backgroundColor: colors.goldTint, borderRadius: radius.md,
+    padding: spacing.md, borderWidth: 1, borderColor: colors.warning,
   },
-  forfeitWarningText: { flex: 1, fontSize: 13, color: '#92400E', fontWeight: '600' },
+  forfeitWarningText: { flex: 1, fontSize: 13, color: colors.goldSoft, fontWeight: fontWeights.semibold },
 
   pickupLocationRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
 
@@ -1362,7 +1453,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm, paddingVertical: 3,
     borderWidth: 1, borderColor: colors.info,
   },
-  dineInBadgeText: { fontSize: 11, fontWeight: '800', color: colors.info },
+  dineInBadgeText: { fontSize: 11, fontWeight: fontWeights.heavy, color: colors.info },
 
   dineInInfoCard: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
@@ -1370,31 +1461,31 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.info, padding: spacing.lg,
   },
   dineInInfoBody: { flex: 1 },
-  dineInInfoTitle: { fontSize: 15, fontWeight: '700', color: colors.info },
+  dineInInfoTitle: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.info },
   dineInInfoSub: { fontSize: 12, color: colors.textSub, marginTop: 2 },
 
   dineInActionBtn: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.md,
     borderRadius: radius.lg, padding: spacing.lg,
+    ...shadows.md,
   },
-  selectFoodBtn: { backgroundColor: '#6366F1' },
+  selectFoodBtn: { backgroundColor: colors.accentIndigo, ...shadows.glowIndigo },
   depositBtn: { backgroundColor: colors.info },
-  arrivedDineInBtn: { backgroundColor: colors.success },
-  payBillBtn: { backgroundColor: colors.primary },
+  arrivedDineInBtn: { backgroundColor: colors.success, ...shadows.glowSuccess },
+  payBillBtn: { backgroundColor: colors.primary, ...shadows.glow },
 
-  diConnectorFilled: { backgroundColor: colors.info },
-  diDotDone: { backgroundColor: colors.info, borderColor: colors.info },
+  diConnectorFilled: { backgroundColor: modeMeta.dine_in.color },
+  diDotDone: { backgroundColor: modeMeta.dine_in.color, borderColor: modeMeta.dine_in.color },
   diDotCurrent: {
-    borderColor: colors.info, borderWidth: 2.5,
+    borderColor: modeMeta.dine_in.color, borderWidth: 2.5,
     backgroundColor: colors.bg,
-    shadowColor: colors.info, shadowOpacity: 0.6,
+    shadowColor: modeMeta.dine_in.color, shadowOpacity: 0.6,
     shadowRadius: 8, shadowOffset: { width: 0, height: 0 }, elevation: 6,
   },
 
   empty: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxxl, gap: spacing.md },
-  emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.text },
-  retryBtn: { backgroundColor: colors.primary, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.xxl },
-  retryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  emptyTitle: { fontSize: 18, fontWeight: fontWeights.heavy, color: colors.text },
+  retryBtn: { minWidth: 160, marginTop: spacing.sm },
 
   ratingCard: {
     backgroundColor: colors.card,
@@ -1405,7 +1496,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: 'center',
   },
-  ratingTitle: { fontSize: 16, fontWeight: '800', color: colors.text },
+  ratingTitle: { fontSize: 16, fontWeight: fontWeights.heavy, color: colors.text },
   starsRow: { flexDirection: 'row', gap: spacing.sm },
   ratingInput: {
     width: '100%',
@@ -1418,26 +1509,20 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 14,
   },
-  ratingSubmit: {
-    backgroundColor: colors.primary,
+  ratingSubmit: { minWidth: 180 },
+  ratingThanks: { ...typography.sm, color: colors.success, fontWeight: fontWeights.semibold },
+  mapLinkBtn: {
+    backgroundColor: colors.infoFaded,
     borderRadius: radius.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xxl,
-  },
-  ratingSubmitText: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  ratingThanks: { ...typography.sm, color: colors.success, fontWeight: '600' },
-  mapLinkBtn: {
-    backgroundColor: '#1a3a4a',
-    borderRadius: radius.md,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
+    paddingHorizontal: spacing.lg,
     alignItems: 'center',
     marginHorizontal: spacing.md,
     marginBottom: spacing.sm,
     borderWidth: 1,
-    borderColor: '#0A84FF44',
+    borderColor: colors.accentBlueBrightFaded,
   },
-  mapLinkText: { color: '#0A84FF', fontWeight: '700', fontSize: 14 },
+  mapLinkText: { color: colors.accentBlueBright, fontWeight: fontWeights.bold, fontSize: 14 },
   queueCard: {
     backgroundColor: colors.card,
     borderRadius: radius.lg,
@@ -1447,7 +1532,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  queueTitle: { color: colors.text, fontSize: 14, fontWeight: '700', marginBottom: 4 },
+  queueTitle: { color: colors.text, fontSize: 14, fontWeight: fontWeights.bold, marginBottom: 4 },
   queueSub: { color: colors.textSub, fontSize: 12 },
 });
 
@@ -1459,7 +1544,7 @@ const pb = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.lg,
   },
-  title: { fontSize: 12, fontWeight: '700', color: colors.textSub, textTransform: 'uppercase', letterSpacing: 0.5 },
+  title: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.textSub, textTransform: 'uppercase', letterSpacing: letterSpacing.wide },
   pctBadge: {
     backgroundColor: colors.primaryFaded,
     borderRadius: radius.full,
@@ -1468,8 +1553,8 @@ const pb = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.primary,
   },
-  pctText: { fontSize: 12, fontWeight: '800', color: colors.primary },
-  refreshLabel: { fontSize: 10, fontWeight: '600', color: colors.textMuted },
+  pctText: { fontSize: 12, fontWeight: fontWeights.heavy, color: colors.primary },
+  refreshLabel: { fontSize: 10, fontWeight: fontWeights.semibold, color: colors.textMuted },
 
   stepsRow: { flexDirection: 'row', alignItems: 'flex-start' },
 
@@ -1510,7 +1595,7 @@ const pb = StyleSheet.create({
     borderRadius: 16,
     backgroundColor: colors.surface,
     borderWidth: 2,
-    borderColor: colors.border,
+    borderColor: colors.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1535,11 +1620,11 @@ const pb = StyleSheet.create({
     textAlign: 'center',
     marginTop: 6,
     lineHeight: 13,
-    fontWeight: '500',
+    fontWeight: fontWeights.medium,
   },
   stepLabelActive: {
     color: colors.text,
-    fontWeight: '700',
+    fontWeight: fontWeights.bold,
   },
 
   callout: {
@@ -1559,7 +1644,7 @@ const pb = StyleSheet.create({
   },
   calloutText: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: fontWeights.bold,
     color: colors.text,
   },
 });

@@ -2,13 +2,13 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   Animated,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { api } from "../../api";
@@ -17,28 +17,25 @@ import { AdminDashboard } from "../../types";
 import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 import { formatCurrency, useOperation } from "../../utils";
 import { AdminTabParamList } from "../../navigation/types";
+import { colors, radius, alpha, shadows, type as t, modeFor } from "../../theme";
+import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel, StatCard, StatRow } from "../../components/ui";
 
 type AdminNav = BottomTabNavigationProp<AdminTabParamList>;
 
-const BG     = "#0A0A0A";
-const CARD   = "#141414";
-const CARD2  = "#1A1A1A";
-const BORDER = "#1E1E1E";
-const RED    = "#FF3B30";
-const GREEN  = "#34C759";
-const AMBER  = "#FF9F0A";
-const BLUE   = "#0A84FF";
-const PURPLE = "#BF5AF2";
-const TEXT   = "#FFFFFF";
-const TEXT2  = "#8E8E93";
-const TEXT3  = "#3A3A3C";
+const RED    = colors.danger;
+const GREEN  = colors.success;
+const AMBER  = colors.warning;
+const BLUE   = colors.info;
+const PURPLE = colors.purple;
+const TEXT2  = colors.sub;
+const TEXT3  = colors.borderStrong;
 
 // Order flow pipeline — defines the delivery journey in order
 const PIPELINE: Array<{ key: string; label: string; short: string; color: string }> = [
   { key: "created",          label: "New",       short: "NEW",   color: AMBER  },
   { key: "accepted",         label: "Accepted",  short: "ACCPT", color: BLUE   },
   { key: "preparing",        label: "Preparing", short: "PREP",  color: PURPLE },
-  { key: "ready",            label: "Ready",     short: "READY", color: "#32D74B" },
+  { key: "ready",            label: "Ready",     short: "READY", color: colors.teal },
   { key: "picked_up",        label: "Picked Up", short: "RIDE",  color: BLUE   },
   { key: "out_for_delivery", label: "En Route",  short: "OUT",   color: GREEN  },
   { key: "delivered",        label: "Delivered", short: "DONE",  color: GREEN  },
@@ -70,42 +67,14 @@ function LiveBadge({ label }: { label: string }) {
 
 function GmvCard({ value, loading }: { value: number; loading: boolean }) {
   return (
-    <View style={styles.gmvCard}>
-      <Text style={styles.gmvLabel}>GMV TODAY</Text>
-      <Text style={styles.gmvValue}>
+    <Card style={styles.gmvCard} glow={GREEN}>
+      <Text style={styles.gmvLabel}>GMV Today</Text>
+      <Text style={styles.gmvValue} numberOfLines={1} adjustsFontSizeToFit>
         {loading ? "—" : formatCurrency(value)}
       </Text>
-      <View style={styles.gmvGlow} />
-    </View>
+      <View style={styles.gmvGlow} pointerEvents="none" />
+    </Card>
   );
-}
-
-function StatCard({ label, value, sub, color, pulse: doPulse, onPress }: {
-  label: string; value: string; sub?: string; color: string; pulse?: boolean; onPress?: () => void;
-}) {
-  const anim = usePulse(700);
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.statCard,
-        { borderTopColor: color, borderTopWidth: 2 },
-        pressed && styles.statCardPressed,
-      ]}
-      onPress={onPress}
-    >
-      {onPress && <Text style={styles.statChevron}>›</Text>}
-      {doPulse && value !== "0" && value !== "—"
-        ? <Animated.Text style={[styles.statValue, { color, opacity: anim }]}>{value}</Animated.Text>
-        : <Text style={[styles.statValue, { color }]}>{value}</Text>
-      }
-      <Text style={styles.statLabel}>{label}</Text>
-      {sub ? <Text style={[styles.statSub, { color }]}>{sub}</Text> : null}
-    </Pressable>
-  );
-}
-
-function SectionHeader({ title }: { title: string }) {
-  return <Text style={styles.sectionHeader}>{title}</Text>;
 }
 
 function PipelineStrip({ counts, onPressStage }: {
@@ -121,11 +90,12 @@ function PipelineStrip({ counts, onPressStage }: {
           const hot = count > 0;
           return (
             <React.Fragment key={stage.key}>
-              <Pressable
-                style={({ pressed }) => [
+              <PressableScale
+                haptic="selection"
+                scaleTo={0.94}
+                style={[
                   styles.pipelineCell,
-                  hot && { borderColor: stage.color + "60", backgroundColor: stage.color + "10" },
-                  pressed && { opacity: 0.6 },
+                  hot && { borderColor: alpha(stage.color, "60"), backgroundColor: alpha(stage.color, "10") },
                 ]}
                 onPress={() => onPressStage?.(stage.key)}
               >
@@ -133,10 +103,10 @@ function PipelineStrip({ counts, onPressStage }: {
                   {count}
                 </Text>
                 <Text style={[styles.pipLabel, { color: hot ? TEXT2 : TEXT3 }]}>{stage.short}</Text>
-                {hot && <Text style={[styles.pipArrow, { color: stage.color + "80" }]}>↗</Text>}
-              </Pressable>
+                {hot && <Text style={[styles.pipArrow, { color: alpha(stage.color, "80") }]}>↗</Text>}
+              </PressableScale>
               {i < active.length - 1 && (
-                <Text style={[styles.pipelineArrow, { color: hot ? stage.color + "80" : TEXT3 }]}>›</Text>
+                <Text style={[styles.pipelineArrow, { color: hot ? alpha(stage.color, "80") : TEXT3 }]}>›</Text>
               )}
             </React.Fragment>
           );
@@ -156,23 +126,27 @@ function DeliveryRow({ counts, onPressStatus }: {
   const successRate = total > 0 ? Math.round((delivered / total) * 100) : 0;
   return (
     <View style={styles.deliveryRow}>
-      <Pressable
-        style={({ pressed }) => [styles.deliveryCell, pressed && { opacity: 0.6 }]}
+      <PressableScale
+        haptic="light"
+        containerStyle={{ flex: 1 }}
+        style={styles.deliveryCell}
         onPress={() => onPressStatus?.("delivered")}
       >
         <Text style={[styles.deliveryNum, { color: GREEN }]}>{delivered}</Text>
         <Text style={styles.deliveryLbl}>Delivered ↗</Text>
-      </Pressable>
+      </PressableScale>
       <View style={styles.deliveryDivider} />
-      <Pressable
-        style={({ pressed }) => [styles.deliveryCell, pressed && { opacity: 0.6 }]}
+      <PressableScale
+        haptic="light"
+        containerStyle={{ flex: 1 }}
+        style={styles.deliveryCell}
         onPress={() => onPressStatus?.("cancelled")}
       >
         <Text style={[styles.deliveryNum, { color: RED }]}>{cancelled}</Text>
         <Text style={styles.deliveryLbl}>Cancelled ↗</Text>
-      </Pressable>
+      </PressableScale>
       <View style={styles.deliveryDivider} />
-      <View style={styles.deliveryCell}>
+      <View style={[styles.deliveryCell, { flex: 1 }]}>
         <Text style={[styles.deliveryNum, { color: successRate >= 70 ? GREEN : AMBER }]}>{successRate}%</Text>
         <Text style={styles.deliveryLbl}>Success Rate</Text>
       </View>
@@ -204,12 +178,19 @@ function OrderFeed({ orders, counts, onPressOrder }: {
   void counts;
 
   if (orders.length === 0) {
-    return <Text style={styles.emptyFeed}>No orders yet.</Text>;
+    return (
+      <EmptyState
+        icon="pulse-outline"
+        title="No orders yet"
+        subtitle="New orders will appear here in real time."
+        tint={PURPLE}
+      />
+    );
   }
 
   return (
-    <>
-      {orders.map(order => {
+    <Card unpadded style={styles.feedCard}>
+      {orders.map((order, idx) => {
         const color = colorOf(order.status);
         const mins = order.created_at
           ? Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000)
@@ -217,44 +198,52 @@ function OrderFeed({ orders, counts, onPressOrder }: {
         const timeStr = mins === null ? "" : mins < 1 ? "just now" : mins < 60 ? `${mins}m ago` : `${Math.floor(mins / 60)}h ago`;
         const urgent = mins !== null && mins > 10 && ["created", "accepted"].includes(order.status);
         return (
-          <Pressable
-            key={order.id}
-            style={({ pressed }) => [styles.feedCard, urgent && styles.feedCardUrgent, pressed && { opacity: 0.85 }]}
-            onPress={() => onPressOrder?.(order.id)}
-          >
-            <View style={[styles.feedAccent, { backgroundColor: color }]} />
-            <View style={styles.feedBody}>
-              <View style={styles.feedTop}>
-                <View style={styles.feedLeft}>
-                  <Text style={styles.feedId}>#{order.id.slice(-8).toUpperCase()}</Text>
-                  {urgent && <Text style={styles.feedUrgentBadge}>SLOW</Text>}
+          <FadeSlideIn key={order.id} index={idx} stagger={40}>
+            <PressableScale
+              haptic="light"
+              scaleTo={0.985}
+              style={[styles.feedRow, idx < orders.length - 1 && styles.feedRowBorder]}
+              onPress={() => onPressOrder?.(order.id)}
+            >
+              <View style={[styles.feedAccent, { backgroundColor: color }]} />
+              <View style={styles.feedBody}>
+                <View style={styles.feedTop}>
+                  <View style={styles.feedLeft}>
+                    <Text style={styles.feedId}>#{order.id.slice(-8).toUpperCase()}</Text>
+                    {order.order_type ? (() => {
+                      const m = modeFor(order.order_type);
+                      return (
+                        <View style={[styles.feedModeChip, { backgroundColor: m.faded }]}>
+                          <Ionicons name={m.icon} size={10} color={m.color} />
+                          <Text style={[styles.feedModeText, { color: m.color }]}>{m.label}</Text>
+                        </View>
+                      );
+                    })() : null}
+                    {urgent && <Badge label="SLOW" color={AMBER} />}
+                  </View>
+                  <View style={styles.feedTopRight}>
+                    <Text style={styles.feedAmount}>{formatCurrency(order.total_paise)}</Text>
+                    <Text style={styles.feedChevron}>›</Text>
+                  </View>
                 </View>
-                <View style={styles.feedTopRight}>
-                  <Text style={styles.feedAmount}>{formatCurrency(order.total_paise)}</Text>
-                  <Text style={styles.feedChevron}>›</Text>
-                </View>
-              </View>
-              <View style={styles.feedBottom}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={styles.feedRestaurant} numberOfLines={1}>{order.restaurant_name}</Text>
-                  {order.customer_name && (
-                    <Text style={styles.feedCustomer} numberOfLines={1}>{order.customer_name}</Text>
-                  )}
-                </View>
-                <View style={styles.feedRight}>
-                  <Text style={styles.feedTime}>{timeStr}</Text>
-                  <View style={[styles.feedChip, { backgroundColor: color + "22" }]}>
-                    <Text style={[styles.feedChipText, { color }]}>
-                      {order.status.replace(/_/g, " ").toUpperCase()}
-                    </Text>
+                <View style={styles.feedBottom}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={styles.feedRestaurant} numberOfLines={1}>{order.restaurant_name}</Text>
+                    {order.customer_name && (
+                      <Text style={styles.feedCustomer} numberOfLines={1}>{order.customer_name}</Text>
+                    )}
+                  </View>
+                  <View style={styles.feedRight}>
+                    <Text style={styles.feedTime}>{timeStr}</Text>
+                    <Badge status={order.status} color={color} />
                   </View>
                 </View>
               </View>
-            </View>
-          </Pressable>
+            </PressableScale>
+          </FadeSlideIn>
         );
       })}
-    </>
+    </Card>
   );
 }
 
@@ -306,11 +295,14 @@ export function AdminDashboardScreen() {
   if (error && !dashboard) {
     return (
       <View style={styles.centered}>
-        <Text style={styles.errorIcon}>⚠</Text>
-        <Text style={styles.errorText}>{error}</Text>
-        <Pressable style={styles.retryBtn} onPress={() => load()}>
-          <Text style={styles.retryBtnText}>Retry</Text>
-        </Pressable>
+        <EmptyState
+          icon="warning-outline"
+          title="Could not load dashboard"
+          subtitle={error}
+          tint={AMBER}
+          ctaLabel="Retry"
+          onCtaPress={() => load()}
+        />
       </View>
     );
   }
@@ -339,73 +331,87 @@ export function AdminDashboardScreen() {
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.heading}>Command Centre</Text>
-        <LiveBadge label={`Updated ${refreshLabel}`} />
+        <LiveBadge label={`LIVE · ${refreshLabel}`} />
       </View>
 
       {/* GMV — hero number */}
-      <GmvCard value={dashboard?.revenuePaise ?? 0} loading={!dashboard} />
+      <FadeSlideIn index={0}>
+        <GmvCard value={dashboard?.revenuePaise ?? 0} loading={!dashboard} />
+      </FadeSlideIn>
 
       {/* Key stats row */}
-      <View style={styles.statsRow}>
-        <StatCard
-          label="Active Orders"
-          value={dashboard ? String(activeOrders) : "—"}
-          sub={createdCount > 0 ? `${createdCount} new` : undefined}
-          color={activeOrders > 0 ? AMBER : TEXT2}
-          pulse
-          onPress={() => goToOrders("created")}
-        />
-        <StatCard
-          label="Platform Users"
-          value={dashboard ? String(dashboard.users) : "—"}
-          color={BLUE}
-          onPress={goToUsers}
-        />
-        <StatCard
-          label="Total Orders"
-          value={dashboard ? String(Object.values(counts).reduce((a, b) => a + b, 0)) : "—"}
-          color={TEXT2}
-          onPress={() => goToOrders("all")}
-        />
-      </View>
+      <FadeSlideIn index={1}>
+        <StatRow style={styles.statsRow}>
+          <PressableScale haptic="light" onPress={() => goToOrders("created")}>
+            <StatCard
+              label="Active"
+              value={dashboard ? String(activeOrders) : "—"}
+              tint={activeOrders > 0 ? AMBER : TEXT2}
+              icon="flash-outline"
+              trend={createdCount > 0 ? `${createdCount} new` : undefined}
+              glow={createdCount > 0}
+            />
+          </PressableScale>
+          <PressableScale haptic="light" onPress={goToUsers}>
+            <StatCard
+              label="Users"
+              value={dashboard ? String(dashboard.users) : "—"}
+              tint={BLUE}
+              icon="people-outline"
+            />
+          </PressableScale>
+          <PressableScale haptic="light" onPress={() => goToOrders("all")}>
+            <StatCard
+              label="Orders"
+              value={dashboard ? String(Object.values(counts).reduce((a, b) => a + b, 0)) : "—"}
+              tint={PURPLE}
+              icon="receipt-outline"
+            />
+          </PressableScale>
+        </StatRow>
+      </FadeSlideIn>
 
       {/* Urgent alert */}
       {createdCount > 0 && (
-        <Pressable style={styles.urgentBanner} onPress={() => goToOrders("created")}>
+        <PressableScale haptic="light" style={styles.urgentBanner} onPress={() => goToOrders("created")}>
           <Text style={styles.urgentIcon}>⚡</Text>
           <Text style={styles.urgentText}>
             {createdCount} new order{createdCount > 1 ? "s" : ""} waiting for restaurant to accept
           </Text>
           <Text style={styles.urgentArrow}>→</Text>
-        </Pressable>
+        </PressableScale>
       )}
 
       {/* Pipeline */}
-      <SectionHeader title="Order Pipeline" />
-      <View style={styles.pipelineCard}>
-        <PipelineStrip counts={counts} onPressStage={goToOrders} />
-      </View>
+      <FadeSlideIn index={2}>
+        <SectionLabel line style={styles.sectionGap}>Order Pipeline</SectionLabel>
+        <Card unpadded style={styles.pipelineCard}>
+          <PipelineStrip counts={counts} onPressStage={goToOrders} />
+        </Card>
+      </FadeSlideIn>
 
       {/* Delivery outcomes */}
-      <SectionHeader title="Today's Outcomes" />
-      <View style={styles.pipelineCard}>
-        <DeliveryRow counts={counts} onPressStatus={goToOrders} />
-      </View>
+      <FadeSlideIn index={3}>
+        <SectionLabel line style={styles.sectionGap}>Today's Outcomes</SectionLabel>
+        <Card unpadded style={styles.pipelineCard}>
+          <DeliveryRow counts={counts} onPressStatus={goToOrders} />
+        </Card>
+      </FadeSlideIn>
 
       {/* Payments */}
       {dashboard && dashboard.payments.length > 0 && (
-        <>
-          <SectionHeader title="Payments" />
-          <View style={styles.payCard}>
+        <FadeSlideIn index={4}>
+          <SectionLabel line style={styles.sectionGap}>Payments</SectionLabel>
+          <Card unpadded style={styles.pipelineCard}>
             {dashboard.payments.map((p, i) => (
               <PaymentRow key={i} p={p} last={i === dashboard.payments.length - 1} />
             ))}
-          </View>
-        </>
+          </Card>
+        </FadeSlideIn>
       )}
 
       {/* Recent orders feed */}
-      <SectionHeader title="Recent Orders" />
+      <SectionLabel line style={styles.sectionGap}>Recent Orders</SectionLabel>
       {loading && !dashboard
         ? <View style={styles.skeletonWrap}>
             {[80, 80, 68, 80, 68].map((h, i) => (
@@ -424,47 +430,41 @@ export function AdminDashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BG },
+  container: { flex: 1, backgroundColor: colors.bg },
   content:   { padding: 16, paddingBottom: 56 },
-  centered:  { flex: 1, backgroundColor: BG, justifyContent: "center", alignItems: "center", padding: 32 },
+  centered:  { flex: 1, backgroundColor: colors.bg, justifyContent: "center", alignItems: "center", padding: 32 },
 
   // Header
   header:   { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-  heading:  { color: TEXT, fontSize: 22, fontWeight: "800", letterSpacing: -0.5 },
-  liveBadge:{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GREEN + "15", borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: GREEN + "30" },
-  liveDot:  { width: 6, height: 6, borderRadius: 3, backgroundColor: GREEN },
-  liveTxt:  { color: GREEN, fontSize: 11, fontWeight: "600" },
+  heading:  { ...t.title },
+  liveBadge:{ flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: alpha(GREEN, "15"), borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 5, borderWidth: 1, borderColor: alpha(GREEN, "30") },
+  liveDot:  { width: 6, height: 6, borderRadius: 3, backgroundColor: GREEN, ...shadows.glow(GREEN) },
+  liveTxt:  { color: GREEN, fontSize: 10, fontWeight: "700", letterSpacing: 0.6 },
 
   // GMV hero
-  gmvCard:  { backgroundColor: CARD, borderRadius: 18, padding: 22, marginBottom: 12, borderWidth: 1, borderColor: GREEN + "25", overflow: "hidden" },
-  gmvLabel: { color: TEXT2, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 6 },
-  gmvValue: { color: GREEN, fontSize: 40, fontWeight: "900", letterSpacing: -1.5 },
-  gmvGlow:  { position: "absolute", bottom: -30, left: -20, width: 180, height: 80, backgroundColor: GREEN + "12", borderRadius: 90, transform: [{ scaleX: 2 }] },
+  gmvCard:  { padding: 22, marginBottom: 12, overflow: "hidden" },
+  gmvLabel: { ...t.label, color: TEXT2, marginBottom: 6 },
+  gmvValue: { color: GREEN, fontSize: 40, fontWeight: "900", letterSpacing: -1.5, fontVariant: ["tabular-nums"] },
+  gmvGlow:  { position: "absolute", bottom: -30, left: -20, width: 180, height: 80, backgroundColor: alpha(GREEN, "12"), borderRadius: 90, transform: [{ scaleX: 2 }] },
 
   // Stats row
-  statsRow:        { flexDirection: "row", gap: 8, marginBottom: 12 },
-  statCard:        { flex: 1, backgroundColor: CARD, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: BORDER, overflow: "hidden" },
-  statCardPressed: { opacity: 0.7 },
-  statChevron:     { position: "absolute", top: 8, right: 10, color: TEXT3, fontSize: 16, fontWeight: "300" },
-  statValue:       { color: TEXT, fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
-  statLabel:       { color: TEXT2, fontSize: 10, fontWeight: "600", marginTop: 3, textTransform: "uppercase", letterSpacing: 0.5 },
-  statSub:         { fontSize: 10, fontWeight: "700", marginTop: 2 },
+  statsRow: { marginBottom: 12 },
 
   // Urgent banner
-  urgentBanner: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: AMBER + "12", borderRadius: 10, padding: 13, marginBottom: 18, borderWidth: 1, borderColor: AMBER + "35" },
+  urgentBanner: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: alpha(AMBER, "12"), borderRadius: radius.md, padding: 13, marginBottom: 18, borderWidth: 1, borderColor: alpha(AMBER, "35") },
   urgentIcon:   { fontSize: 14 },
   urgentText:   { color: AMBER, fontSize: 13, fontWeight: "700", flex: 1 },
   urgentArrow:  { color: AMBER, fontSize: 16, fontWeight: "700" },
 
-  // Section headers
-  sectionHeader: { color: TEXT3, fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1.5, marginBottom: 8, marginTop: 6 },
+  // Sections
+  sectionGap: { marginTop: 6 },
 
   // Pipeline
-  pipelineCard:   { backgroundColor: CARD, borderRadius: 14, marginBottom: 16, borderWidth: 1, borderColor: BORDER, overflow: "hidden" },
+  pipelineCard:   { marginBottom: 16, overflow: "hidden" },
   pipelineScroll: { paddingVertical: 4 },
   pipelineRow:    { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 10, gap: 4 },
-  pipelineCell:   { alignItems: "center", borderRadius: 10, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: BORDER, minWidth: 52 },
-  pipCount:       { fontSize: 20, fontWeight: "800", letterSpacing: -0.5 },
+  pipelineCell:   { alignItems: "center", borderRadius: radius.md, paddingVertical: 8, paddingHorizontal: 10, borderWidth: 1, borderColor: colors.border, minWidth: 52 },
+  pipCount:       { fontSize: 20, fontWeight: "800", letterSpacing: -0.5, fontVariant: ["tabular-nums"] },
   pipLabel:       { fontSize: 9, fontWeight: "700", marginTop: 2, letterSpacing: 0.5 },
   pipArrow:       { fontSize: 9, marginTop: 3 },
   pipelineArrow:  { fontSize: 18, fontWeight: "300", paddingHorizontal: 1, marginTop: -2 },
@@ -472,48 +472,39 @@ const styles = StyleSheet.create({
   // Delivery outcomes
   deliveryRow:     { flexDirection: "row", paddingVertical: 16 },
   deliveryCell:    { flex: 1, alignItems: "center" },
-  deliveryDivider: { width: 1, backgroundColor: BORDER, marginVertical: 4 },
-  deliveryNum:     { fontSize: 28, fontWeight: "800", letterSpacing: -0.5 },
+  deliveryDivider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.borderLight, marginVertical: 4 },
+  deliveryNum:     { fontSize: 28, fontWeight: "800", letterSpacing: -0.5, fontVariant: ["tabular-nums"] },
   deliveryLbl:     { color: TEXT2, fontSize: 11, fontWeight: "600", marginTop: 2 },
 
   // Payments
-  payCard:       { backgroundColor: CARD, borderRadius: 14, marginBottom: 16, borderWidth: 1, borderColor: BORDER, overflow: "hidden" },
   payRow:        { flexDirection: "row", alignItems: "center", paddingHorizontal: 14, paddingVertical: 13, gap: 10 },
-  payRowBorder:  { borderBottomWidth: 1, borderBottomColor: BORDER },
+  payRowBorder:  { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   payDot:        { width: 8, height: 8, borderRadius: 4 },
-  payProvider:   { color: TEXT, fontSize: 13, fontWeight: "700", flex: 1 },
+  payProvider:   { color: colors.text, fontSize: 13, fontWeight: "700", flex: 1 },
   payStatus:     { color: TEXT2, fontSize: 12 },
-  payCount:      { color: TEXT, fontSize: 16, fontWeight: "800", minWidth: 28, textAlign: "right" },
+  payCount:      { color: colors.text, fontSize: 16, fontWeight: "800", minWidth: 28, textAlign: "right", fontVariant: ["tabular-nums"] },
 
   // Feed
-  feedCard:        { flexDirection: "row", backgroundColor: CARD, borderRadius: 12, marginBottom: 7, borderWidth: 1, borderColor: BORDER, overflow: "hidden" },
-  feedCardUrgent:  { borderColor: AMBER + "50" },
+  feedCard:        { overflow: "hidden" },
+  feedRow:         { flexDirection: "row", overflow: "hidden" },
+  feedRowBorder:   { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   feedAccent:      { width: 3 },
   feedBody:        { flex: 1, padding: 12 },
   feedTop:         { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 5 },
   feedTopRight:    { flexDirection: "row", alignItems: "center", gap: 6 },
   feedChevron:     { color: TEXT3, fontSize: 16 },
   feedLeft:        { flexDirection: "row", alignItems: "center", gap: 7 },
-  feedId:          { color: TEXT, fontSize: 13, fontWeight: "800" },
-  feedUrgentBadge: { backgroundColor: AMBER + "22", borderRadius: 4, paddingHorizontal: 5, paddingVertical: 2 },
-  feedAmount:      { color: TEXT, fontSize: 13, fontWeight: "700" },
+  feedModeChip:    { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.xs },
+  feedModeText:    { fontSize: 10, fontWeight: "700", letterSpacing: 0.2 },
+  feedId:          { color: colors.text, fontSize: 13, fontWeight: "800" },
+  feedAmount:      { color: colors.text, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] },
   feedBottom:      { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   feedRestaurant:  { color: TEXT2, fontSize: 12 },
-  feedCustomer:    { color: TEXT3, fontSize: 11, marginTop: 2 },
+  feedCustomer:    { color: colors.muted, fontSize: 11, marginTop: 2 },
   feedRight:       { flexDirection: "row", alignItems: "center", gap: 6 },
-  feedTime:        { color: TEXT3, fontSize: 10 },
-  feedChip:        { borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
-  feedChipText:    { fontSize: 9, fontWeight: "800", letterSpacing: 0.3 },
-  feedUrgentBadgeText: { color: AMBER, fontSize: 9, fontWeight: "800" },
-  emptyFeed:       { color: TEXT2, textAlign: "center", paddingVertical: 24, fontSize: 14 },
-
-  // Error
-  errorIcon:    { fontSize: 32, marginBottom: 12, color: AMBER },
-  errorText:    { color: TEXT2, fontSize: 14, textAlign: "center", marginBottom: 20 },
-  retryBtn:     { backgroundColor: RED, borderRadius: 10, paddingHorizontal: 28, paddingVertical: 11 },
-  retryBtnText: { color: TEXT, fontWeight: "700", fontSize: 14 },
+  feedTime:        { color: colors.muted, fontSize: 10 },
 
   // Skeleton
   skeletonWrap: { gap: 7 },
-  skeletonRow:  { backgroundColor: CARD2, borderRadius: 12, borderWidth: 1, borderColor: BORDER },
+  skeletonRow:  { backgroundColor: colors.cardAlt, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
 });

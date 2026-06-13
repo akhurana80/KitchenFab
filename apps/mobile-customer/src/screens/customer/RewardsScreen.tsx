@@ -9,7 +9,10 @@ import * as ImagePicker from 'expo-image-picker';
 import { api, Offer, RewardsPoints } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
-import { colors, radius, spacing, typography } from '../../theme';
+import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
+import { Button, Card, FadeSlideIn, PressableScale } from '../../components/ui';
+import { EarnAnywhereStrip } from '../../components/EarnAnywhereStrip';
+import { selectionTap, successFeedback } from '../../utils/haptics';
 
 // ── Tier system ──────────────────────────────────────────────────────────────
 
@@ -20,22 +23,22 @@ const TIERS: Record<Tier, {
   min: number; next: number | null; benefits: string[];
 }> = {
   bronze: {
-    label: 'Bronze', emoji: '🥉', color: '#CD7F32', faded: 'rgba(205,127,50,0.18)',
+    label: 'Bronze', emoji: '🥉', color: colors.tierBronze, faded: colors.tierBronzeFaded,
     min: 0, next: 500,
     benefits: ['1 pt per ₹10 spent', 'Birthday bonus (50 pts)', 'Access to member deals'],
   },
   silver: {
-    label: 'Silver', emoji: '🥈', color: '#A8A9AD', faded: 'rgba(168,169,173,0.18)',
+    label: 'Silver', emoji: '🥈', color: colors.tierSilver, faded: colors.tierSilverFaded,
     min: 500, next: 2000,
     benefits: ['1.5 pts per ₹10 spent', '2 free deliveries / month', 'Priority customer support', 'Early access to new dishes'],
   },
   gold: {
-    label: 'Gold', emoji: '🥇', color: '#FFD700', faded: 'rgba(255,215,0,0.18)',
+    label: 'Gold', emoji: '🥇', color: colors.tierGold, faded: colors.tierGoldFaded,
     min: 2000, next: 5000,
     benefits: ['2 pts per ₹10 spent', 'Unlimited free delivery', 'Monthly mystery reward', 'Exclusive menu access', 'Personal chef notes'],
   },
   platinum: {
-    label: 'Platinum', emoji: '💎', color: '#67e8f9', faded: 'rgba(103,232,249,0.18)',
+    label: 'Platinum', emoji: '💎', color: colors.tierPlatinum, faded: colors.tierPlatinumFaded,
     min: 5000, next: null,
     benefits: ['3 pts per ₹10 spent', 'Free delivery + priority lane', 'Quarterly dining experience', 'Direct chef hotline', 'Dedicated account manager', 'Exclusive events invite'],
   },
@@ -47,11 +50,11 @@ const REDEEM_ITEMS = [
   { id: '1', icon: 'bicycle-outline' as const, label: 'Free Delivery', sub: '1 order', pts: 50, accent: colors.info },
   { id: '2', icon: 'pricetag-outline' as const, label: '₹20 Off', sub: 'Any order', pts: 100, accent: colors.success },
   { id: '3', icon: 'pricetag-outline' as const, label: '₹50 Off', sub: 'Min. ₹300', pts: 200, accent: colors.success },
-  { id: '4', icon: 'cafe-outline' as const, label: 'Free Dessert', sub: '~₹80 value', pts: 300, accent: '#a855f7' },
+  { id: '4', icon: 'cafe-outline' as const, label: 'Free Dessert', sub: '~₹80 value', pts: 300, accent: colors.accentPurple },
   { id: '5', icon: 'pricetag-outline' as const, label: '₹100 Off', sub: 'Min. ₹500', pts: 450, accent: colors.primary },
   { id: '6', icon: 'restaurant-outline' as const, label: 'Free Meal', sub: 'Up to ₹250', pts: 800, accent: colors.primary },
-  { id: '7', icon: 'star-outline' as const, label: 'Double Points', sub: 'On next order', pts: 350, accent: '#f59e0b' },
-  { id: '8', icon: 'gift-outline' as const, label: 'Surprise Box', sub: "Chef's choice", pts: 1200, accent: '#ec4899' },
+  { id: '7', icon: 'star-outline' as const, label: 'Double Points', sub: 'On next order', pts: 350, accent: colors.warning },
+  { id: '8', icon: 'gift-outline' as const, label: 'Surprise Box', sub: "Chef's choice", pts: 1200, accent: colors.accentPink },
 ];
 
 // ── QR Code renderer (pure-JS, no native libs needed) ───────────────────────
@@ -72,21 +75,21 @@ function QRCodeView({ value, size }: { value: string; size: number }) {
 
   if (!matrix) {
     return (
-      <View style={{ width: size, height: size, backgroundColor: '#fff', borderRadius: 8, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator color="#000" size="small" />
+      <View style={{ width: size, height: size, backgroundColor: 'white', borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color="black" size="small" />
       </View>
     );
   }
 
   const cell = size / matrix.sz;
   return (
-    <View style={{ width: size, height: size, backgroundColor: '#fff', borderRadius: 8, overflow: 'hidden' }}>
+    <View style={{ width: size, height: size, backgroundColor: 'white', borderRadius: radius.sm, overflow: 'hidden' }}>
       {Array.from({ length: matrix.sz }, (_, r) => (
         <View key={r} style={{ flexDirection: 'row' }}>
           {Array.from({ length: matrix.sz }, (_, c) => (
             <View
               key={c}
-              style={{ width: cell, height: cell, backgroundColor: matrix.data[r * matrix.sz + c] ? '#000' : '#fff' }}
+              style={{ width: cell, height: cell, backgroundColor: matrix.data[r * matrix.sz + c] ? 'black' : 'white' }}
             />
           ))}
         </View>
@@ -108,7 +111,7 @@ function RedeemTab({ points }: { points: number }) {
       `This will use ${item.pts} pts from your balance.`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Redeem', onPress: () => showToast({ message: `${item.label} coupon added to your account!`, type: 'success' }) },
+        { text: 'Redeem', onPress: () => { successFeedback(); showToast({ message: `${item.label} coupon added to your account!`, type: 'success' }); } },
       ]
     );
   }
@@ -121,26 +124,26 @@ function RedeemTab({ points }: { points: number }) {
       </View>
 
       <View style={tab.grid}>
-        {REDEEM_ITEMS.map(item => {
+        {REDEEM_ITEMS.map((item, i) => {
           const canAfford = points >= item.pts;
           return (
-            <Pressable
-              key={item.id}
-              style={[tab.redeemCard, !canAfford && tab.redeemCardDim]}
-              onPress={() => handleRedeem(item)}
-            >
-              <View style={[tab.redeemIconWrap, { backgroundColor: canAfford ? `${item.accent}20` : colors.surface }]}>
-                <Ionicons name={item.icon} size={22} color={canAfford ? item.accent : colors.textMuted} />
-              </View>
-              <Text style={[tab.redeemLabel, !canAfford && { color: colors.textMuted }]}>{item.label}</Text>
-              <Text style={tab.redeemSub}>{item.sub}</Text>
-              <View style={[tab.redeemPtsBadge, { backgroundColor: canAfford ? `${item.accent}18` : colors.surface }]}>
-                <Ionicons name="star" size={9} color={canAfford ? item.accent : colors.textMuted} />
-                <Text style={[tab.redeemPtsText, { color: canAfford ? item.accent : colors.textMuted }]}>
-                  {item.pts} pts
-                </Text>
-              </View>
-            </Pressable>
+            <FadeSlideIn key={item.id} delay={Math.min(i, 8) * 60} style={tab.redeemCardWrap}>
+              <PressableScale haptic scaleTo={0.96} onPress={() => handleRedeem(item)}>
+                <Card elevation="sm" style={[tab.redeemCard, !canAfford && tab.redeemCardDim]}>
+                  <View style={[tab.redeemIconWrap, { backgroundColor: canAfford ? `${item.accent}20` : colors.surface }]}>
+                    <Ionicons name={item.icon} size={22} color={canAfford ? item.accent : colors.textMuted} />
+                  </View>
+                  <Text style={[tab.redeemLabel, !canAfford && { color: colors.textMuted }]}>{item.label}</Text>
+                  <Text style={tab.redeemSub}>{item.sub}</Text>
+                  <View style={[tab.redeemPtsBadge, { backgroundColor: canAfford ? `${item.accent}18` : colors.surface }]}>
+                    <Ionicons name="star" size={9} color={canAfford ? item.accent : colors.textMuted} />
+                    <Text style={[tab.redeemPtsText, { color: canAfford ? item.accent : colors.textMuted }]}>
+                      {item.pts} pts
+                    </Text>
+                  </View>
+                </Card>
+              </PressableScale>
+            </FadeSlideIn>
           );
         })}
       </View>
@@ -162,7 +165,8 @@ function StatusTab({ rewardsData }: { rewardsData: RewardsPoints | null }) {
   return (
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={tab.content}>
       {/* Current tier card */}
-      <View style={[tab.tierCard, { borderColor: cfg.color, backgroundColor: cfg.faded }]}>
+      <FadeSlideIn>
+      <View style={[tab.tierCard, { borderColor: cfg.color, backgroundColor: cfg.faded, shadowColor: cfg.color }]}>
         <Text style={tab.tierEmoji}>{cfg.emoji}</Text>
         <Text style={[tab.tierLabel, { color: cfg.color }]}>{cfg.label} Member</Text>
         <Text style={tab.tierPts}>{points.toLocaleString()} pts</Text>
@@ -174,7 +178,7 @@ function StatusTab({ rewardsData }: { rewardsData: RewardsPoints | null }) {
             </View>
             <Text style={tab.progressHint}>
               {rewardsData?.pointsToNextTier ?? 0} pts to{' '}
-              <Text style={{ color: TIERS[TIER_ORDER[TIER_ORDER.indexOf(currentTier) + 1]].color, fontWeight: '800' }}>
+              <Text style={{ color: TIERS[TIER_ORDER[TIER_ORDER.indexOf(currentTier) + 1]].color, fontWeight: fontWeights.heavy }}>
                 {TIERS[TIER_ORDER[TIER_ORDER.indexOf(currentTier) + 1]].label}
               </Text>
             </Text>
@@ -183,8 +187,10 @@ function StatusTab({ rewardsData }: { rewardsData: RewardsPoints | null }) {
           <Text style={[tab.progressHint, { color: cfg.color }]}>You're at the highest tier! 🎉</Text>
         )}
       </View>
+      </FadeSlideIn>
 
       {/* Current benefits */}
+      <FadeSlideIn delay={60}>
       <View style={tab.section}>
         <Text style={tab.sectionTitle}>Your {cfg.label} Benefits</Text>
         {cfg.benefits.map((b, i) => (
@@ -194,8 +200,10 @@ function StatusTab({ rewardsData }: { rewardsData: RewardsPoints | null }) {
           </View>
         ))}
       </View>
+      </FadeSlideIn>
 
       {/* All tiers roadmap */}
+      <FadeSlideIn delay={120}>
       <View style={tab.section}>
         <Text style={tab.sectionTitle}>Status Roadmap</Text>
         {TIER_ORDER.map((tier, i) => {
@@ -217,6 +225,7 @@ function StatusTab({ rewardsData }: { rewardsData: RewardsPoints | null }) {
           );
         })}
       </View>
+      </FadeSlideIn>
 
       <HistorySection history={rewardsData?.history ?? []} />
     </ScrollView>
@@ -261,7 +270,7 @@ const BANNER_COLORS = [
   { bg: 'rgba(245,158,11,0.18)', border: colors.primary, text: colors.primary },
   { bg: 'rgba(59,130,246,0.18)', border: colors.info, text: colors.info },
   { bg: 'rgba(34,197,94,0.18)', border: colors.success, text: colors.success },
-  { bg: 'rgba(168,85,247,0.18)', border: '#a855f7', text: '#a855f7' },
+  { bg: 'rgba(168,85,247,0.18)', border: colors.accentPurple, text: colors.accentPurple },
 ];
 
 function MyRewardsTab({ offers }: { offers: Offer[] }) {
@@ -283,7 +292,8 @@ function MyRewardsTab({ offers }: { offers: Offer[] }) {
           ? `${o.discount_value}% OFF`
           : `₹${Math.round(o.discount_value)} OFF`;
         return (
-          <View key={o.id} style={[tab.bannerCard, { backgroundColor: style.bg, borderColor: style.border }]}>
+          <FadeSlideIn key={o.id} delay={Math.min(idx, 8) * 60}>
+          <View style={[tab.bannerCard, { backgroundColor: style.bg, borderColor: style.border }]}>
             <View style={tab.bannerLeft}>
               <View style={[tab.bannerValueBadge, { backgroundColor: style.border }]}>
                 <Text style={tab.bannerValueText}>{valueText}</Text>
@@ -301,6 +311,7 @@ function MyRewardsTab({ offers }: { offers: Offer[] }) {
               <Text style={[tab.bannerUseBtn, { color: style.text }]}>Use at checkout →</Text>
             </View>
           </View>
+          </FadeSlideIn>
         );
       })}
 
@@ -371,6 +382,7 @@ function UploadTab() {
     try {
       await api.submitReceipt({ imageBase64: 'pending', restaurantName: undefined });
       setSubmitted(true);
+      successFeedback();
       showToast({ message: 'Receipt submitted! Points added within 24 hrs', type: 'success' });
     } catch {
       showToast({ message: 'Submission failed. Try again.', type: 'error' });
@@ -419,27 +431,25 @@ function UploadTab() {
         </View>
       ) : (
         <View style={tab.pickRow}>
-          <Pressable style={tab.pickBtn} onPress={takePhoto}>
+          <PressableScale haptic style={tab.pickBtn} onPress={takePhoto}>
             <Ionicons name="camera-outline" size={24} color={colors.primary} />
             <Text style={tab.pickBtnText}>Camera</Text>
-          </Pressable>
-          <Pressable style={tab.pickBtn} onPress={pickImage}>
+          </PressableScale>
+          <PressableScale haptic style={tab.pickBtn} onPress={pickImage}>
             <Ionicons name="images-outline" size={24} color={colors.primary} />
             <Text style={tab.pickBtnText}>Gallery</Text>
-          </Pressable>
+          </PressableScale>
         </View>
       )}
 
       {image && !submitted && (
-        <Pressable
-          style={[tab.submitBtn, submitting && { opacity: 0.6 }]}
+        <Button
+          label="Submit for Review"
+          size="lg"
+          fullWidth
+          loading={submitting}
           onPress={submit}
-          disabled={submitting}
-        >
-          {submitting
-            ? <ActivityIndicator color="#fff" size="small" />
-            : <Text style={tab.submitBtnText}>Submit for Review</Text>}
-        </Pressable>
+        />
       )}
 
       {submitted && (
@@ -596,6 +606,11 @@ export default function RewardsScreen() {
               </View>
             </View>
           </View>
+
+          {/* Unified rewards strip */}
+          <View style={{ marginTop: spacing.md }}>
+            <EarnAnywhereStrip />
+          </View>
         </View>
 
         {/* ── Tab bar (sticky) ── */}
@@ -638,8 +653,9 @@ const tab = StyleSheet.create({
   balanceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, justifyContent: 'center', marginBottom: -spacing.sm },
   balancePts: { fontSize: 14, fontWeight: '800', color: colors.primary },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  redeemCardWrap: { width: '48%' },
   redeemCard: {
-    width: '48%', backgroundColor: colors.card, borderRadius: radius.lg,
+    width: '100%', backgroundColor: colors.card, borderRadius: radius.lg,
     borderWidth: 1, borderColor: colors.border, padding: spacing.md, gap: spacing.sm,
     alignItems: 'flex-start',
   },
@@ -690,7 +706,7 @@ const tab = StyleSheet.create({
   },
   bannerLeft: { flex: 1, gap: spacing.sm },
   bannerValueBadge: { alignSelf: 'flex-start', borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-  bannerValueText: { fontSize: 13, fontWeight: '900', color: '#fff' },
+  bannerValueText: { fontSize: 13, fontWeight: '900', color: colors.onDark },
   bannerTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
   bannerMin: { ...typography.xs, color: colors.textMuted },
   bannerRight: { alignItems: 'center', gap: spacing.sm },
@@ -754,7 +770,7 @@ const tab = StyleSheet.create({
     backgroundColor: colors.primary, borderRadius: radius.lg,
     paddingVertical: spacing.lg, alignItems: 'center',
   },
-  submitBtnText: { fontSize: 15, fontWeight: '800', color: '#fff' },
+  submitBtnText: { fontSize: 15, fontWeight: '800', color: colors.onDark },
 
   submittedBanner: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
@@ -786,7 +802,7 @@ const s = StyleSheet.create({
 
   qrCardWrap: { padding: spacing.lg, paddingBottom: spacing.md },
   qrCard: {
-    backgroundColor: '#111', borderRadius: radius.xl,
+    backgroundColor: colors.surfaceSunken, borderRadius: radius.xl,
     borderWidth: 1.5, borderColor: colors.primary,
     padding: spacing.lg, gap: spacing.md,
     shadowColor: colors.primary, shadowOpacity: 0.3, shadowRadius: 20,
@@ -812,7 +828,7 @@ const s = StyleSheet.create({
   qrHint: { fontSize: 9, fontWeight: '600', color: colors.textMuted, letterSpacing: 0.5 },
 
   cardInfo: { flex: 1, gap: spacing.sm },
-  cardName: { fontSize: 18, fontWeight: '900', color: '#fff', lineHeight: 22 },
+  cardName: { fontSize: 18, fontWeight: '900', color: colors.text, lineHeight: 22 },
   ptsRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 4 },
   ptsValue: { fontSize: 32, fontWeight: '900', color: colors.primary, lineHeight: 34 },
   ptsLabel: { fontSize: 14, fontWeight: '700', color: colors.textSub, marginBottom: 2 },

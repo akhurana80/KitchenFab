@@ -4,7 +4,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 
 export type RootStackParamList = {
   Auth: undefined;
-  Main: undefined;
+  Main: NavigatorScreenParams<MainTabParamList> | undefined;
 };
 
 export type AuthStackParamList = {
@@ -14,9 +14,13 @@ export type AuthStackParamList = {
 export type HomeStackParamList = {
   Home: undefined;
   DineIn: undefined;
-  RestaurantDetail: { restaurantId: string; restaurantName: string; editOrderId?: string };
+  RestaurantDetail: {
+    restaurantId: string; restaurantName: string; editOrderId?: string;
+    /** Preselect an order mode (table QR deep links open Instant Table). */
+    initialMode?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+  };
   Checkout: undefined;
-  QuickDineInTable: { orderId: string; totalPaise: number };
+  QuickDineInTable: { orderId: string; totalPaise: number; prefillTable?: string };
 };
 
 export type TrackExploreStackParamList = {

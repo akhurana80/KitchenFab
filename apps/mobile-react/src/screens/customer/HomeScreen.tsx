@@ -19,6 +19,12 @@ import { useAuth } from "../../context/AuthContext";
 import { HomeCardSkeleton } from "../../components/Skeleton";
 import { RestaurantSearchResult, TrendingRestaurant } from "../../types";
 import { formatCurrency, TEAL, useOperation } from "../../utils";
+import { colors, radius, roleAccent, alpha, type as t } from "../../theme";
+import { Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
+
+const ACCENT = roleAccent.customer;
+const TEXT2 = colors.sub;
 
 const DEFAULT_LAT = 28.6139;
 const DEFAULT_LNG = 77.209;
@@ -127,6 +133,7 @@ export function CustomerHomeScreen() {
       api.createOrder(token, checkoutRestaurant!.id, DEFAULT_LAT, DEFAULT_LNG, items)
     );
     if (result) {
+      haptics.success();
       setCheckoutRestaurant(null);
       const eta = result.estimatedDeliveryAt
         ? new Date(result.estimatedDeliveryAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -141,40 +148,48 @@ export function CustomerHomeScreen() {
     }
   }
 
-  function renderTrending({ item }: { item: TrendingRestaurant }) {
+  function renderTrending({ item, index }: { item: TrendingRestaurant; index: number }) {
     return (
-      <Pressable style={styles.card} onPress={() => openCheckout(item.id, item.name)}>
-        <View style={styles.cardRow}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text>
-          {item.rating && <Text style={styles.rating}>★ {Number(item.rating).toFixed(1)}</Text>}
-        </View>
-        <Text style={styles.cardMeta} numberOfLines={1}>{item.address}</Text>
-        <View style={styles.cardRow}>
-          {item.cuisine_type && <Text style={styles.chip}>{item.cuisine_type}</Text>}
-          {item.distance_km && <Text style={styles.distance}>{Number(item.distance_km).toFixed(1)} km</Text>}
-          <Text style={styles.eta}>{item.predicted_eta_minutes} min</Text>
-          {item.starting_price_paise && <Text style={styles.price}>from {formatCurrency(item.starting_price_paise)}</Text>}
-        </View>
-      </Pressable>
+      <FadeSlideIn index={index}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openCheckout(item.id, item.name)}>
+          <Card style={styles.card}>
+            <View style={styles.cardRow}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{item.name}</Text>
+              {item.rating && <Text style={styles.rating}>★ {Number(item.rating).toFixed(1)}</Text>}
+            </View>
+            <Text style={styles.cardMeta} numberOfLines={1}>{item.address}</Text>
+            <View style={styles.cardRow}>
+              {item.cuisine_type && <Text style={styles.chip}>{item.cuisine_type}</Text>}
+              {item.distance_km && <Text style={styles.distance}>{Number(item.distance_km).toFixed(1)} km</Text>}
+              <Text style={styles.eta}>{item.predicted_eta_minutes} min</Text>
+              {item.starting_price_paise && <Text style={styles.price}>from {formatCurrency(item.starting_price_paise)}</Text>}
+            </View>
+          </Card>
+        </PressableScale>
+      </FadeSlideIn>
     );
   }
 
-  function renderSearchResult({ item }: { item: RestaurantSearchResult }) {
+  function renderSearchResult({ item, index }: { item: RestaurantSearchResult; index: number }) {
     return (
-      <Pressable style={styles.card} onPress={() => openCheckout(item.restaurant_id, item.restaurant_name)}>
-        <View style={styles.cardRow}>
-          <Text style={styles.cardTitle} numberOfLines={1}>{item.restaurant_name}</Text>
-          {item.rating && <Text style={styles.rating}>★ {Number(item.rating).toFixed(1)}</Text>}
-        </View>
-        <Text style={styles.cardMeta} numberOfLines={1}>{item.restaurant_address}</Text>
-        <View style={styles.cardRow}>
-          <Text style={styles.menuItem} numberOfLines={1}>{item.menu_item_name}</Text>
-          <Text style={styles.price}>{formatCurrency(item.price_paise)}</Text>
-          {item.is_veg !== null && (
-            <View style={[styles.vegDot, { backgroundColor: item.is_veg ? "#22c55e" : "#ef4444" }]} />
-          )}
-        </View>
-      </Pressable>
+      <FadeSlideIn index={index}>
+        <PressableScale haptic="light" scaleTo={0.98} onPress={() => openCheckout(item.restaurant_id, item.restaurant_name)}>
+          <Card style={styles.card}>
+            <View style={styles.cardRow}>
+              <Text style={styles.cardTitle} numberOfLines={1}>{item.restaurant_name}</Text>
+              {item.rating && <Text style={styles.rating}>★ {Number(item.rating).toFixed(1)}</Text>}
+            </View>
+            <Text style={styles.cardMeta} numberOfLines={1}>{item.restaurant_address}</Text>
+            <View style={styles.cardRow}>
+              <Text style={styles.menuItem} numberOfLines={1}>{item.menu_item_name}</Text>
+              <Text style={styles.price}>{formatCurrency(item.price_paise)}</Text>
+              {item.is_veg !== null && (
+                <View style={[styles.vegDot, { backgroundColor: item.is_veg ? colors.success : colors.danger }]} />
+              )}
+            </View>
+          </Card>
+        </PressableScale>
+      </FadeSlideIn>
     );
   }
 
@@ -185,7 +200,7 @@ export function CustomerHomeScreen() {
       <FlatList
         style={styles.container}
         contentContainerStyle={styles.content}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#E23744" />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT} />}
         ListHeaderComponent={
           <>
             <View style={styles.searchRow}>
@@ -194,13 +209,14 @@ export function CustomerHomeScreen() {
                 value={query}
                 onChangeText={handleQueryChange}
                 placeholder="Search restaurants or dishes…"
-                placeholderTextColor="#555"
+                placeholderTextColor={colors.muted}
                 returnKeyType="search"
               />
               {searching
-                ? <ActivityIndicator color="#E23744" size="small" style={styles.searchIcon} />
+                ? <ActivityIndicator color={ACCENT} size="small" style={styles.searchIcon} />
                 : query.length > 0
                   ? <Pressable style={styles.searchIcon} onPress={() => {
+                      haptics.light();
                       setQuery(""); setSearchResults(null);
                       if (debounceRef.current) clearTimeout(debounceRef.current);
                     }}>
@@ -209,17 +225,17 @@ export function CustomerHomeScreen() {
                   : null
               }
             </View>
-            {searching && <ActivityIndicator color="#E23744" style={{ marginVertical: 8 }} />}
-            <Text style={styles.sectionLabel}>
+            {searching && <ActivityIndicator color={ACCENT} style={{ marginVertical: 8 }} />}
+            <SectionLabel line style={styles.sectionLabel}>
               {showSearch ? `Results (${searchResults!.length})` : "Trending Near You"}
-            </Text>
+            </SectionLabel>
           </>
         }
         data={(showSearch ? searchResults! : trending) as (TrendingRestaurant | RestaurantSearchResult)[]}
         keyExtractor={(item, i) => ("id" in item ? item.id : item.restaurant_id) + i}
         renderItem={showSearch
-          ? ({ item }) => renderSearchResult({ item: item as RestaurantSearchResult })
-          : ({ item }) => renderTrending({ item: item as TrendingRestaurant })
+          ? ({ item, index }) => renderSearchResult({ item: item as RestaurantSearchResult, index })
+          : ({ item, index }) => renderTrending({ item: item as TrendingRestaurant, index })
         }
         ListEmptyComponent={
           loading && !refreshing && !showSearch ? (
@@ -227,13 +243,12 @@ export function CustomerHomeScreen() {
               {Array.from({ length: 5 }).map((_, i) => <HomeCardSkeleton key={i} />)}
             </View>
           ) : !loading ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyIcon}>🍽️</Text>
-              <Text style={styles.emptyTitle}>No restaurants found</Text>
-              <Text style={styles.emptySub}>
-                {showSearch ? "Try a different search term." : "Pull down to refresh."}
-              </Text>
-            </View>
+            <EmptyState
+              emoji="🍽️"
+              title="No restaurants found"
+              subtitle={showSearch ? "Try a different search term." : "Pull down to refresh."}
+              tint={ACCENT}
+            />
           ) : null
         }
       />
@@ -248,62 +263,67 @@ export function CustomerHomeScreen() {
         <SafeAreaView style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.modalHeader}>
-            <Pressable onPress={() => setCheckoutRestaurant(null)} style={styles.closeBtn}>
+            <PressableScale haptic="light" scaleTo={0.9} onPress={() => setCheckoutRestaurant(null)} style={styles.closeBtn}>
               <Text style={styles.closeBtnText}>✕</Text>
-            </Pressable>
+            </PressableScale>
             <Text style={styles.modalTitle} numberOfLines={1}>{checkoutRestaurant?.name}</Text>
           </View>
 
           {menuLoading ? (
             <View style={styles.modalCentered}>
-              <ActivityIndicator color="#E23744" size="large" />
+              <ActivityIndicator color={ACCENT} size="large" />
               <Text style={styles.modalLoadingText}>Loading menu…</Text>
             </View>
           ) : menuItems.length === 0 ? (
             <View style={styles.modalCentered}>
-              <Text style={styles.emptyIcon}>📋</Text>
-              <Text style={styles.emptyTitle}>No items available</Text>
-              <Text style={styles.emptySub}>This restaurant has no menu items yet.</Text>
+              <EmptyState
+                emoji="📋"
+                title="No items available"
+                subtitle="This restaurant has no menu items yet."
+                tint={ACCENT}
+              />
             </View>
           ) : (
             <>
               <ScrollView style={styles.menuList} contentContainerStyle={{ paddingBottom: 120 }}>
-                {menuItems.map(item => {
+                {menuItems.map((item, i) => {
                   const qty = cart[item.id] ?? 0;
                   return (
-                    <View key={item.id} style={styles.menuCard}>
-                      <View style={styles.menuInfo}>
-                        <View style={styles.menuNameRow}>
-                          {item.is_veg !== null && (
-                            <View style={[styles.vegSquare, { borderColor: item.is_veg ? "#22c55e" : "#ef4444" }]}>
-                              <View style={[styles.vegDot, { backgroundColor: item.is_veg ? "#22c55e" : "#ef4444" }]} />
-                            </View>
-                          )}
-                          <Text style={styles.menuName}>{item.name}</Text>
+                    <FadeSlideIn key={item.id} index={i} stagger={40}>
+                      <View style={styles.menuCard}>
+                        <View style={styles.menuInfo}>
+                          <View style={styles.menuNameRow}>
+                            {item.is_veg !== null && (
+                              <View style={[styles.vegSquare, { borderColor: item.is_veg ? colors.success : colors.danger }]}>
+                                <View style={[styles.vegDot, { backgroundColor: item.is_veg ? colors.success : colors.danger }]} />
+                              </View>
+                            )}
+                            <Text style={styles.menuName}>{item.name}</Text>
+                          </View>
+                          {item.description ? (
+                            <Text style={styles.menuDesc} numberOfLines={2}>{item.description}</Text>
+                          ) : null}
+                          <Text style={styles.menuPrice}>{formatCurrency(item.price_paise)}</Text>
                         </View>
-                        {item.description ? (
-                          <Text style={styles.menuDesc} numberOfLines={2}>{item.description}</Text>
-                        ) : null}
-                        <Text style={styles.menuPrice}>{formatCurrency(item.price_paise)}</Text>
+                        <View style={styles.qtyControl}>
+                          {qty === 0 ? (
+                            <PressableScale haptic="light" scaleTo={0.92} style={styles.addBtn} onPress={() => addToCart(item.id)}>
+                              <Text style={styles.addBtnText}>ADD</Text>
+                            </PressableScale>
+                          ) : (
+                            <>
+                              <PressableScale haptic="light" scaleTo={0.88} style={styles.qtyBtn} onPress={() => removeFromCart(item.id)}>
+                                <Text style={styles.qtyBtnText}>−</Text>
+                              </PressableScale>
+                              <Text style={styles.qtyNum}>{qty}</Text>
+                              <PressableScale haptic="light" scaleTo={0.88} style={styles.qtyBtn} onPress={() => addToCart(item.id)}>
+                                <Text style={styles.qtyBtnText}>+</Text>
+                              </PressableScale>
+                            </>
+                          )}
+                        </View>
                       </View>
-                      <View style={styles.qtyControl}>
-                        {qty === 0 ? (
-                          <Pressable style={styles.addBtn} onPress={() => addToCart(item.id)}>
-                            <Text style={styles.addBtnText}>ADD</Text>
-                          </Pressable>
-                        ) : (
-                          <>
-                            <Pressable style={styles.qtyBtn} onPress={() => removeFromCart(item.id)}>
-                              <Text style={styles.qtyBtnText}>−</Text>
-                            </Pressable>
-                            <Text style={styles.qtyNum}>{qty}</Text>
-                            <Pressable style={styles.qtyBtn} onPress={() => addToCart(item.id)}>
-                              <Text style={styles.qtyBtnText}>+</Text>
-                            </Pressable>
-                          </>
-                        )}
-                      </View>
-                    </View>
+                    </FadeSlideIn>
                   );
                 })}
               </ScrollView>
@@ -314,16 +334,14 @@ export function CustomerHomeScreen() {
                   <Text style={styles.cartCount}>{cartCount} item{cartCount !== 1 ? "s" : ""}</Text>
                   <Text style={styles.cartTotal}>{formatCurrency(cartTotal)}</Text>
                 </View>
-                <Pressable
-                  style={[styles.placeOrderBtn, cartCount === 0 && styles.placeOrderBtnDisabled]}
+                <Button
+                  title="Place Order →"
+                  accent={ACCENT}
+                  haptic="medium"
+                  loading={loading}
+                  disabled={cartCount === 0}
                   onPress={placeOrder}
-                  disabled={loading}
-                >
-                  {loading
-                    ? <ActivityIndicator color="#fff" size="small" />
-                    : <Text style={styles.placeOrderText}>Place Order →</Text>
-                  }
-                </Pressable>
+                />
               </View>
             </>
           )}
@@ -334,69 +352,64 @@ export function CustomerHomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0f0f0f" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content: { padding: 16, paddingBottom: 40 },
   searchRow: {
     flexDirection: "row", alignItems: "center",
-    backgroundColor: "#1a1a1a", borderRadius: 10, borderWidth: 1, borderColor: "#2a2a2a",
+    backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.borderLight,
     marginBottom: 12, paddingHorizontal: 12,
   },
-  searchInput: { flex: 1, color: "#fff", fontSize: 14, paddingVertical: 12 },
+  searchInput: { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 12 },
   searchIcon: { paddingLeft: 8 },
-  clearText: { color: "#888", fontSize: 16 },
-  sectionLabel: { color: "#888", fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 1, marginBottom: 10 },
-  card: { backgroundColor: "#1a1a1a", borderRadius: 12, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: "#2a2a2a" },
+  clearText: { color: TEXT2, fontSize: 16 },
+  sectionLabel: { marginBottom: 10 },
+  card: { padding: 14, marginBottom: 10 },
   cardRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4, flexWrap: "wrap" },
-  cardTitle: { flex: 1, color: "#fff", fontSize: 15, fontWeight: "700" },
-  cardMeta: { color: "#888", fontSize: 12, marginBottom: 6 },
-  rating: { color: "#f59e0b", fontSize: 12, fontWeight: "600" },
-  chip: { backgroundColor: "#1e3a5f", color: "#93c5fd", fontSize: 11, paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6 },
-  distance: { color: "#888", fontSize: 11 },
+  cardTitle: { flex: 1, ...t.heading, fontSize: 15 },
+  cardMeta: { color: TEXT2, fontSize: 12, marginBottom: 6 },
+  rating: { color: colors.warning, fontSize: 12, fontWeight: "600" },
+  chip: {
+    backgroundColor: alpha(colors.info, "1A"), color: colors.info, fontSize: 11,
+    paddingHorizontal: 7, paddingVertical: 3, borderRadius: radius.xs, overflow: "hidden",
+  },
+  distance: { color: TEXT2, fontSize: 11 },
   eta: { color: TEAL, fontSize: 11, fontWeight: "600" },
-  price: { color: "#E23744", fontSize: 12, fontWeight: "600" },
-  menuItem: { color: "#ccc", fontSize: 12, flex: 1 },
+  price: { color: ACCENT, fontSize: 12, fontWeight: "600" },
+  menuItem: { color: colors.text, fontSize: 12, flex: 1 },
   vegDot: { width: 8, height: 8, borderRadius: 4 },
-  // Empty state
-  emptyBox: { alignItems: "center", paddingVertical: 48 },
-  emptyIcon: { fontSize: 40, marginBottom: 12 },
-  emptyTitle: { color: "#fff", fontSize: 16, fontWeight: "700", marginBottom: 6 },
-  emptySub: { color: "#666", fontSize: 13, textAlign: "center" },
   // Modal
-  modalContainer: { flex: 1, backgroundColor: "#0f0f0f" },
-  modalHeader: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: "#1e1e1e" },
+  modalContainer: { flex: 1, backgroundColor: colors.bg },
+  modalHeader: { flexDirection: "row", alignItems: "center", paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderLight },
   closeBtn: { padding: 4, marginRight: 12 },
-  closeBtnText: { color: "#888", fontSize: 18 },
-  modalTitle: { color: "#fff", fontSize: 18, fontWeight: "700", flex: 1 },
+  closeBtnText: { color: TEXT2, fontSize: 18 },
+  modalTitle: { ...t.heading, fontSize: 18, flex: 1 },
   modalCentered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  modalLoadingText: { color: "#888", marginTop: 12, fontSize: 14 },
+  modalLoadingText: { color: TEXT2, marginTop: 12, fontSize: 14 },
   menuList: { flex: 1 },
   menuCard: {
     flexDirection: "row", alignItems: "center",
     paddingHorizontal: 16, paddingVertical: 14,
-    borderBottomWidth: 1, borderBottomColor: "#1a1a1a",
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
   },
   menuInfo: { flex: 1, marginRight: 12 },
   menuNameRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
-  menuName: { color: "#fff", fontSize: 14, fontWeight: "600", flex: 1 },
-  menuDesc: { color: "#888", fontSize: 12, marginBottom: 4 },
-  menuPrice: { color: "#E23744", fontSize: 13, fontWeight: "700" },
+  menuName: { color: colors.text, fontSize: 14, fontWeight: "600", flex: 1 },
+  menuDesc: { color: TEXT2, fontSize: 12, marginBottom: 4 },
+  menuPrice: { color: ACCENT, fontSize: 13, fontWeight: "700" },
   vegSquare: { width: 14, height: 14, borderWidth: 1.5, borderRadius: 2, alignItems: "center", justifyContent: "center" },
   qtyControl: { alignItems: "center" },
-  addBtn: { borderWidth: 1.5, borderColor: "#E23744", borderRadius: 6, paddingHorizontal: 14, paddingVertical: 6 },
-  addBtnText: { color: "#E23744", fontWeight: "700", fontSize: 12 },
-  qtyBtn: { backgroundColor: "#1a1a1a", borderRadius: 6, width: 30, height: 30, alignItems: "center", justifyContent: "center" },
-  qtyBtnText: { color: "#fff", fontSize: 18, lineHeight: 22 },
-  qtyNum: { color: "#fff", fontSize: 15, fontWeight: "700", marginVertical: 4, minWidth: 24, textAlign: "center" },
+  addBtn: { borderWidth: 1.5, borderColor: ACCENT, backgroundColor: alpha(ACCENT, "12"), borderRadius: radius.xs, paddingHorizontal: 14, paddingVertical: 6 },
+  addBtnText: { color: ACCENT, fontWeight: "700", fontSize: 12, letterSpacing: 0.5 },
+  qtyBtn: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.borderLight, borderRadius: radius.xs, width: 30, height: 30, alignItems: "center", justifyContent: "center" },
+  qtyBtnText: { color: colors.text, fontSize: 18, lineHeight: 22 },
+  qtyNum: { color: colors.text, fontSize: 15, fontWeight: "700", marginVertical: 4, minWidth: 24, textAlign: "center", fontVariant: ["tabular-nums"] },
   // Cart bar
   cartBar: {
     position: "absolute", bottom: 0, left: 0, right: 0,
-    backgroundColor: "#1a1a1a", borderTopWidth: 1, borderTopColor: "#2a2a2a",
+    backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.borderLight,
     flexDirection: "row", alignItems: "center", justifyContent: "space-between",
     paddingHorizontal: 20, paddingVertical: 14, paddingBottom: 28,
   },
-  cartCount: { color: "#888", fontSize: 12 },
-  cartTotal: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  placeOrderBtn: { backgroundColor: "#E23744", borderRadius: 10, paddingHorizontal: 20, paddingVertical: 12 },
-  placeOrderBtnDisabled: { backgroundColor: "#5a1e24" },
-  placeOrderText: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  cartCount: { color: TEXT2, fontSize: 12 },
+  cartTotal: { color: colors.text, fontSize: 16, fontWeight: "800", letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
 });

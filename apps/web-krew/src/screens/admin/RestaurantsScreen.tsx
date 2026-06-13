@@ -3,6 +3,8 @@ import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { TableSkeleton } from '../../components/Skeleton';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
+import { Search, X, Store, Spinner, ChevronLeft, ChevronRight } from '../../components/icons';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,9 +24,9 @@ const PAGE_SIZE = 10;
 const APPROVAL_TABS = ['all', 'pending', 'approved', 'rejected'] as const;
 
 const APPROVAL_BADGE: Record<string, string> = {
-  approved: 'bg-success/15 text-success',
-  pending:  'bg-yellow-500/20 text-yellow-400',
-  rejected: 'bg-primary/15 text-primary',
+  approved: 'badge-success',
+  pending:  'badge-warning',
+  rejected: 'badge-danger',
 };
 
 // ─── Rejection Modal ──────────────────────────────────────────────────────────
@@ -40,6 +42,7 @@ function RejectionModal({
 }) {
   const [reason,     setReason]     = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const panelRef = useFocusTrap<HTMLDivElement>();
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -55,13 +58,23 @@ function RejectionModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-surface border border-border rounded-2xl w-full max-w-md shadow-2xl">
+    <div
+      className="modal-overlay flex items-center justify-center p-4"
+      onClick={e => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Reject restaurant"
+        className="modal-panel w-full max-w-md"
+      >
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 className="text-base font-bold text-text">Reject Restaurant</h2>
-          <button onClick={onClose} className="text-muted hover:text-text text-2xl leading-none">×</button>
+          <button onClick={onClose} aria-label="Close" className="btn-ghost btn-sm !px-2">
+            <X size={18} />
+          </button>
         </div>
 
         {/* Body */}
@@ -81,25 +94,29 @@ function RejectionModal({
               value={reason}
               onChange={e => setReason(e.target.value)}
               placeholder="Explain why this restaurant is being rejected…"
-              className="w-full bg-card border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-primary focus:outline-none transition-colors resize-none"
+              className="input resize-none"
             />
           </div>
         </div>
 
         {/* Footer */}
         <div className="flex gap-3 px-5 pb-5">
-          <button
-            onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-card border border-border text-sub hover:text-text transition-all"
-          >
+          <button onClick={onClose} className="btn-secondary flex-1">
             Cancel
           </button>
           <button
             onClick={handleConfirm}
             disabled={!reason.trim() || submitting}
-            className="flex-1 py-2.5 rounded-xl text-sm font-bold bg-primary hover:bg-primary/90 text-white transition-all disabled:opacity-40"
+            className="btn-primary flex-1"
           >
-            {submitting ? 'Rejecting…' : 'Confirm Reject'}
+            {submitting ? (
+              <>
+                <Spinner size={16} />
+                <span>Rejecting…</span>
+              </>
+            ) : (
+              'Confirm Reject'
+            )}
           </button>
         </div>
       </div>
@@ -249,25 +266,28 @@ export default function RestaurantsScreen() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-5 max-w-7xl mx-auto">
+    <div className="p-6 space-y-5 max-w-7xl mx-auto animate-page-in">
 
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-black text-text tracking-tight">Restaurants</h1>
-        <span className="bg-card border border-border text-sub text-xs font-bold px-2.5 py-1 rounded-full">
+        <span className="bg-card border border-border text-sub text-xs font-bold px-2.5 py-1 rounded-full tabular-nums">
           {total.toLocaleString()}
         </span>
       </div>
 
       {/* ── Search + approval tabs ─────────────────────────────────────────── */}
       <div className="space-y-3">
-        <input
-          type="text"
-          placeholder="Search restaurants…"
-          value={search}
-          onChange={e => handleSearchChange(e.target.value)}
-          className="w-full bg-surface border border-border rounded-xl px-4 py-2.5 text-sm text-text placeholder-muted focus:border-info focus:outline-none transition-colors"
-        />
+        <div className="relative">
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none" />
+          <input
+            type="text"
+            placeholder="Search restaurants…"
+            value={search}
+            onChange={e => handleSearchChange(e.target.value)}
+            className="input pl-10"
+          />
+        </div>
 
         {/* Approval filter tabs */}
         <div className="flex bg-surface border border-border rounded-xl overflow-hidden">
@@ -283,7 +303,7 @@ export default function RestaurantsScreen() {
             >
               {tab}
               {tab !== 'all' && (
-                <span className="ml-1.5 text-[10px] bg-card/60 px-1.5 py-0.5 rounded-full">
+                <span className="ml-1.5 text-[10px] bg-card/60 px-1.5 py-0.5 rounded-full tabular-nums">
                   {restaurants.filter(r => r.approval_status === tab).length}
                 </span>
               )}
@@ -293,28 +313,36 @@ export default function RestaurantsScreen() {
       </div>
 
       {/* ── Table ──────────────────────────────────────────────────────────── */}
-      <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+      <div className="card overflow-hidden">
         {loading ? (
           <div className="p-5">
             <TableSkeleton rows={8} cols={5} />
           </div>
         ) : displayList.length === 0 ? (
-          <div className="px-5 py-10 text-center text-muted text-sm">No restaurants found.</div>
+          <div className="px-5 py-14 flex flex-col items-center gap-3 text-center">
+            <span className="icon-chip w-14 h-14 rounded-2xl bg-card text-muted">
+              <Store size={26} />
+            </span>
+            <div>
+              <p className="text-sm font-bold text-text">No restaurants found</p>
+              <p className="text-xs text-sub mt-1">Try adjusting your search or approval filter.</p>
+            </div>
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Name</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Address</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Status</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Active</th>
-                  <th className="text-left px-5 py-3 text-xs font-semibold text-muted uppercase tracking-wider">Actions</th>
+                  <th className="th px-5">Name</th>
+                  <th className="th px-5">Address</th>
+                  <th className="th px-5">Status</th>
+                  <th className="th px-5">Active</th>
+                  <th className="th px-5">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border/60">
                 {displayList.map(r => (
-                  <tr key={r.id} className="hover:bg-card/30 transition-colors">
+                  <tr key={r.id} className="hover:bg-card/60 transition-colors">
                     {/* Name */}
                     <td className="px-5 py-3.5">
                       <div>
@@ -332,7 +360,7 @@ export default function RestaurantsScreen() {
 
                     {/* Approval status badge */}
                     <td className="px-5 py-3.5">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold capitalize ${APPROVAL_BADGE[r.approval_status] ?? 'bg-card text-sub'}`}>
+                      <span className={APPROVAL_BADGE[r.approval_status] ?? 'badge-neutral'}>
                         {r.approval_status}
                       </span>
                     </td>
@@ -404,19 +432,21 @@ export default function RestaurantsScreen() {
           <button
             disabled={page <= 1}
             onClick={() => setPage(p => p - 1)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold bg-surface border border-border text-sub hover:text-text hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="btn-secondary btn-sm"
           >
+            <ChevronLeft size={14} />
             Previous
           </button>
-          <span className="text-sm text-muted">
+          <span className="text-sm text-muted tabular-nums">
             Page <span className="text-text font-bold">{page}</span> of <span className="text-text font-bold">{totalPages}</span>
           </span>
           <button
             disabled={page >= totalPages}
             onClick={() => setPage(p => p + 1)}
-            className="px-4 py-2 rounded-xl text-sm font-semibold bg-surface border border-border text-sub hover:text-text hover:bg-card disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            className="btn-secondary btn-sm"
           >
             Next
+            <ChevronRight size={14} />
           </button>
         </div>
       )}

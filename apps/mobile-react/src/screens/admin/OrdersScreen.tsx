@@ -19,6 +19,15 @@ import { OrderCardSkeleton } from "../../components/Skeleton";
 import { OrderDetailSheet } from "../../components/OrderDetailSheet";
 import { formatCurrency, orderStatusColor, timeAgo, titleCase, useOperation } from "../../utils";
 import { AdminTabParamList } from "../../navigation/types";
+import { colors, radius, alpha, type as ty } from "../../theme";
+import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
+
+const RED   = colors.danger;
+const GREEN = colors.success;
+const AMBER = colors.warning;
+const TEXT2 = colors.sub;
+const TEXT3 = colors.borderStrong;
 
 type Order  = { id: string; status: string; order_type: string; total_paise: number; restaurant_name: string; customer_name?: string | null; customer_phone?: string | null; created_at?: string };
 type Payout = { id: string; amount_paise: number; method: string; status: string; phone: string | null; role: string; created_at?: string };
@@ -69,28 +78,28 @@ function statusLabel(status: string, orderType: string): string {
 // Visual status color — map dine-in specific statuses to sensible colors
 function statusColor(status: string): string {
   const map: Record<string, string> = {
-    table_confirmed: "#0A84FF",
-    deposit_paid:    "#BF5AF2",
-    dine_in_arrived: "#30D158",
-    completed:       "#34C759",
+    table_confirmed: colors.info,
+    deposit_paid:    colors.purple,
+    dine_in_arrived: colors.successAlt,
+    completed:       colors.success,
   };
   return map[status] ?? orderStatusColor(status === "created" ? "pending" : status);
 }
 
 const ORDER_TYPE_META: Record<string, { icon: string; label: string; color: string }> = {
-  delivery:      { icon: "🛵", label: "Delivery",  color: "#FF9F0A" },
-  pickup:        { icon: "🥡", label: "Pickup",    color: "#30D158" },
-  dine_in:       { icon: "🍽️", label: "Dine-In",  color: "#BF5AF2" },
-  quick_dine_in: { icon: "⚡", label: "Instant Table",  color: "#FF9F0A" },
+  delivery:      { icon: "🛵", label: "Delivery",  color: colors.warning },
+  pickup:        { icon: "🥡", label: "Pickup",    color: colors.successAlt },
+  dine_in:       { icon: "🍽️", label: "Dine-In",  color: colors.purple },
+  quick_dine_in: { icon: "⚡", label: "Instant Table",  color: colors.warning },
 };
 
 const ORDER_TYPE_FILTERS = ["all", "delivery", "pickup", "dine_in", "quick_dine_in"] as const;
 type OrderTypeFilter = (typeof ORDER_TYPE_FILTERS)[number];
 
 const PAYOUT_STATUS_COLOR: Record<string, string> = {
-  pending:  "#FF9F0A",
-  approved: "#34C759",
-  rejected: "#FF3B30",
+  pending:  colors.pending,
+  approved: colors.success,
+  rejected: colors.danger,
 };
 
 const PAGE_SIZE = 50;
@@ -195,6 +204,7 @@ export function AdminOrdersScreen() {
       const updated = await api.adminPayouts(token);
       if (updated) {
         setPayouts(updated);
+        haptics.success();
         Toast.show({
           type: "success",
           text1: action === "approved" ? "Payout approved" : "Payout rejected",
@@ -204,73 +214,65 @@ export function AdminOrdersScreen() {
     });
   }
 
-  function renderOrder({ item }: { item: Order }) {
+  function renderOrder({ item, index }: { item: Order; index: number }) {
     const sColor  = statusColor(item.status);
-    const typeMeta = ORDER_TYPE_META[item.order_type] ?? { icon: "📦", label: titleCase(item.order_type), color: "#8E8E93" };
+    const typeMeta = ORDER_TYPE_META[item.order_type] ?? { icon: "📦", label: titleCase(item.order_type), color: TEXT2 };
     const mins    = item.created_at
       ? Math.floor((Date.now() - new Date(item.created_at).getTime()) / 60000)
       : null;
     const slow    = mins !== null && mins > 10 && ["created", "accepted", "preparing"].includes(item.status);
 
     return (
-      <Pressable
-        style={({ pressed }) => [styles.orderCard, pressed && { opacity: 0.88 }]}
-        onPress={() => setDetailOrderId(item.id)}
-      >
-        <View style={[styles.orderAccent, { backgroundColor: sColor }]} />
-        <View style={styles.orderBody}>
-          {/* Top row: ID + slow badge + time */}
-          <View style={styles.orderTopRow}>
-            <View style={styles.orderIdRow}>
-              <Text style={styles.orderId}>#{item.id.slice(-8).toUpperCase()}</Text>
-              {slow && <View style={styles.slowBadge}><Text style={styles.slowText}>SLOW</Text></View>}
-            </View>
-            <Text style={styles.orderTime}>{item.created_at ? timeAgo(item.created_at) : "—"}</Text>
-          </View>
+      <FadeSlideIn index={index} stagger={40}>
+        <PressableScale haptic="light" scaleTo={0.985} onPress={() => setDetailOrderId(item.id)}>
+          <Card unpadded style={styles.orderCard}>
+            <View style={[styles.orderAccent, { backgroundColor: sColor }]} />
+            <View style={styles.orderBody}>
+              {/* Top row: ID + slow badge + time */}
+              <View style={styles.orderTopRow}>
+                <View style={styles.orderIdRow}>
+                  <Text style={styles.orderId}>#{item.id.slice(-8).toUpperCase()}</Text>
+                  {slow && <Badge label="SLOW" color={AMBER} />}
+                </View>
+                <Text style={styles.orderTime}>{item.created_at ? timeAgo(item.created_at) : "—"}</Text>
+              </View>
 
-          {/* Mid row: restaurant + amount */}
-          <View style={styles.orderMidRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.restaurantName} numberOfLines={1}>{item.restaurant_name}</Text>
-              {(item.customer_name || item.customer_phone) && (
-                <Text style={styles.customerName} numberOfLines={1}>
-                  👤 {item.customer_name ?? item.customer_phone}
-                </Text>
-              )}
-            </View>
-            <Text style={styles.orderAmount}>{formatCurrency(item.total_paise)}</Text>
-          </View>
+              {/* Mid row: restaurant + amount */}
+              <View style={styles.orderMidRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.restaurantName} numberOfLines={1}>{item.restaurant_name}</Text>
+                  {(item.customer_name || item.customer_phone) && (
+                    <Text style={styles.customerName} numberOfLines={1}>
+                      👤 {item.customer_name ?? item.customer_phone}
+                    </Text>
+                  )}
+                </View>
+                <Text style={styles.orderAmount}>{formatCurrency(item.total_paise)}</Text>
+              </View>
 
-          {/* Bottom row: type badge + status badge + chevron */}
-          <View style={styles.orderBadgeRow}>
-            <View style={[styles.typeBadge, { backgroundColor: typeMeta.color + "18", borderColor: typeMeta.color + "50" }]}>
-              <Text style={styles.typeBadgeIcon}>{typeMeta.icon}</Text>
-              <Text style={[styles.typeBadgeText, { color: typeMeta.color }]}>{typeMeta.label}</Text>
+              {/* Bottom row: type badge + status badge + chevron */}
+              <View style={styles.orderBadgeRow}>
+                <Badge label={`${typeMeta.icon} ${typeMeta.label}`} color={typeMeta.color} />
+                <Badge label={statusLabel(item.status, item.order_type)} color={sColor} />
+                <Text style={styles.orderChevron}>›</Text>
+              </View>
             </View>
-            <View style={[styles.statusBadge, { backgroundColor: sColor + "18", borderColor: sColor + "50" }]}>
-              <Text style={[styles.statusBadgeText, { color: sColor }]}>
-                {statusLabel(item.status, item.order_type)}
-              </Text>
-            </View>
-            <Text style={styles.orderChevron}>›</Text>
-          </View>
-        </View>
-      </Pressable>
+          </Card>
+        </PressableScale>
+      </FadeSlideIn>
     );
   }
 
   function renderPayout({ item }: { item: Payout }) {
-    const color     = PAYOUT_STATUS_COLOR[item.status] ?? "#8E8E93";
+    const color     = PAYOUT_STATUS_COLOR[item.status] ?? TEXT2;
     const isPending = item.status === "pending";
     return (
-      <View style={styles.payoutCard}>
+      <Card unpadded style={styles.orderCard}>
         <View style={[styles.orderAccent, { backgroundColor: color }]} />
         <View style={styles.orderBody}>
           <View style={styles.orderTopRow}>
             <Text style={styles.payoutAmount}>{formatCurrency(item.amount_paise)}</Text>
-            <View style={[styles.statusBadge, { backgroundColor: color + "18", borderColor: color + "50" }]}>
-              <Text style={[styles.statusBadgeText, { color }]}>{titleCase(item.status)}</Text>
-            </View>
+            <Badge status={item.status} color={color} />
           </View>
           <Text style={styles.payoutMeta}>
             {item.phone ?? "—"} · {titleCase(item.role)} · {item.method.toUpperCase()}
@@ -278,28 +280,35 @@ export function AdminOrdersScreen() {
           </Text>
           {isPending && (
             <View style={styles.payoutActions}>
-              <Pressable
-                style={[styles.payoutBtn, styles.approveBtn]}
+              <Button
+                title="✓ Approve"
+                variant="ghost"
+                accent={GREEN}
+                size="sm"
+                haptic="light"
                 onPress={() => Alert.alert("Approve payout?", `Approve ${formatCurrency(item.amount_paise)}?`, [
                   { text: "Cancel", style: "cancel" },
                   { text: "Approve", onPress: () => handlePayoutAction(item.id, "approved") },
                 ])}
-              >
-                <Text style={[styles.payoutBtnText, { color: "#34C759" }]}>✓ Approve</Text>
-              </Pressable>
-              <Pressable
-                style={[styles.payoutBtn, styles.rejectBtn]}
+                containerStyle={{ flex: 1 }}
+                style={{ width: "100%" }}
+              />
+              <Button
+                title="✕ Reject"
+                variant="danger"
+                size="sm"
+                haptic="warning"
                 onPress={() => Alert.alert("Reject payout?", `Reject ${formatCurrency(item.amount_paise)}?`, [
                   { text: "Cancel", style: "cancel" },
                   { text: "Reject", style: "destructive", onPress: () => handlePayoutAction(item.id, "rejected") },
                 ])}
-              >
-                <Text style={[styles.payoutBtnText, { color: "#FF3B30" }]}>✕ Reject</Text>
-              </Pressable>
+                containerStyle={{ flex: 1 }}
+                style={{ width: "100%" }}
+              />
             </View>
           )}
         </View>
-      </View>
+      </Card>
     );
   }
 
@@ -313,7 +322,7 @@ export function AdminOrdersScreen() {
     <FlatList
       style={styles.container}
       contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FF3B30" />}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       ListHeaderComponent={
         <>
           {/* Pending payouts urgent banner */}
@@ -335,12 +344,12 @@ export function AdminOrdersScreen() {
               value={searchQuery}
               onChangeText={onSearchChange}
               placeholder="Search order ID, restaurant…"
-              placeholderTextColor="#3A3A3C"
+              placeholderTextColor={colors.muted}
               returnKeyType="search"
               autoCapitalize="none"
             />
             {searchQuery.length > 0 && (
-              <Pressable onPress={() => onSearchChange("")}>
+              <Pressable onPress={() => { haptics.light(); onSearchChange(""); }}>
                 <Text style={styles.clearText}>✕</Text>
               </Pressable>
             )}
@@ -351,18 +360,21 @@ export function AdminOrdersScreen() {
             {ORDER_TYPE_FILTERS.map(t => {
               const active = orderTypeFilter === t;
               const meta   = t === "all" ? null : ORDER_TYPE_META[t];
-              const color  = meta?.color ?? "#FF3B30";
+              const color  = meta?.color ?? RED;
               return (
-                <Pressable
+                <PressableScale
                   key={t}
-                  style={[styles.typeChip, active && { backgroundColor: color + "18", borderColor: color }]}
+                  haptic="selection"
+                  scaleTo={0.94}
+                  containerStyle={{ flex: 1 }}
+                  style={[styles.typeChip, active && { backgroundColor: alpha(color, "18"), borderColor: color }]}
                   onPress={() => setOrderTypeFilter(t)}
                 >
                   {meta && <Text style={styles.typeChipIcon}>{meta.icon}</Text>}
                   <Text style={[styles.typeChipText, active && { color }]}>
                     {t === "all" ? "All Types" : meta!.label}
                   </Text>
-                </Pressable>
+                </PressableScale>
               );
             })}
           </View>
@@ -371,11 +383,13 @@ export function AdminOrdersScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterStrip} contentContainerStyle={{ paddingRight: 16 }}>
             {VISIBLE_STATUS_FILTERS.map(f => {
               const active = filter === f;
-              const color  = f === "all" ? "#FF3B30" : statusColor(f);
+              const color  = f === "all" ? RED : statusColor(f);
               return (
-                <Pressable
+                <PressableScale
                   key={f}
-                  style={[styles.chip, active && { backgroundColor: color + "1A", borderColor: color }]}
+                  haptic="selection"
+                  scaleTo={0.94}
+                  style={[styles.chip, active && { backgroundColor: alpha(color, "1A"), borderColor: color }]}
                   onPress={() => setFilter(f)}
                 >
                   <Text style={[styles.chipText, active && { color }]}>
@@ -386,7 +400,7 @@ export function AdminOrdersScreen() {
                       <Text style={[styles.chipCountText, { color: "#fff" }]}>{total}</Text>
                     </View>
                   )}
-                </Pressable>
+                </PressableScale>
               );
             })}
           </ScrollView>
@@ -394,7 +408,7 @@ export function AdminOrdersScreen() {
           {/* Stats line */}
           <View style={styles.statsBar}>
             {loading && !refreshing
-              ? <ActivityIndicator size="small" color="#FF3B30" />
+              ? <ActivityIndicator size="small" color={RED} />
               : <Text style={styles.statsText}>
                   {total} {filter === "all" ? "total" : (STATUS_LABEL[filter] ?? filter).toLowerCase()} order{total !== 1 ? "s" : ""}
                   {orderTypeFilter !== "all" ? ` · ${ORDER_TYPE_META[orderTypeFilter]?.label ?? orderTypeFilter}` : ""}
@@ -410,25 +424,24 @@ export function AdminOrdersScreen() {
         loading && !refreshing ? (
           <View>{Array.from({ length: 5 }).map((_, i) => <OrderCardSkeleton key={i} />)}</View>
         ) : (
-          <View style={styles.emptyBox}>
-            <Text style={styles.emptyIcon}>📋</Text>
-            <Text style={styles.emptyTitle}>No orders found</Text>
-            <Text style={styles.emptySub}>
-              {searchQuery.trim()
-                ? "Try a different search."
-                : filter !== "all" || orderTypeFilter !== "all"
-                  ? "No orders match the current filters."
-                  : "No orders in the system yet."}
-            </Text>
-          </View>
+          <EmptyState
+            emoji="📋"
+            title="No orders found"
+            subtitle={searchQuery.trim()
+              ? "Try a different search."
+              : filter !== "all" || orderTypeFilter !== "all"
+                ? "No orders match the current filters."
+                : "No orders in the system yet."}
+            tint={RED}
+          />
         )
       }
       ListFooterComponent={
         <>
           {page < totalPages && (
-            <Pressable style={styles.loadMoreBtn} onPress={loadMore} disabled={loadingMore}>
+            <Pressable style={styles.loadMoreBtn} onPress={() => { haptics.light(); void loadMore(); }} disabled={loadingMore}>
               {loadingMore
-                ? <ActivityIndicator color="#FF3B30" />
+                ? <ActivityIndicator color={RED} />
                 : <Text style={styles.loadMoreText}>Load more · {total - orders.length} remaining</Text>
               }
             </Pressable>
@@ -436,19 +449,14 @@ export function AdminOrdersScreen() {
 
           {/* Payouts section */}
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>PAYOUTS</Text>
+            <SectionLabel style={{ marginBottom: 0 }}>Payouts</SectionLabel>
             {pendingPayouts.length > 0 && (
-              <View style={styles.pendingBadge}>
-                <Text style={styles.pendingBadgeText}>{pendingPayouts.length} pending</Text>
-              </View>
+              <Badge label={`${pendingPayouts.length} pending`} color={AMBER} />
             )}
           </View>
 
           {payouts.length === 0 && !loading ? (
-            <View style={styles.emptyBox}>
-              <Text style={styles.emptyIcon}>✅</Text>
-              <Text style={styles.emptyTitle}>No payouts yet</Text>
-            </View>
+            <EmptyState emoji="✅" title="No payouts yet" tint={GREEN} />
           ) : (
             payouts.slice(0, payoutsLimit).map(item => (
               <React.Fragment key={item.id}>{renderPayout({ item })}</React.Fragment>
@@ -456,7 +464,7 @@ export function AdminOrdersScreen() {
           )}
 
           {payouts.length > payoutsLimit && (
-            <Pressable style={styles.loadMoreBtn} onPress={() => setPayoutsLimit(l => l + 20)}>
+            <Pressable style={styles.loadMoreBtn} onPress={() => { haptics.light(); setPayoutsLimit(l => l + 20); }}>
               <Text style={styles.loadMoreText}>Load more payouts</Text>
             </Pressable>
           )}
@@ -470,38 +478,38 @@ export function AdminOrdersScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0A0A0A" },
+  container: { flex: 1, backgroundColor: colors.bg },
   content:   { paddingTop: 16, paddingHorizontal: 16, paddingBottom: 8 },
 
   urgentBanner: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#FF9F0A15",
-    borderRadius: 12,
+    backgroundColor: alpha(AMBER, "15"),
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: "#FF9F0A40",
+    borderColor: alpha(AMBER, "40"),
     padding: 12,
     marginBottom: 12,
     gap: 8,
   },
   urgentIcon: { fontSize: 16 },
-  urgentText: { flex: 1, color: "#FF9F0A", fontSize: 13, fontWeight: "600" },
-  urgentDot:  { width: 8, height: 8, borderRadius: 4, backgroundColor: "#FF9F0A" },
+  urgentText: { flex: 1, color: AMBER, fontSize: 13, fontWeight: "600" },
+  urgentDot:  { width: 8, height: 8, borderRadius: 4, backgroundColor: AMBER },
 
   searchBox: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#141414",
-    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
     borderWidth: 1,
-    borderColor: "#1E1E1E",
+    borderColor: colors.border,
     paddingHorizontal: 12,
     marginBottom: 12,
     gap: 8,
   },
-  searchMagnifier: { fontSize: 16, color: "#3A3A3C" },
-  searchInput:     { flex: 1, color: "#fff", fontSize: 14, paddingVertical: 13 },
-  clearText:       { color: "#3A3A3C", fontSize: 16, paddingLeft: 4 },
+  searchMagnifier: { fontSize: 16, color: TEXT3 },
+  searchInput:     { flex: 1, color: colors.text, fontSize: 14, paddingVertical: 13 },
+  clearText:       { color: TEXT3, fontSize: 16, paddingLeft: 4 },
 
   // Order type filter row
   typeFilterRow: {
@@ -510,37 +518,35 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   typeChip: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 10,
+    borderRadius: radius.md,
     paddingVertical: 8,
     paddingHorizontal: 6,
     borderWidth: 1,
-    borderColor: "#1E1E1E",
-    backgroundColor: "#141414",
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     gap: 4,
   },
   typeChipIcon: { fontSize: 13 },
-  typeChipText: { color: "#3A3A3C", fontSize: 11, fontWeight: "700" },
+  typeChipText: { color: TEXT3, fontSize: 11, fontWeight: "700" },
 
   filterStrip: { marginBottom: 10 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    borderRadius: 20,
+    borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 7,
     marginRight: 8,
     borderWidth: 1,
-    borderColor: "#1E1E1E",
-    backgroundColor: "#141414",
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
     gap: 5,
   },
-  chipText:      { color: "#3A3A3C", fontSize: 12, fontWeight: "600" },
+  chipText:      { color: TEXT3, fontSize: 12, fontWeight: "600" },
   chipCount: {
-    backgroundColor: "#2C2C2E",
     borderRadius: 10,
     minWidth: 18,
     height: 18,
@@ -548,27 +554,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     paddingHorizontal: 4,
   },
-  chipCountText: { color: "#8E8E93", fontSize: 10, fontWeight: "700" },
+  chipCountText: { fontSize: 10, fontWeight: "700" },
 
   statsBar:  { marginBottom: 14, height: 20, justifyContent: "center" },
-  statsText: { color: "#3A3A3C", fontSize: 12 },
+  statsText: { ...ty.caption, color: colors.muted },
 
   orderCard: {
     flexDirection: "row",
-    backgroundColor: "#141414",
-    borderRadius: 14,
     marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "#1E1E1E",
-    overflow: "hidden",
-  },
-  payoutCard: {
-    flexDirection: "row",
-    backgroundColor: "#141414",
-    borderRadius: 14,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "#1E1E1E",
     overflow: "hidden",
   },
   orderAccent: { width: 3 },
@@ -581,11 +574,8 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   orderIdRow:  { flexDirection: "row", alignItems: "center", gap: 6 },
-  orderId:     { color: "#fff", fontSize: 13, fontWeight: "800", letterSpacing: 0.5 },
-  orderTime:   { color: "#3A3A3C", fontSize: 11 },
-
-  slowBadge: { backgroundColor: "#FF9F0A20", borderRadius: 5, paddingHorizontal: 5, paddingVertical: 2, borderWidth: 1, borderColor: "#FF9F0A60" },
-  slowText:  { color: "#FF9F0A", fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  orderId:     { color: colors.text, fontSize: 13, fontWeight: "800", letterSpacing: 0.5 },
+  orderTime:   { color: colors.muted, fontSize: 11 },
 
   orderMidRow: {
     flexDirection: "row",
@@ -593,35 +583,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 8,
   },
-  restaurantName: { color: "#8E8E93", fontSize: 13, marginRight: 8 },
-  customerName:   { color: "#FFFFFF", fontSize: 13, fontWeight: "700", marginTop: 2 },
-  orderAmount:    { color: "#34C759", fontSize: 14, fontWeight: "800" },
+  restaurantName: { color: TEXT2, fontSize: 13, marginRight: 8 },
+  customerName:   { color: colors.text, fontSize: 13, fontWeight: "700", marginTop: 2 },
+  orderAmount:    { color: GREEN, fontSize: 14, fontWeight: "800", fontVariant: ["tabular-nums"] },
 
   orderBadgeRow: { flexDirection: "row", gap: 6, alignItems: "center" },
+  orderChevron: { color: TEXT3, fontSize: 16, marginLeft: "auto" },
 
-  typeBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderRadius: 8,
-    paddingHorizontal: 7,
-    paddingVertical: 3,
-    borderWidth: 1,
-    gap: 3,
-  },
-  typeBadgeIcon: { fontSize: 11 },
-  typeBadgeText: { fontSize: 11, fontWeight: "700" },
-
-  statusBadge: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 1 },
-  statusBadgeText: { fontSize: 11, fontWeight: "700" },
-  orderChevron: { color: "#3A3A3C", fontSize: 16, marginLeft: "auto" },
-
-  payoutAmount: { color: "#fff", fontSize: 16, fontWeight: "800" },
-  payoutMeta:   { color: "#3A3A3C", fontSize: 12, marginTop: 4, marginBottom: 10 },
+  payoutAmount: { color: colors.text, fontSize: 16, fontWeight: "800", letterSpacing: -0.3, fontVariant: ["tabular-nums"] },
+  payoutMeta:   { color: colors.muted, fontSize: 12, marginTop: 4, marginBottom: 10 },
   payoutActions: { flexDirection: "row", gap: 8 },
-  payoutBtn: { flex: 1, borderRadius: 8, paddingVertical: 9, alignItems: "center", borderWidth: 1 },
-  approveBtn: { borderColor: "#34C75940", backgroundColor: "#34C75908" },
-  rejectBtn:  { borderColor: "#FF3B3040", backgroundColor: "#FF3B3008" },
-  payoutBtnText: { fontSize: 12, fontWeight: "700" },
 
   sectionHeader: {
     flexDirection: "row",
@@ -630,22 +601,7 @@ const styles = StyleSheet.create({
     marginTop: 20,
     marginBottom: 12,
   },
-  sectionTitle: { color: "#3A3A3C", fontSize: 11, fontWeight: "700", letterSpacing: 1.5 },
-  pendingBadge: {
-    backgroundColor: "#FF9F0A20",
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderWidth: 1,
-    borderColor: "#FF9F0A50",
-  },
-  pendingBadgeText: { color: "#FF9F0A", fontSize: 11, fontWeight: "700" },
-
-  emptyBox:   { alignItems: "center", paddingVertical: 40 },
-  emptyIcon:  { fontSize: 36, marginBottom: 10 },
-  emptyTitle: { color: "#636366", fontSize: 15, fontWeight: "600", marginBottom: 4 },
-  emptySub:   { color: "#3A3A3C", fontSize: 13, textAlign: "center" },
 
   loadMoreBtn:  { alignItems: "center", paddingVertical: 18 },
-  loadMoreText: { color: "#FF3B30", fontSize: 13, fontWeight: "600" },
+  loadMoreText: { color: RED, fontSize: 13, fontWeight: "600" },
 });

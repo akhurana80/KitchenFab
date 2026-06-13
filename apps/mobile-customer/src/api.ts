@@ -368,6 +368,7 @@ export type CartLine = {
   restaurantId: string;
   restaurantName: string;
   isVeg?: boolean;
+  photoUrl?: string;
 };
 
 export type WalletSummary = {
