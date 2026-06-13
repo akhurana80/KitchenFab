@@ -18,7 +18,7 @@ import { WalletSummary } from "../../types";
 import { fmtTs, formatCurrency, titleCase, useOperation } from "../../utils";
 import { WalletCardSkeleton, TransactionSkeleton } from "../../components/Skeleton";
 import { colors, radius, alpha, type as t } from "../../theme";
-import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { Badge, Button, Card, Celebration, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
 import { haptics } from "../../utils/haptics";
 
 const GREEN = colors.success;
@@ -56,6 +56,7 @@ export function DriverEarningsScreen() {
   const [upiId, setUpiId] = useState<string | null>(null);
   const [bankLast4, setBankLast4] = useState<string | null>(null);
   const [payoutOpen, setPayoutOpen] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
 
   const load = useCallback(async () => {
     const [walletResult, txResult, appResult] = await Promise.allSettled([
@@ -100,6 +101,7 @@ export function DriverEarningsScreen() {
     await run("Requesting payout", async () => {
       await api.requestPayout(token, balance, method);
       haptics.success();
+      setCelebrate(true);
       await load();
     });
   }
@@ -254,6 +256,7 @@ export function DriverEarningsScreen() {
         ) : null
       }
     />
+    <Celebration visible={celebrate} onDone={() => setCelebrate(false)} message="Payout requested" accent={GREEN} />
     </>
   );
 }
