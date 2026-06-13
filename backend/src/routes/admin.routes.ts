@@ -167,6 +167,7 @@ adminRoutes.get("/restaurants", requireRole("admin", "super_admin"), async (req,
       query(`select count(*) ${baseQuery}`, params),
       query(
         `select r.id, r.name, r.address, r.approval_status, r.rejection_reason, r.is_active, r.cuisine_type, r.created_at,
+                r.supports_delivery, r.supports_pickup, r.supports_dine_in, r.supports_quick_dine_in,
                 u.phone as owner_phone, u.email as owner_email
          ${baseQuery}
          order by r.created_at desc

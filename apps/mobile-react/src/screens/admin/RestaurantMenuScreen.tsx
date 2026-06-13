@@ -48,7 +48,17 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
     setLoading(true);
     try {
       const items = await api.getRestaurantMenu(token, restaurantId);
-      setMenuItems(items || []);
+      // The menu endpoint returns id/name; this screen renders menu_item_id/
+      // menu_item_name, so map the shape (also fixes previously-blank names).
+      setMenuItems((items || []).map(it => ({
+        menu_item_id: it.id,
+        menu_item_name: it.name,
+        description: it.description ?? undefined,
+        price_paise: it.price_paise,
+        is_available: it.is_available,
+        is_veg: it.is_veg ?? undefined,
+        cuisine_type: it.cuisine_type ?? undefined,
+      })));
     } catch (error) {
       console.error("Error loading menu:", error);
       Alert.alert("Error", "Could not load menu items");

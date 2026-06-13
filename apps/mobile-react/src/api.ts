@@ -401,7 +401,12 @@ export class ApiClient {
   }
 
   async adminRestaurants(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {
-    type R = { id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean };
+    type R = {
+      id: string; name: string; address: string; approval_status: string;
+      rejection_reason: string | null; is_active: boolean;
+      supports_delivery?: boolean; supports_pickup?: boolean;
+      supports_dine_in?: boolean; supports_quick_dine_in?: boolean;
+    };
     const p = new URLSearchParams();
     if (opts.page)   p.set("page",   String(opts.page));
     if (opts.limit)  p.set("limit",  String(opts.limit));
