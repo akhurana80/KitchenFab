@@ -386,6 +386,15 @@ export const LayoutDashboard = createIcon(
   'LayoutDashboard'
 );
 
+export const LayoutList = createIcon(
+  <>
+    <rect x="3" y="4" width="7" height="7" rx="1" />
+    <rect x="3" y="13" width="7" height="7" rx="1" />
+    <path d="M14 6h7M14 12h7M14 18h7" />
+  </>,
+  'LayoutList'
+);
+
 export const Package = createIcon(
   <>
     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />

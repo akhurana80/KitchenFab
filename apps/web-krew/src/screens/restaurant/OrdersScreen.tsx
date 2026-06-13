@@ -10,7 +10,7 @@ import { fmt, timeAgo, elapsedMinutes, toWhatsApp, shortId } from '../../utils/f
 import {
   Bike, Store, UtensilsCrossed, Zap, Clock, Check, X, Phone, MessageCircle,
   RefreshCw, CreditCard, Eye, ChevronUp, ChevronDown, ChefHat, Spinner,
-  AlertTriangle, Receipt, User, Navigation, type IconProps,
+  AlertTriangle, Receipt, User, Navigation, LayoutList, LayoutDashboard, type IconProps,
 } from '../../components/icons';
 import type { RestaurantOrder } from '../../types';
 import { ModeChip } from '../../utils/modeMeta';
@@ -153,6 +153,7 @@ export default function OrdersScreen() {
   const [orders, setOrders] = useState<RestaurantOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<Tab>('delivery');
+  const [viewMode, setViewMode] = useState<'list' | 'board'>('list');
   const [historyTypeFilter, setHistoryTypeFilter] = useState<HistoryFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
 
@@ -401,6 +402,37 @@ export default function OrdersScreen() {
   const actionOrders     = visibleOrders.filter(needsAction);
   const inProgressOrders = visibleOrders.filter(o => !needsAction(o));
 
+  // Single source for an order card + its handlers (reused by list & board views).
+  const renderCard = (order: RestaurantOrder) => (
+    <OrderCard
+      key={order.id}
+      order={order}
+      busy={busyOrderIds.has(order.id)}
+      prepDropdownOpen={prepDropdownId === order.id}
+      onAccept={() => handleDecide(order.id, 'accepted')}
+      onCancel={() => handleDecide(order.id, 'cancelled')}
+      onStartPreparing={() => handleStartPreparing(order.id)}
+      onMarkPreparing={() => handleMarkPreparing(order.id)}
+      onTableConfirm={() => handleTableConfirm(order.id)}
+      onTableDecline={() => handleTableDecline(order.id)}
+      onServeAndCharge={() => setServeConfirmId(order.id)}
+      onSetPrepTime={minutes => handleSetPrepTime(order.id, minutes)}
+      onMarkReady={() => handleMarkReady(order.id)}
+      onSendBill={() => setBillOrderId(order.id)}
+      onViewDetail={() => setDetailOrderId(order.id)}
+      onTogglePrepDropdown={() =>
+        setPrepDropdownId(prev => prev === order.id ? null : order.id)
+      }
+    />
+  );
+
+  // KDS board buckets — same orders grouped by kitchen stage.
+  const kdsColumns = [
+    { key: 'incoming',  label: 'Incoming',  cls: 'text-warning', dot: 'bg-warning', items: actionOrders },
+    { key: 'preparing', label: 'Preparing', cls: 'text-purple',  dot: 'bg-purple',  items: visibleOrders.filter(o => ['accepted', 'preparing'].includes(o.status)) },
+    { key: 'ready',     label: 'Ready',     cls: 'text-success', dot: 'bg-success', items: visibleOrders.filter(o => o.status === 'ready') },
+  ];
+
   // ── Render ───────────────────────────────────────────────────────────────────
   return (
     <div className="flex flex-col h-full min-h-screen bg-bg animate-page-in">
@@ -508,6 +540,27 @@ export default function OrdersScreen() {
           </>
         )}
 
+        {/* ── List ⇄ Board view toggle (rush-hour kitchen view) ── */}
+        {activeTab !== 'history' && (
+          <div className="flex items-center gap-2 mb-4">
+            {([['list', LayoutList, 'List'], ['board', LayoutDashboard, 'Board']] as const).map(([mode, Icon, label]) => {
+              const on = viewMode === mode;
+              return (
+                <button
+                  key={mode}
+                  onClick={() => setViewMode(mode)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    on ? 'bg-text text-bg' : 'bg-surface text-sub border border-border hover:text-text'
+                  }`}
+                >
+                  <Icon size={14} />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* ── Live Order Tabs ── */}
         {activeTab !== 'history' && (
           <>
@@ -517,55 +570,30 @@ export default function OrdersScreen() {
               </div>
             ) : visibleOrders.length === 0 ? (
               <EmptyState tab={activeTab} />
+            ) : viewMode === 'board' ? (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {kdsColumns.map(col => (
+                  <div key={col.key} className="flex flex-col gap-3">
+                    <div className="flex items-center gap-2 px-1">
+                      <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
+                      <h3 className="text-sm font-bold text-text tracking-tight">{col.label}</h3>
+                      <span className={`ml-auto text-xs font-bold tabular-nums ${col.cls}`}>{col.items.length}</span>
+                    </div>
+                    {col.items.length === 0 ? (
+                      <p className="text-xs text-muted italic text-center py-6 card">Empty</p>
+                    ) : (
+                      col.items.map(renderCard)
+                    )}
+                  </div>
+                ))}
+              </div>
             ) : (
               <div className="space-y-3">
-                {actionOrders.map(order => (
-                  <OrderCard
-                    key={order.id}
-                    order={order}
-                    busy={busyOrderIds.has(order.id)}
-                    prepDropdownOpen={prepDropdownId === order.id}
-                    onAccept={() => handleDecide(order.id, 'accepted')}
-                    onCancel={() => handleDecide(order.id, 'cancelled')}
-                    onStartPreparing={() => handleStartPreparing(order.id)}
-                    onMarkPreparing={() => handleMarkPreparing(order.id)}
-                    onTableConfirm={() => handleTableConfirm(order.id)}
-                    onTableDecline={() => handleTableDecline(order.id)}
-                    onServeAndCharge={() => setServeConfirmId(order.id)}
-                    onSetPrepTime={minutes => handleSetPrepTime(order.id, minutes)}
-                    onMarkReady={() => handleMarkReady(order.id)}
-                    onSendBill={() => setBillOrderId(order.id)}
-                    onViewDetail={() => setDetailOrderId(order.id)}
-                    onTogglePrepDropdown={() =>
-                      setPrepDropdownId(prev => prev === order.id ? null : order.id)
-                    }
-                  />
-                ))}
+                {actionOrders.map(renderCard)}
                 {actionOrders.length > 0 && inProgressOrders.length > 0 && (
                   <p className="text-xs font-bold text-muted uppercase tracking-wider px-1 pt-1">In Progress</p>
                 )}
-                {inProgressOrders.map(order => (
-                  <OrderCard
-                    key={order.id}
-                    order={order}
-                    busy={busyOrderIds.has(order.id)}
-                    prepDropdownOpen={prepDropdownId === order.id}
-                    onAccept={() => handleDecide(order.id, 'accepted')}
-                    onCancel={() => handleDecide(order.id, 'cancelled')}
-                    onStartPreparing={() => handleStartPreparing(order.id)}
-                    onMarkPreparing={() => handleMarkPreparing(order.id)}
-                    onTableConfirm={() => handleTableConfirm(order.id)}
-                    onTableDecline={() => handleTableDecline(order.id)}
-                    onServeAndCharge={() => setServeConfirmId(order.id)}
-                    onSetPrepTime={minutes => handleSetPrepTime(order.id, minutes)}
-                    onMarkReady={() => handleMarkReady(order.id)}
-                    onSendBill={() => setBillOrderId(order.id)}
-                    onViewDetail={() => setDetailOrderId(order.id)}
-                    onTogglePrepDropdown={() =>
-                      setPrepDropdownId(prev => prev === order.id ? null : order.id)
-                    }
-                  />
-                ))}
+                {inProgressOrders.map(renderCard)}
               </div>
             )}
           </>
