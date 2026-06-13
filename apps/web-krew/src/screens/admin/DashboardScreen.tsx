@@ -6,6 +6,7 @@ import { Skeleton, TableSkeleton } from '../../components/Skeleton';
 import OrderDetailModal from '../../components/OrderDetailModal';
 import { BarChart, DonutChart, type BarDatum, type DonutDatum } from '../../components/charts';
 import { Users, IndianRupee, Receipt, Zap, TrendingUp, CreditCard, Truck } from '../../components/icons';
+import { ModeChip } from '../../utils/modeMeta';
 import { fmt, timeAgo, shortId } from '../../utils/format';
 import type { AdminDashboard } from '../../types';
 
@@ -353,7 +354,12 @@ export default function DashboardScreen() {
                     <td className="px-5 py-3.5">
                       <StatusBadge status={order.status} />
                     </td>
-                    <td className="px-5 py-3.5 text-sub max-w-[160px] truncate">{order.restaurant_name}</td>
+                    <td className="px-5 py-3.5 text-sub max-w-[200px]">
+                      <div className="flex items-center gap-2">
+                        {order.order_type ? <ModeChip orderType={order.order_type} /> : null}
+                        <span className="truncate">{order.restaurant_name}</span>
+                      </div>
+                    </td>
                     <td className="px-5 py-3.5">
                       <div className="leading-tight">
                         {order.customer_name && (

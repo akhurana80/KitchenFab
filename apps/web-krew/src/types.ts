@@ -62,7 +62,7 @@ export type AdminDashboard = {
   ordersByStatus: Array<{ status: string; count: number }>;
   revenuePaise: number;
   payments: Array<{ provider: string; status: string; count: number }>;
-  recentOrders: Array<{ id: string; status: string; total_paise: number; restaurant_name: string; created_at: string; customer_name: string | null; customer_phone: string | null }>;
+  recentOrders: Array<{ id: string; status: string; total_paise: number; restaurant_name: string; created_at: string; customer_name: string | null; customer_phone: string | null; order_type?: string | null }>;
 };
 
 export type WalletSummary = {

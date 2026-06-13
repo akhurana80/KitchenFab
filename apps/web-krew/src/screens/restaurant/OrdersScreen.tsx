@@ -13,6 +13,7 @@ import {
   AlertTriangle, Receipt, User, Navigation, type IconProps,
 } from '../../components/icons';
 import type { RestaurantOrder } from '../../types';
+import { ModeChip } from '../../utils/modeMeta';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -80,14 +81,28 @@ function orderTypeLabel(o: RestaurantOrder): string {
   }
 }
 
+/** Detail suffix (guests / time / table) shown next to the colored mode chip. */
+function orderTypeDetails(o: RestaurantOrder): string {
+  if (o.order_type === 'dine_in') {
+    const parts: string[] = [];
+    if (o.party_size)  parts.push(`${o.party_size} guests`);
+    if (o.scheduled_at) {
+      const d = new Date(o.scheduled_at);
+      parts.push(d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }));
+    }
+    return parts.join(' · ');
+  }
+  if (o.order_type === 'quick_dine_in' && o.table_number) return `T${o.table_number}`;
+  return '';
+}
+
 function OrderTypeChip({ order }: { order: RestaurantOrder }) {
-  const Icon = TYPE_ICON[order.order_type ?? ''];
-  const label = orderTypeLabel(order);
-  if (!label) return null;
+  if (!order.order_type) return null;
+  const details = orderTypeDetails(order);
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-sub bg-card border border-border px-2 py-0.5 rounded-full">
-      {Icon && <Icon size={12} className="text-muted" />}
-      {label}
+    <span className="inline-flex items-center gap-1.5">
+      <ModeChip orderType={order.order_type} />
+      {details ? <span className="text-xs text-sub">{details}</span> : null}
     </span>
   );
 }

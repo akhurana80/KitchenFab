@@ -18,6 +18,7 @@ export default {
         info:     '#0A84FF',
         purple:   '#BF5AF2',
         orange:   '#FF6B35',
+        indigo:   '#6366F1',
       },
       fontFamily: {
         sans: [

@@ -6,6 +6,7 @@ import { TableSkeleton } from '../../components/Skeleton';
 import OrderDetailModal from '../../components/OrderDetailModal';
 import { fmt, timeAgo, shortId } from '../../utils/format';
 import { Search, Package, Wallet, RefreshCw, ChevronLeft, ChevronRight } from '../../components/icons';
+import { ModeChip } from '../../utils/modeMeta';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -264,9 +265,7 @@ export default function OrdersScreen() {
                       <span className="font-mono text-xs text-info font-bold">#{shortId(order.id)}</span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className={TYPE_BADGE[order.order_type] ?? 'badge-neutral'}>
-                        {order.order_type === 'quick_dine_in' ? 'Quick Dine-In' : (order.order_type ?? '—').replace(/_/g, ' ')}
-                      </span>
+                      {order.order_type ? <ModeChip orderType={order.order_type} /> : <span className="text-muted">—</span>}
                     </td>
                     <td className="px-5 py-3.5">
                       <span className={STATUS_BADGE[order.status] ?? 'badge-neutral'}>
