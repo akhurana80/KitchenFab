@@ -17,7 +17,7 @@ import { useAuth } from "../../context/AuthContext";
 import { formatCurrency, useOperation } from "../../utils";
 import { MenuItemSkeleton } from "../../components/Skeleton";
 import { colors, radius, alpha, type as t } from "../../theme";
-import { Button, Card, EmptyState, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { Button, Card, EmptyState, FadeSlideIn, FoodImage, PressableScale, SectionLabel } from "../../components/ui";
 import { haptics } from "../../utils/haptics";
 
 const BG     = colors.bg;
@@ -32,7 +32,7 @@ const TEAL   = colors.teal;
 const NONVEG = colors.danger;
 
 type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
-type MenuItem = { id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null };
+type MenuItem = { id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null; photo_url?: string | null };
 
 const SAMPLE_ITEMS = [
   { name: "Paneer Butter Masala", pricePaise: 28000, isVeg: true, cuisineType: "North Indian", description: "Creamy tomato-based paneer curry" },
@@ -244,6 +244,10 @@ export function RestaurantMenuScreen() {
               <View style={[styles.vegStripHalo, { backgroundColor: alpha(vegColor, "14") }]}>
                 <View style={[styles.vegStrip, { backgroundColor: vegColor }]} />
               </View>
+
+              {item.photo_url ? (
+                <FoodImage uri={item.photo_url} size={44} borderRadius={radius.md} style={styles.menuThumb} />
+              ) : null}
 
               <View style={styles.menuCardInner}>
                 {/* Name + price row */}
@@ -527,6 +531,7 @@ const styles = StyleSheet.create({
 
   menuCard: { marginBottom: 8 },
   menuCardRow: { flexDirection: "row" },
+  menuThumb: { marginVertical: 12, marginRight: 2 },
   vegStripHalo: {
     width: 12,
     borderTopLeftRadius: radius.xl,

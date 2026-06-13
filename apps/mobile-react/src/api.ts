@@ -292,7 +292,7 @@ export class ApiClient {
   }
 
   async getRestaurantMenu(token: string, restaurantId: string) {
-    return this.get<Array<{ id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null }>>(
+    return this.get<Array<{ id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null; photo_url?: string | null }>>(
       `/api/v1/restaurants/${restaurantId}/menu?all=true`,
       { token }
     );

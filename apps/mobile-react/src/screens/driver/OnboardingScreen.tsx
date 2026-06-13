@@ -15,7 +15,8 @@ import { useAuth } from "../../context/AuthContext";
 import { DriverOnboardingApplication } from "../../types";
 import { titleCase, useOperation } from "../../utils";
 import { colors, radius, roleAccent, alpha, type as t } from "../../theme";
-import { Badge, Button, Card, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { Badge, Button, Card, Celebration, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { haptics } from "../../utils/haptics";
 
 const ACCENT = roleAccent.driver;
 const GREEN = colors.success;
@@ -46,6 +47,7 @@ export function DriverOnboardingScreen() {
   const [aadhaarFront, setAadhaarFront] = useState<string | null>(null);
   const [aadhaarBack, setAadhaarBack] = useState<string | null>(null);
   const [selfie, setSelfie] = useState<string | null>(null);
+  const [celebrate, setCelebrate] = useState(false);
   const [uploadStep, setUploadStep] = useState<UploadStep>("");
 
   const load = useCallback(async () => {
@@ -114,6 +116,8 @@ export function DriverOnboardingScreen() {
       );
 
       setUploadStep("");
+      haptics.success();
+      setCelebrate(true);
       await load();
     });
     setUploadStep("");
@@ -137,6 +141,8 @@ export function DriverOnboardingScreen() {
 
   if (application) {
     return (
+      <>
+      <Celebration visible={celebrate} onDone={() => setCelebrate(false)} message="Application submitted!" accent={GREEN} />
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <Text style={styles.heading}>Onboarding Status</Text>
 
@@ -168,6 +174,7 @@ export function DriverOnboardingScreen() {
           </FadeSlideIn>
         )}
       </ScrollView>
+      </>
     );
   }
 
