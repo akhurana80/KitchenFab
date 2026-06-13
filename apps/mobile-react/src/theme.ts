@@ -5,7 +5,9 @@
  * Screens may keep short local aliases (e.g. `const RED = colors.danger`)
  * but every raw hex must trace back to this file.
  */
+import type { ComponentProps } from "react";
 import { Platform, TextStyle, ViewStyle } from "react-native";
+import type { Ionicons } from "@expo/vector-icons";
 
 // ---------------------------------------------------------------------------
 // Palette
@@ -44,6 +46,17 @@ export const colors = {
   // Brand
   brand: "#E23744",
   brandAlt: "#FF6B35",
+
+  // Order-mode identity (shared 1:1 with the OG customer app so a given mode
+  // looks identical to operators and customers).
+  modeDelivery: "#F59E0B",
+  modeDeliveryFaded: "rgba(245,158,11,0.14)",
+  modePickup: "#34C759",
+  modePickupFaded: "rgba(52,199,89,0.14)",
+  modeDineIn: "#6366F1",
+  modeDineInFaded: "rgba(99,102,241,0.16)",
+  modeQuick: "#D97706",
+  modeQuickFaded: "rgba(217,119,6,0.14)",
 
   // Overlays
   backdrop: "rgba(0,0,0,0.7)",
@@ -204,5 +217,41 @@ export const shadows = {
   },
 } as const;
 
-export const theme = { colors, roleAccent, spacing, radius, type, shadows, alpha, accentForRole };
+// ---------------------------------------------------------------------------
+// Order-mode identity — one label/color/icon per mode, used everywhere an
+// order type is shown (tabs, cards, dashboards, sheets) across every role.
+// ---------------------------------------------------------------------------
+export type OrderMode = "delivery" | "pickup" | "dine_in" | "quick_dine_in";
+
+type IoniconName = ComponentProps<typeof Ionicons>["name"];
+
+export const modeMeta: Record<OrderMode, {
+  label: string;
+  color: string;
+  faded: string;
+  icon: IoniconName;
+}> = {
+  delivery: { label: "Delivery", color: colors.modeDelivery, faded: colors.modeDeliveryFaded, icon: "bicycle" },
+  pickup: { label: "Pickup", color: colors.modePickup, faded: colors.modePickupFaded, icon: "bag-handle" },
+  dine_in: { label: "Dine-in", color: colors.modeDineIn, faded: colors.modeDineInFaded, icon: "restaurant" },
+  quick_dine_in: { label: "Quick Dine-in", color: colors.modeQuick, faded: colors.modeQuickFaded, icon: "flash" },
+};
+
+/** Safe lookup for arbitrary server order_type strings. */
+export function modeFor(orderType?: string | null) {
+  return (orderType && (modeMeta as Record<string, typeof modeMeta.delivery>)[orderType]) || modeMeta.delivery;
+}
+
+// Inter typeface (loaded in App.tsx). Four faces bundled; the global patch in
+// utils/fontPatch.ts maps numeric fontWeight → family automatically.
+export const fonts = {
+  regular: { fontFamily: "Inter_400Regular" },
+  medium: { fontFamily: "Inter_600SemiBold" },
+  semibold: { fontFamily: "Inter_600SemiBold" },
+  bold: { fontFamily: "Inter_700Bold" },
+  heavy: { fontFamily: "Inter_800ExtraBold" },
+  black: { fontFamily: "Inter_800ExtraBold" },
+} as const;
+
+export const theme = { colors, roleAccent, spacing, radius, type, shadows, alpha, accentForRole, modeMeta, modeFor, fonts };
 export default theme;

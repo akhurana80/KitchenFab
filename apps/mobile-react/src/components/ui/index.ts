@@ -6,3 +6,7 @@ export { SectionLabel } from "./SectionLabel";
 export { EmptyState } from "./EmptyState";
 export { FadeSlideIn } from "./FadeSlideIn";
 export { StatCard, StatRow } from "./Stat";
+export { FoodImage } from "./FoodImage";
+export type { FoodImageProps } from "./FoodImage";
+export { Celebration } from "./Celebration";
+export type { CelebrationProps } from "./Celebration";

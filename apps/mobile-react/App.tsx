@@ -12,10 +12,21 @@ Notifications.setNotificationHandler({
     shouldSetBadge: true,
   }),
 });
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+} from "@expo-google-fonts/inter";
 import { AuthProvider } from "./src/context/AuthContext";
 import { RootNavigator } from "./src/navigation/RootNavigator";
 import { OfflineBanner } from "./src/components/OfflineBanner";
 import { ToastProvider } from "./src/components/Toast";
+import { applyInterFont } from "./src/utils/fontPatch";
+
+// Route every Text/TextInput through Inter (weight → family) before first render.
+applyInterFont();
 
 // Sentry is disabled in dev and its promise polyfill causes Metro bundle failures
 // in the monorepo setup. Use a no-op stub here; re-enable for production builds.
@@ -58,6 +69,9 @@ class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, EB
 }
 
 export default function App() {
+  // Load Inter in the background — never blocks render; text swaps in when ready.
+  useFonts({ Inter_400Regular, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold });
+
   return (
     <AppErrorBoundary>
       <ToastProvider>
