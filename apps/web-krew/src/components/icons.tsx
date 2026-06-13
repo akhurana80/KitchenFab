@@ -241,6 +241,18 @@ export const Plus = createIcon(
   'Plus'
 );
 
+export const Minus = createIcon(<path d="M5 12h14" />, 'Minus');
+
+export const QrCode = createIcon(
+  <>
+    <rect x="3" y="3" width="7" height="7" rx="1" />
+    <rect x="14" y="3" width="7" height="7" rx="1" />
+    <rect x="3" y="14" width="7" height="7" rx="1" />
+    <path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h.01M17 17v3" />
+  </>,
+  'QrCode'
+);
+
 export const Pencil = createIcon(
   <>
     <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />

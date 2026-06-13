@@ -169,3 +169,29 @@
   0%   { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* ── Print: table QR sheet ──────────────────────────────────────────────────
+   Hide all app chrome and print only the QR grid, one clean card per cell. */
+@media print {
+  body { background: #fff !important; }
+  /* Hide everything except the QR print target and its ancestors */
+  .no-print { display: none !important; }
+  nav, aside, header, .sidebar { display: none !important; }
+
+  #table-qr-print {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 16px !important;
+    padding: 0 !important;
+  }
+  #table-qr-print .qr-cell {
+    background: #fff !important;
+    border: 1px solid #d4d4d8 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    color: #000 !important;
+  }
+  #table-qr-print .qr-restaurant,
+  #table-qr-print .qr-table { color: #000 !important; }
+  #table-qr-print .qr-hint { color: #555 !important; }
+}

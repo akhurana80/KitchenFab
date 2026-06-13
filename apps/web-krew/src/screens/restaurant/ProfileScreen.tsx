@@ -5,6 +5,7 @@ import { useToast } from '../../components/Toast';
 import Avatar from '../../components/Avatar';
 import { fmt } from '../../utils/format';
 import { Store, Camera, Receipt, TrendingUp, Wallet, LogOut } from '../../components/icons';
+import TableQRCodes from '../../components/TableQRCodes';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -620,10 +621,13 @@ export default function ProfileScreen() {
         )}
       </Section>
 
+      {/* ── Table QR codes ────────────────────────────────────────────────── */}
+      <TableQRCodes restaurantId={restaurant.id} restaurantName={restaurant.name} />
+
       {/* ── Logout ────────────────────────────────────────────────────────── */}
       <button
         onClick={logout}
-        className="btn-primary btn-lg w-full"
+        className="btn-primary btn-lg w-full no-print"
       >
         <LogOut size={16} />
         Log Out
