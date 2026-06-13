@@ -29,6 +29,11 @@ create table if not exists users (
   updated_at timestamptz not null default now()
 );
 
+-- Profile fields used by auth profile, order listings, admin & restaurant views.
+alter table users add column if not exists first_name text;
+alter table users add column if not exists last_name text;
+alter table users add column if not exists default_address text;
+
 create unique index if not exists users_identity_uidx on users ((coalesce(phone, '')), (coalesce(email, '')));
 create unique index if not exists users_google_uidx on users (google_id) where google_id is not null;
 
@@ -40,6 +45,9 @@ create table if not exists otp_codes (
   consumed_at timestamptz,
   created_at timestamptz not null default now()
 );
+
+-- OTP lockout: verifyOtp() reads/increments an attempt counter (5-try cap).
+alter table otp_codes add column if not exists attempts integer not null default 0;
 
 create table if not exists restaurants (
   id uuid primary key default uuid_generate_v4(),
@@ -106,7 +114,6 @@ alter table menu_items add column if not exists google_place_id text;
 
 create index if not exists restaurants_approval_status_idx on restaurants (approval_status);
 create index if not exists menu_items_restaurant_available_idx on menu_items (restaurant_id, is_available);
-create index if not exists orders_restaurant_created_idx on orders (restaurant_id, created_at desc);
 
 create table if not exists orders (
   id uuid primary key default uuid_generate_v4(),
@@ -126,6 +133,8 @@ create table if not exists orders (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+create index if not exists orders_restaurant_created_idx on orders (restaurant_id, created_at desc);
 
 alter table orders add column if not exists cancellation_reason text;
 alter table orders add column if not exists cancelled_by uuid references users(id);
