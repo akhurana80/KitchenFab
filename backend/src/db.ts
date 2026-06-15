@@ -3,7 +3,7 @@ import { config } from "./config";
 
 export const db = new Pool({
   connectionString: config.databaseUrl,
-  max: 20,
+  max: 5,
   idleTimeoutMillis: 30000
 });
 

@@ -4,12 +4,39 @@ import { config } from "../config";
 import { sendOtpSms } from "./sms.service";
 
 export async function createOtp(phone: string) {
+  // Per-phone abuse guards — protect the only per-event cost (SMS) and block
+  // brute-force flooding. Cheap query on an indexed column.
+  const recent = await query<{ last_at: string | null; hourly: string }>(
+    `select max(created_at) as last_at,
+            count(*) filter (where created_at > now() - interval '1 hour') as hourly
+     from otp_codes
+     where phone = $1`,
+    [phone]
+  );
+  const lastAt = recent.rows[0]?.last_at ? new Date(recent.rows[0].last_at).getTime() : 0;
+  const hourly = Number(recent.rows[0]?.hourly ?? 0);
+  const sinceLastMs = lastAt ? Date.now() - lastAt : Infinity;
+  if (sinceLastMs < config.otpResendCooldownSeconds * 1000) {
+    const wait = Math.ceil((config.otpResendCooldownSeconds * 1000 - sinceLastMs) / 1000);
+    throw Object.assign(new Error(`Please wait ${wait}s before requesting another code.`), { status: 429 });
+  }
+  if (hourly >= config.otpHourlyCap) {
+    throw Object.assign(new Error("Too many code requests. Please try again later."), { status: 429 });
+  }
+
   const code = randomInt(100000, 999999).toString();
   await query(
     `insert into otp_codes (phone, code_hash, expires_at)
      values ($1, crypt($2, gen_salt('bf')), now() + ($3 || ' seconds')::interval)`,
     [phone, code, config.otpTtlSeconds]
   );
+
+  // FNF pilot: allowlisted numbers skip the paid SMS provider entirely and get
+  // the code in the response (0-cost, no SMS dependency, no launch blocker).
+  if (config.pilotOtpPhones.includes(phone)) {
+    console.log(`[PILOT OTP] ${phone} → ${code}`);
+    return { sent: true, devCode: code };
+  }
 
   const sms = await sendOtpSms(phone, code);
   await query(

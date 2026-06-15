@@ -9,8 +9,6 @@
     "start": "node dist/server.js",
     "db:migrate": "node scripts/migrate.js",
     "db:seed": "node scripts/seed.js",
-    "worker": "node scripts/worker.js",
-    "worker:once": "WORKER_ONCE=true node scripts/worker.js",
     "test:smoke": "node scripts/smoke-test.js"
   },
   "dependencies": {

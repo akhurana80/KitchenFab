@@ -16,6 +16,11 @@ export const config = {
   googlePlacesDefaultLat: Number(process.env.GOOGLE_PLACES_DEFAULT_LAT ?? 28.6139),
   googlePlacesDefaultLng: Number(process.env.GOOGLE_PLACES_DEFAULT_LNG ?? 77.2090),
   otpTtlSeconds: Number(process.env.OTP_TTL_SECONDS ?? 300),
+  otpResendCooldownSeconds: Number(process.env.OTP_RESEND_COOLDOWN_SECONDS ?? 30),
+  otpHourlyCap: Number(process.env.OTP_HOURLY_CAP ?? 5),
+  // FNF pilot: comma-separated phone numbers that skip the paid SMS provider
+  // and get the OTP in the response. Empty by default — no effect on real users.
+  pilotOtpPhones: (process.env.PILOT_OTP_PHONES ?? "").split(",").map(p => p.trim()).filter(Boolean),
   paytm: {
     mid: process.env.PAYTM_MID ?? "",
     merchantKey: process.env.PAYTM_MERCHANT_KEY ?? "",

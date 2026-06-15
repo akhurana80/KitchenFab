@@ -86,6 +86,10 @@ registerRoutes("/api");
 registerRoutes("/api/v1");
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
+  // Errors that carry an explicit HTTP status (e.g. OTP rate-limit -> 429)
+  if (typeof error?.status === "number") {
+    return res.status(error.status).json({ error: error.message ?? "Request failed" });
+  }
   // Zod validation errors
   if (error.name === "ZodError") {
     return res.status(400).json({ error: "Validation error", details: error.errors });

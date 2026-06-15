@@ -91,7 +91,7 @@ export default function OrdersScreen() {
   useEffect(() => { void fetchAll(); }, [fetchAll]);
 
   useEffect(() => {
-    intervalRef.current = setInterval(() => { void fetchAvailable(); }, 10_000);
+    intervalRef.current = setInterval(() => { void fetchAvailable(); }, 30_000);
     return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
   }, [fetchAvailable]);
 

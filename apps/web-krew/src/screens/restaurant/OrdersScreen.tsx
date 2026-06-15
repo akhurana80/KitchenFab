@@ -29,7 +29,7 @@ type HistoryPage = {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const POLL_INTERVAL = 15_000;
+const POLL_INTERVAL = 30_000;
 const PREP_TIME_OPTIONS = [5, 10, 15, 20, 30];
 
 const STATUS_BADGE: Record<string, string> = {
