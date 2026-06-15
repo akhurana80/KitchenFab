@@ -101,6 +101,7 @@ export class ApiClient {
   acceptDeliveryOrder(token: string, orderId: string) { return this.patch(`/api/v1/orders/${orderId}/assign`, {}, { token }); }
   updateOrderStatus(token: string, orderId: string, status: string) { return this.patch(`/api/v1/orders/${orderId}/status`, { status }, { token }); }
   sendDriverLocation(token: string, orderId: string, lat: number, lng: number) { return this.post(`/api/v1/tracking/orders/${orderId}/location`, { lat, lng }, { token }); }
+  driverLocation(token: string, orderId: string) { return this.get<{ lat: number; lng: number; heading?: number | null; speed?: number | null; created_at: string } | null>(`/api/v1/tracking/orders/${orderId}/location`, { token }); }
   walletSummary(token: string) { return this.get<WalletSummary>('/api/v1/wallet/summary', { token }); }
   walletTransactions(token: string) { return this.get<Array<{ id: string; type: string; amount_paise: number; status: string; created_at: string }>>('/api/v1/wallet/transactions', { token }); }
   driverEarnings(token: string) { return this.get<Array<{ id: string; order_id: string; amount_paise: number; status: string; created_at: string }>>('/api/v1/wallet/earnings', { token }); }

@@ -165,6 +165,9 @@ class ApiClient {
   orderEta(orderId: string) {
     return this.get<EtaResult>(`/api/v1/tracking/orders/${orderId}/eta`);
   }
+  driverLocation(orderId: string) {
+    return this.get<DriverLocation | null>(`/api/v1/tracking/orders/${orderId}/location`);
+  }
 
   // Reviews & support
   createReview(restaurantId: string, rating: number, comment: string, orderId?: string) {
@@ -347,6 +350,16 @@ export type EtaResult = {
     distanceToPickupKm: number;
     distanceToDropoffKm: number;
   };
+};
+
+export type DriverLocation = {
+  order_id: string;
+  driver_id: string;
+  lat: number;
+  lng: number;
+  heading?: number | null;
+  speed?: number | null;
+  created_at: string;
 };
 
 export type UserProfile = {

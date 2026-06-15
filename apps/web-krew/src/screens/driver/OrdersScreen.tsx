@@ -8,6 +8,7 @@ import { fmt, shortId } from '../../utils/format';
 import {
   Bike, RefreshCw, MapPin, Check, Navigation, Spinner, Clock, X, ChevronRight, Wallet, Package,
 } from '../../components/icons';
+import LiveTrackingMap from '../../components/LiveTrackingMap';
 import type { DriverOrder, WalletSummary } from '../../types';
 
 type Incentive = {
@@ -216,6 +217,7 @@ export default function OrdersScreen() {
               <ActiveDeliveryCard
                 key={order.id}
                 order={order}
+                token={token}
                 advancing={advancing === order.id}
                 locating={locating === order.id}
                 onAdvance={(status) => void handleAdvanceStatus(order.id, status)}
@@ -337,12 +339,19 @@ function AvailableOrderCard({ order, accepting, onAccept }: {
 
 // ── Active Delivery Card ─────────────────────────────────────────────────────
 
-function ActiveDeliveryCard({ order, advancing, locating, onAdvance, onShareLocation }: {
-  order: DriverOrder; advancing: boolean; locating: boolean;
+function ActiveDeliveryCard({ order, token, advancing, locating, onAdvance, onShareLocation }: {
+  order: DriverOrder; token: string | null; advancing: boolean; locating: boolean;
   onAdvance: (status: string) => void; onShareLocation: () => void;
 }) {
   const current = stepIndex(order.status);
   const action  = nextAction(order.status);
+  const [showMap, setShowMap] = useState(false);
+
+  const pickup  = order.restaurant_lat && order.restaurant_lng
+    ? { lat: Number(order.restaurant_lat), lng: Number(order.restaurant_lng) } : null;
+  const dropoff = order.delivery_lat && order.delivery_lng
+    ? { lat: Number(order.delivery_lat), lng: Number(order.delivery_lng) } : null;
+  const hasMap  = !!(dropoff || pickup);
 
   return (
     <div className="bg-surface border border-success/30 rounded-2xl p-4 space-y-4">
@@ -378,6 +387,28 @@ function ActiveDeliveryCard({ order, advancing, locating, onAdvance, onShareLoca
           </div>
         </div>
       </div>
+
+      {/* Live map */}
+      {hasMap && (
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setShowMap(v => !v)}
+            className="flex items-center gap-1.5 text-xs font-semibold text-sub hover:text-text transition-all"
+          >
+            <MapPin size={14} /> {showMap ? 'Hide map' : 'Show map'}
+          </button>
+          {showMap && (
+            <LiveTrackingMap
+              orderId={order.id}
+              token={token}
+              pickup={pickup}
+              dropoff={dropoff}
+              height={200}
+            />
+          )}
+        </div>
+      )}
 
       {/* Progress Steps */}
       <div className="relative flex items-center justify-between px-1">

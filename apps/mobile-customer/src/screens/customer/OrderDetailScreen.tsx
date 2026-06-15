@@ -10,6 +10,7 @@ import { showToast } from '../../components/Toast';
 import { SkeletonBox } from '../../components/Skeleton';
 import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
 import { Button, Celebration, FadeSlideIn, PressableScale } from '../../components/ui';
+import LiveTrackingMap from '../../components/LiveTrackingMap';
 import { successFeedback, warningFeedback } from '../../utils/haptics';
 import type { OrderDetailScreenProps } from '../../navigation/types';
 
@@ -619,23 +620,20 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         </FadeSlideIn>
       )}
 
-      {/* Live map link — when driver is assigned and coordinates are valid */}
+      {/* Live tracking map — client-styled (no Map ID), driver dot streamed over Socket.IO */}
       {active && eta && !isPickupOrder(order) && !isDineInOrder(order) && order.order_type !== 'quick_dine_in' &&
-       eta.route.origin.lat !== 0 && eta.route.origin.lng !== 0 && (
-        <PressableScale
-          haptic
-          style={styles.mapLinkBtn}
-          onPress={() => {
-            const { lat, lng } = eta.route.origin;
-            Linking.openURL(
-              `https://www.google.com/maps/dir/?api=1` +
-              `&destination=${eta.route.dropoff.lat},${eta.route.dropoff.lng}` +
-              `&waypoints=${lat},${lng}`
-            );
-          }}
-        >
-          <Text style={styles.mapLinkText}>📍  Track on Google Maps</Text>
-        </PressableScale>
+       eta.route.dropoff.lat !== 0 && eta.route.dropoff.lng !== 0 && (
+        <FadeSlideIn delay={90}>
+          <LiveTrackingMap
+            orderId={orderId}
+            token={token ?? ''}
+            pickup={eta.route.pickup}
+            dropoff={eta.route.dropoff}
+            initialDriver={
+              eta.route.origin.lat !== 0 || eta.route.origin.lng !== 0 ? eta.route.origin : undefined
+            }
+          />
+        </FadeSlideIn>
       )}
 
       {/* Progress tracker */}
