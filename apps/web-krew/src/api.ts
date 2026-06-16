@@ -85,7 +85,7 @@ export class ApiClient {
   createMenuItem(token: string, restaurantId: string, item: { name: string; pricePaise: number; description?: string; photoUrl?: string; isVeg?: boolean; cuisineType?: string }) {
     return this.post(`/api/v1/restaurants/${restaurantId}/menu`, { ...item, isAvailable: true }, { token });
   }
-  updateMenuItem(token: string, itemId: string, data: { name?: string; description?: string; pricePaise?: number; isVeg?: boolean; cuisineType?: string; isAvailable?: boolean }) {
+  updateMenuItem(token: string, itemId: string, data: { name?: string; description?: string; pricePaise?: number; isVeg?: boolean; cuisineType?: string; isAvailable?: boolean; photoUrl?: string }) {
     return this.patch(`/api/v1/restaurants/menu/${itemId}`, data, { token });
   }
   deleteMenuItem(token: string, itemId: string) {

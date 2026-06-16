@@ -42,6 +42,17 @@ export const config = {
     checkoutUrl: process.env.RAZORPAY_CHECKOUT_URL ?? "",
     webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET ?? ""
   },
+  // Cloudflare R2 (S3-compatible) — primary asset storage per GoLive Cost Plan.
+  // Zero egress; replaces Azure Blob for menu photos, avatars, and KYC docs.
+  r2: {
+    accountId: process.env.R2_ACCOUNT_ID ?? "",
+    accessKeyId: process.env.R2_ACCESS_KEY_ID ?? "",
+    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY ?? "",
+    bucket: process.env.R2_BUCKET ?? "kitchenfab-assets",
+    // Public base URL for the bucket, no trailing slash.
+    // e.g. https://pub-<hash>.r2.dev  or  https://cdn.yourdomain.com
+    publicBaseUrl: (process.env.R2_PUBLIC_BASE_URL ?? "").replace(/\/+$/, "")
+  },
   mobilePaymentReturnUrl: process.env.MOBILE_PAYMENT_RETURN_URL ?? "amberkitchen://payment-callback",
   fcmServiceAccountJson: process.env.FCM_SERVICE_ACCOUNT_JSON ?? "{}",
   azure: {

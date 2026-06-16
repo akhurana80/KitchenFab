@@ -2,26 +2,34 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import { query } from "../db";
-import { createAzureBlobAsset, verifyDocumentWithAzureOcr, verifyFaceWithAzure } from "../services/azure.service";
+import { verifyDocumentWithAzureOcr, verifyFaceWithAzure } from "../services/azure.service";
+import { uploadAsset } from "../services/storage.service";
 
 export const integrationRoutes = Router();
 
 integrationRoutes.use(requireAuth);
 
-integrationRoutes.post("/azure/blob/assets", async (req, res, next) => {
+const assetUploadSchema = z.object({
+  fileName: z.string().min(1),
+  contentType: z.string().min(3),
+  sizeBytes: z.number().int().positive(),
+  metadata: z.record(z.unknown()).optional(),
+  data: z.string().optional()
+});
+
+async function handleAssetUpload(req: any, res: any, next: any) {
   try {
-    const body = z.object({
-      fileName: z.string().min(1),
-      contentType: z.string().min(3),
-      sizeBytes: z.number().int().positive(),
-      metadata: z.record(z.unknown()).optional(),
-      data: z.string().optional()
-    }).parse(req.body);
-    res.status(201).json(await createAzureBlobAsset({ ownerId: req.user!.id, ...body }));
+    const body = assetUploadSchema.parse(req.body);
+    res.status(201).json(await uploadAsset({ ownerId: req.user!.id, ...body }));
   } catch (error) {
     next(error);
   }
-});
+}
+
+// Primary path. The legacy /azure/blob/assets path is kept as an alias so existing
+// clients (avatar + driver KYC uploads) keep working; both now store to Cloudflare R2.
+integrationRoutes.post("/storage/assets", handleAssetUpload);
+integrationRoutes.post("/azure/blob/assets", handleAssetUpload);
 
 integrationRoutes.post("/azure/ocr/verify", requireRole("driver", "admin", "super_admin"), async (req, res, next) => {
   try {

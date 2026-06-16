@@ -40,6 +40,7 @@ type FormState = {
   cuisineType: string;
   isVeg: boolean | null;
   isAvailable: boolean;
+  photoUrl: string | null;
 };
 
 const EMPTY_FORM: FormState = {
@@ -49,6 +50,7 @@ const EMPTY_FORM: FormState = {
   cuisineType: '',
   isVeg: null,
   isAvailable: true,
+  photoUrl: null,
 };
 
 export default function MenuScreen() {
@@ -150,6 +152,7 @@ export default function MenuScreen() {
       cuisineType: item.cuisine_type ?? '',
       isVeg: item.is_veg,
       isAvailable: item.is_available,
+      photoUrl: item.photo_url ?? null,
     });
     setModalOpen(true);
   }
@@ -158,6 +161,31 @@ export default function MenuScreen() {
     setModalOpen(false);
     setEditingItem(null);
     setForm(EMPTY_FORM);
+  }
+
+  // ── Photo upload (Cloudflare R2 via the assets endpoint) ───────────────────
+  function uploadMenuPhoto(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      if (!token) { reject(new Error('Not authenticated')); return; }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read file'));
+      reader.onload = async () => {
+        try {
+          const asset = await api.createAzureBlobAsset(
+            token,
+            `menu-${Date.now()}-${file.name}`,
+            file.type,
+            file.size,
+            reader.result as string,
+          ) as { url?: string };
+          if (!asset.url) throw new Error('Upload failed');
+          resolve(asset.url);
+        } catch (e) {
+          reject(e instanceof Error ? e : new Error('Upload failed'));
+        }
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   // ── Save (create or update) ────────────────────────────────────────────────
@@ -181,6 +209,7 @@ export default function MenuScreen() {
           cuisineType: form.cuisineType.trim() || undefined,
           isVeg: form.isVeg ?? undefined,
           isAvailable: form.isAvailable,
+          photoUrl: form.photoUrl ?? undefined,
         });
         setItems(prev => prev.map(i =>
           i.id === editingItem.id
@@ -192,6 +221,7 @@ export default function MenuScreen() {
                 cuisine_type: form.cuisineType.trim() || null,
                 is_veg: form.isVeg,
                 is_available: form.isAvailable,
+                photo_url: form.photoUrl,
               }
             : i
         ));
@@ -203,6 +233,7 @@ export default function MenuScreen() {
           description: form.description.trim() || undefined,
           cuisineType: form.cuisineType.trim() || undefined,
           isVeg: form.isVeg ?? undefined,
+          photoUrl: form.photoUrl ?? undefined,
         });
         // Re-fetch to get the real item with server-assigned id
         const freshMenu = await api.getRestaurantMenu(token, restaurant.id);
@@ -451,6 +482,8 @@ export default function MenuScreen() {
           onChange={setForm}
           onSave={handleSave}
           onClose={closeModal}
+          onUploadPhoto={uploadMenuPhoto}
+          onUploadError={(msg) => show(msg, 'error')}
         />
       )}
 
@@ -608,13 +641,32 @@ type ModalProps = {
   onChange: (f: FormState) => void;
   onSave: () => void;
   onClose: () => void;
+  onUploadPhoto: (file: File) => Promise<string>;
+  onUploadError: (msg: string) => void;
 };
 
-function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalProps) {
+function ItemModal({ editing, form, saving, onChange, onSave, onClose, onUploadPhoto, onUploadError }: ModalProps) {
   const panelRef = useFocusTrap<HTMLDivElement>(true);
+  const [uploading, setUploading] = useState(false);
 
   function set<K extends keyof FormState>(key: K, val: FormState[K]) {
     onChange({ ...form, [key]: val });
+  }
+
+  async function handlePhotoFile(file: File) {
+    if (file.size > 5 * 1024 * 1024) {
+      onUploadError('Photo must be under 5MB');
+      return;
+    }
+    setUploading(true);
+    try {
+      const url = await onUploadPhoto(file);
+      set('photoUrl', url);
+    } catch (e) {
+      onUploadError(e instanceof Error ? e.message : 'Photo upload failed. Try again.');
+    } finally {
+      setUploading(false);
+    }
   }
 
   useEffect(() => {
@@ -649,6 +701,48 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose }: ModalPr
 
         {/* Modal body (scrollable) */}
         <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
+
+          {/* Photo */}
+          <div>
+            <label className="block text-xs font-semibold text-sub uppercase tracking-wider mb-1.5">
+              Item Photo
+            </label>
+            {form.photoUrl ? (
+              <div className="relative w-full h-40 rounded-xl overflow-hidden bg-muted/20">
+                <img src={form.photoUrl} alt="Menu item" className="w-full h-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => set('photoUrl', null)}
+                  aria-label="Remove photo"
+                  className="absolute top-2 right-2 bg-black/60 text-white rounded-full p-1.5 hover:bg-black/80"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <label
+                className={`flex flex-col items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-xl cursor-pointer hover:bg-muted/10 transition-colors ${uploading ? 'opacity-50 pointer-events-none' : ''}`}
+              >
+                {uploading ? <Spinner size={20} /> : <span className="text-2xl mb-1">📷</span>}
+                <span className="text-sm text-sub mt-1">
+                  {uploading ? 'Uploading…' : 'Tap to add food photo'}
+                </span>
+                <span className="text-xs text-muted mt-0.5">JPG, PNG or WebP · max 5MB</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  disabled={uploading}
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    if (file) void handlePhotoFile(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
+            <p className="text-xs text-muted mt-1.5">Good photos increase orders ~3x. Use natural light and a clean background.</p>
+          </div>
 
           {/* Name */}
           <div>

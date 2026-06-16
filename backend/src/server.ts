@@ -202,7 +202,7 @@ setInterval(async () => {
   } catch (err) {
     console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "auto_cancel_cron_error", error: String(err) }));
   }
-}, 2 * 60 * 1000);
+}, 5 * 60 * 1000);
 
 // Forfeit no-show pickup deposits every 5 minutes
 setInterval(async () => {
@@ -294,7 +294,7 @@ setInterval(async () => {
   } catch (err) {
     console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "dine_in_cron_error", error: String(err) }));
   }
-}, 2 * 60 * 1000);
+}, 5 * 60 * 1000);
 
 function shutdown(signal: string) {
   console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", signal, message: "shutdown_started" }));
