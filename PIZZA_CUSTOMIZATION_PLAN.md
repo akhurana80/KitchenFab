@@ -30,6 +30,15 @@ A pizza, a burger combo, toppings, crust, dips, drinks all map to one model:
 - `menu_items` filter attributes: `dietary text[]`, `size_label`, `crust`, `style`, `toppings text[]`, `is_combo`.
 - Order storage: reuse `order_items.modifiers jsonb` (no change).
 
+## Size-aware pricing decision (migration 016) — Zomato-like ✓
+Validated against Zomato's POS/menu-integration docs, Toast Menus API, and Petpooja:
+the industry pattern is **size variants + size-dependent option pricing** (same topping
+costs more on a larger size). Implemented:
+- `menu_item_variants(menu_item_id, name, base_price_paise, is_default, …)` — e.g. 7" / Medium / Large; chosen variant's base price overrides `menu_items.price_paise`.
+- `menu_item_option_prices(option_id, variant_id, price_delta_paise)` — per-(option,size) matrix; absent row falls back to `menu_item_options.price_delta_paise`.
+- `menu_item_options.max_qty` — per-option quantity cap (Zomato `maxSelectionsPerItem`).
+Crust/style/toppings remain option groups whose deltas may vary by size via the matrix.
+
 ## Phase 2 — Backend API
 - CRUD: `POST/PATCH/DELETE /restaurants/:id/menu/:itemId/option-groups` and `.../options`.
 - Menu GET returns each item with nested `optionGroups[].options[]`.
