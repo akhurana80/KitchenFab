@@ -16,7 +16,7 @@ A friend must be able to: **log in → browse → place an order → (cash) → 
 ---
 
 ## ✅ Done (working today, ₹0)
-- [x] **Login without paid SMS** — `PILOT_OTP_PHONES` allowlist returns the OTP in the API response for known pilot numbers; no SMS provider needed. Set the env var to your testers' numbers. (`backend/src/services/otp.service.ts`, `config.ts`)
+- [x] **Login without paid SMS + allowlist lock** — `PILOT_OTP_PHONES` allowlist returns the OTP in the API response for known pilot numbers; no SMS provider needed. **When set, login is LOCKED to those numbers** — any other number is rejected with a 403, so a leaked Expo QR / tunnel URL can't be used to log in with an arbitrary number. Empty = open (no effect in prod). Set the env var to your testers' numbers. (`backend/src/services/otp.service.ts`, `config.ts`)
 - [x] **OTP abuse guards** — per-phone 30s resend cooldown + 5/hr cap, surfaced as clean 429s. (`otp.service.ts`, status-aware handler in `server.ts`)
 - [x] **Live driver tracking maps** — client-styled, **no Map ID**, driver dot over Socket.IO. Customer iOS (Apple Maps, no key) + KREW web (Leaflet/OSM, no key) work today. (`apps/*/src/components/LiveTrackingMap.tsx`, `hooks/useDriverLocation`)
 - [x] **Cash payments** — Cash on Delivery (default for delivery), Cash on Pickup, Cash at Counter for instant dine-in. Cash orders skip the payment gateway entirely — no Razorpay/PhonePe needed. (`apps/mobile-customer/src/screens/customer/CheckoutScreen.tsx`)
@@ -33,13 +33,13 @@ A friend must be able to: **log in → browse → place an order → (cash) → 
 - [ ] **Android map tiles** — needs a free Google Maps **Android SDK key** (not a Map ID). Code is wired to read `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY`; paste a key into `apps/mobile-customer/.env` and rebuild. iOS/web already work without it.
 - [ ] **MSG91 OTP (real SMS)** — needs DLT registration (~₹5–12k) + API key. *Mitigated for FNF by the pilot allowlist; only needed when opening to the public.*
 - [ ] **Razorpay** (online payments / split / payouts) — needs KYC of you + sub-merchants. *Not needed for FNF — cash covers it.*
-- [ ] **Cloudflare R2** (image storage) — needs an R2 account. *Defer; menu photos can be URLs for FNF.*
+- [ ] **Cloudflare R2** (image storage) — **code now built** (S3 service + sharp WebP compression + menu photo upload UI in KREW web); only the R2 account is missing. Paste `R2_ACCOUNT_ID`/`R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY`/`R2_BUCKET`/`R2_PUBLIC_BASE_URL` into `backend/.env` to activate. *Optional for FNF; menu photos can be URLs / text-only.* (`backend/src/services/storage.service.ts`)
 - [ ] **Hosting + domain + app-store accounts** — single in-India VPS (apply for Microsoft Founders Hub to zero it), domain, Apple ($99/yr) + Google Play ($25 once). Needed to ship installable builds, not for internal testing.
 
 ## 🧭 Non-code launch ops (from the Ghaziabad launch pack)
 - [ ] Walk the Ahinsa Khand high-street (3–5pm) and sign 3–5 founding-partner restaurants on the one-page agreement (0% / 6 months, free photos, no lock-in).
 - [ ] Recruit 1–2 pilot drivers; install KREW web on their phones.
-- [ ] Line up the FNF tester group; collect their phone numbers for `PILOT_OTP_PHONES`.
+- [ ] **⏳ PENDING (founder): pilot phone numbers** — founder to provide the FNF testers' 10-digit numbers (no +91, no spaces). Add them to `PILOT_OTP_PHONES` in `backend/.env`, comma-separated, then restart backend. Allowlist lock is active, so login won't work for anyone until this is set.
 - [ ] Use table-QR demo as the door-opener; lead with "free dine-in, 0% commission, 24–48h payout."
 
 ---

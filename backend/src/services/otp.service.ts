@@ -4,6 +4,17 @@ import { config } from "../config";
 import { sendOtpSms } from "./sms.service";
 
 export async function createOtp(phone: string) {
+  // FNF pilot lock: when PILOT_OTP_PHONES is configured, ONLY those numbers can
+  // log in. Any other number is rejected up front (before any DB work), so a
+  // leaked tunnel URL / Expo QR can't be used to log in with an arbitrary number.
+  // Empty allowlist = open (normal SMS / dev flow), so this has no effect in prod.
+  if (config.pilotOtpPhones.length > 0 && !config.pilotOtpPhones.includes(phone)) {
+    throw Object.assign(
+      new Error("This number isn't part of the pilot. Contact the team to be added."),
+      { status: 403 }
+    );
+  }
+
   // Per-phone abuse guards — protect the only per-event cost (SMS) and block
   // brute-force flooding. Cheap query on an indexed column.
   const recent = await query<{ last_at: string | null; hourly: string }>(
@@ -56,6 +67,12 @@ export async function createOtp(phone: string) {
 }
 
 export async function verifyOtp(phone: string, code: string) {
+  // FNF pilot lock (defense in depth): reject non-allowlisted numbers here too,
+  // so a code issued before a number was removed from the list can't be redeemed.
+  if (config.pilotOtpPhones.length > 0 && !config.pilotOtpPhones.includes(phone)) {
+    return false;
+  }
+
   // Find the latest unconsumed, unexpired OTP for this phone
   const candidate = await query<{ id: string; attempts: number }>(
     `select id, attempts from otp_codes

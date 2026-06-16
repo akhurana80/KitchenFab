@@ -18,8 +18,9 @@ export const config = {
   otpTtlSeconds: Number(process.env.OTP_TTL_SECONDS ?? 300),
   otpResendCooldownSeconds: Number(process.env.OTP_RESEND_COOLDOWN_SECONDS ?? 30),
   otpHourlyCap: Number(process.env.OTP_HOURLY_CAP ?? 5),
-  // FNF pilot: comma-separated phone numbers that skip the paid SMS provider
-  // and get the OTP in the response. Empty by default — no effect on real users.
+  // FNF pilot allowlist. When set, ONLY these numbers can log in (others are
+  // rejected) AND they get the OTP in the response instead of via a paid SMS
+  // provider. Empty by default — open login / normal SMS flow, no effect in prod.
   pilotOtpPhones: (process.env.PILOT_OTP_PHONES ?? "").split(",").map(p => p.trim()).filter(Boolean),
   paytm: {
     mid: process.env.PAYTM_MID ?? "",
