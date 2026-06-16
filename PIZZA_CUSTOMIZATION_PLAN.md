@@ -39,11 +39,13 @@ costs more on a larger size). Implemented:
 - `menu_item_options.max_qty` — per-option quantity cap (Zomato `maxSelectionsPerItem`).
 Crust/style/toppings remain option groups whose deltas may vary by size via the matrix.
 
-## Phase 2 — Backend API
-- CRUD: `POST/PATCH/DELETE /restaurants/:id/menu/:itemId/option-groups` and `.../options`.
-- Menu GET returns each item with nested `optionGroups[].options[]`.
-- **Order create validation + pricing**: validate selections against each group's min/max/required; recompute `price_paise` = base + Σ option deltas; persist chosen options into `order_items.modifiers`.
-- Extend the import endpoint so the onboarding script can seed groups/options per item.
+## Phase 2 — Backend API  ← DATA LAYER + CRUD DONE
+- ✅ `attachCustomization()` service ([backend/src/services/menu-customization.service.ts]) — batches variants + option groups + options + size-price matrix onto menu items.
+- ✅ Restaurant menu GET (`GET /restaurants/:id/menu`) now returns each item with nested `variants[]` and `optionGroups[].options[]` (options carry `pricesByVariant`). OG can render the selection UI from this.
+- ✅ Editor CRUD (restaurant/admin gated): create/delete variants, option groups, options; `PUT /restaurants/menu/options/:optionId/prices` sets the size-price matrix.
+- Combos: sub-choices are options with `price_delta_paise = 0` (free/included) or `> 0` (upsell) — priced sub-choices supported.
+- **Remaining (hardening): server-authoritative order repricing.** Today orders are client-priced (client sends `pricePaise` + `modifiers[]`, already stored). Recomputing/validating selections server-side against group rules is a cross-cutting change to all order flows — deferred as a follow-up; not blocking OG/KREW build.
+- TODO: extend the import endpoint so the onboarding script can seed groups/options/variants per item.
 
 ## Phase 3 — OG customer UI (RestaurantDetailScreen → item sheet)
 - Item detail sheet renders groups: radios (required single), checkboxes with max cap (optional multi), per-option price delta, veg dot, "Most Ordered" badge, optional option photo.

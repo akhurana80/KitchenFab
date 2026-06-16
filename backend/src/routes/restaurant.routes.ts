@@ -6,6 +6,7 @@ import { query } from "../db";
 import { emitOrderUpdate } from "../realtime";
 import { searchDelhiNcrRestaurants } from "../services/google-places.service";
 import { sendPushToUser } from "../services/push.service";
+import { attachCustomization } from "../services/menu-customization.service";
 
 export const restaurantRoutes = Router();
 
@@ -202,13 +203,121 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
        ORDER  BY mi.created_at DESC`,
       [req.params.restaurantId]
     );
-    res.json(result.rows);
+    res.json(await attachCustomization(result.rows as Array<{ id: string }>));
   } catch (error) {
     next(error);
   }
 });
 
 restaurantRoutes.use(requireAuth, requireRole("restaurant", "admin", "super_admin"));
+
+// ── Menu customization editor (variants, option groups, options, size prices) ──
+// All gated to restaurant/admin by the guard above.
+
+restaurantRoutes.post("/menu/:itemId/variants", async (req, res, next) => {
+  try {
+    const body = z.object({
+      name: z.string().min(1),
+      basePricePaise: z.number().int().nonnegative(),
+      isDefault: z.boolean().default(false),
+      isAvailable: z.boolean().default(true),
+      sortOrder: z.number().int().default(0)
+    }).parse(req.body);
+    const r = await query(
+      `insert into menu_item_variants (menu_item_id, name, base_price_paise, is_default, is_available, sort_order)
+       values ($1,$2,$3,$4,$5,$6) returning *`,
+      [req.params.itemId, body.name, body.basePricePaise, body.isDefault, body.isAvailable, body.sortOrder]
+    );
+    res.status(201).json(r.rows[0]);
+  } catch (error) { next(error); }
+});
+
+restaurantRoutes.delete("/menu/variants/:variantId", async (req, res, next) => {
+  try {
+    await query("delete from menu_item_variants where id = $1", [req.params.variantId]);
+    res.json({ ok: true });
+  } catch (error) { next(error); }
+});
+
+restaurantRoutes.post("/menu/:itemId/option-groups", async (req, res, next) => {
+  try {
+    const body = z.object({
+      name: z.string().min(1),
+      minSelect: z.number().int().nonnegative().default(0),
+      maxSelect: z.number().int().positive().default(1),
+      isRequired: z.boolean().default(false),
+      sortOrder: z.number().int().default(0)
+    }).parse(req.body);
+    if (body.minSelect > body.maxSelect) {
+      return res.status(400).json({ error: "minSelect cannot exceed maxSelect" });
+    }
+    const r = await query(
+      `insert into menu_item_option_groups (menu_item_id, name, min_select, max_select, is_required, sort_order)
+       values ($1,$2,$3,$4,$5,$6) returning *`,
+      [req.params.itemId, body.name, body.minSelect, body.maxSelect, body.isRequired, body.sortOrder]
+    );
+    res.status(201).json(r.rows[0]);
+  } catch (error) { next(error); }
+});
+
+restaurantRoutes.delete("/menu/option-groups/:groupId", async (req, res, next) => {
+  try {
+    await query("delete from menu_item_option_groups where id = $1", [req.params.groupId]);
+    res.json({ ok: true });
+  } catch (error) { next(error); }
+});
+
+restaurantRoutes.post("/menu/option-groups/:groupId/options", async (req, res, next) => {
+  try {
+    const body = z.object({
+      name: z.string().min(1),
+      priceDeltaPaise: z.number().int().default(0),
+      isVeg: z.boolean().nullable().default(null),
+      isDefault: z.boolean().default(false),
+      isMostOrdered: z.boolean().default(false),
+      photoUrl: z.string().url().nullable().default(null),
+      isAvailable: z.boolean().default(true),
+      maxQty: z.number().int().positive().default(1),
+      sortOrder: z.number().int().default(0)
+    }).parse(req.body);
+    const r = await query(
+      `insert into menu_item_options
+         (group_id, name, price_delta_paise, is_veg, is_default, is_most_ordered, photo_url, is_available, max_qty, sort_order)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
+      [req.params.groupId, body.name, body.priceDeltaPaise, body.isVeg, body.isDefault, body.isMostOrdered, body.photoUrl, body.isAvailable, body.maxQty, body.sortOrder]
+    );
+    res.status(201).json(r.rows[0]);
+  } catch (error) { next(error); }
+});
+
+restaurantRoutes.delete("/menu/options/:optionId", async (req, res, next) => {
+  try {
+    await query("delete from menu_item_options where id = $1", [req.params.optionId]);
+    res.json({ ok: true });
+  } catch (error) { next(error); }
+});
+
+// Set the size-dependent price matrix for one option (replaces existing rows).
+restaurantRoutes.put("/menu/options/:optionId/prices", async (req, res, next) => {
+  try {
+    const body = z.object({
+      prices: z.array(z.object({
+        variantId: z.string().uuid(),
+        priceDeltaPaise: z.number().int()
+      })).max(36)
+    }).parse(req.body);
+    await query("delete from menu_item_option_prices where option_id = $1", [req.params.optionId]);
+    for (const p of body.prices) {
+      await query(
+        `insert into menu_item_option_prices (option_id, variant_id, price_delta_paise)
+         values ($1,$2,$3)
+         on conflict (option_id, variant_id) do update set price_delta_paise = excluded.price_delta_paise`,
+        [req.params.optionId, p.variantId, p.priceDeltaPaise]
+      );
+    }
+    res.json({ ok: true, count: body.prices.length });
+  } catch (error) { next(error); }
+});
 
 restaurantRoutes.post("/", async (req, res, next) => {
   try {
