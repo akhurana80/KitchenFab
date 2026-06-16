@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
-import { useCart } from '../../context/CartContext';
+import { useCart, cartLineUnitPaise } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { errorFeedback, selectionTap, successFeedback } from '../../utils/haptics';
@@ -185,7 +185,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           deliveryLat: locationRef.current.lat,
           deliveryLng: locationRef.current.lng,
         } : {}),
-        items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise })),
+        items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise, modifiers: l.modifiers })),
         notes: notes.trim() || undefined,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
@@ -292,13 +292,20 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           <Card elevation="sm" style={styles.cardGap}>
             <Text style={styles.sectionLabel}>Your Order</Text>
             {items.map(line => (
-              <View key={line.menuItemId} style={styles.cartLine}>
+              <View key={line.lineKey} style={styles.cartLine}>
                 <View style={[styles.vegDot, { borderColor: line.isVeg ? colors.success : colors.error }]}>
                   <View style={[styles.vegInner, { backgroundColor: line.isVeg ? colors.success : colors.error }]} />
                 </View>
-                <Text style={styles.lineName} numberOfLines={1}>{line.name}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.lineName} numberOfLines={1}>{line.name}</Text>
+                  {(line.modifiers ?? []).length > 0 && (
+                    <Text style={styles.lineMods} numberOfLines={2}>
+                      {line.modifiers!.map(m => m.name).join(', ')}
+                    </Text>
+                  )}
+                </View>
                 <Text style={styles.lineQty}>×{line.quantity}</Text>
-                <Text style={styles.linePrice}>{formatCurrency(line.pricePaise * line.quantity)}</Text>
+                <Text style={styles.linePrice}>{formatCurrency(cartLineUnitPaise(line) * line.quantity)}</Text>
               </View>
             ))}
           </Card>
@@ -700,7 +707,8 @@ const styles = StyleSheet.create({
   cartLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   vegDot: { width: 14, height: 14, borderRadius: 3, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   vegInner: { width: 7, height: 7, borderRadius: 3.5 },
-  lineName: { flex: 1, color: colors.text, fontWeight: fontWeights.semibold, fontSize: 14 },
+  lineName: { color: colors.text, fontWeight: fontWeights.semibold, fontSize: 14 },
+  lineMods: { color: colors.textSub, fontSize: 12, marginTop: 2 },
   lineQty: { color: colors.textSub, fontSize: 13, fontWeight: fontWeights.semibold },
   linePrice: { color: colors.text, fontWeight: fontWeights.bold, fontSize: 14, minWidth: 56, textAlign: 'right' },
 

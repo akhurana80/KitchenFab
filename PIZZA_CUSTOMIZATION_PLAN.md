@@ -47,11 +47,13 @@ Crust/style/toppings remain option groups whose deltas may vary by size via the 
 - **Remaining (hardening): server-authoritative order repricing.** Today orders are client-priced (client sends `pricePaise` + `modifiers[]`, already stored). Recomputing/validating selections server-side against group rules is a cross-cutting change to all order flows — deferred as a follow-up; not blocking OG/KREW build.
 - TODO: extend the import endpoint so the onboarding script can seed groups/options/variants per item.
 
-## Phase 3 — OG customer UI (RestaurantDetailScreen → item sheet)
-- Item detail sheet renders groups: radios (required single), checkboxes with max cap (optional multi), per-option price delta, veg dot, "Most Ordered" badge, optional option photo.
-- Live total recompute; "Add item – ₹X" reflects selections.
-- Cooking-request box (100 char) + quick chips (No onion/garlic, No chilli, …).
-- Cart line carries selected options → sent as `modifiers`.
+## Phase 3 — OG customer UI  ← DONE
+- ✅ `ItemCustomizationSheet` ([apps/mobile-customer/src/components/ItemCustomizationSheet.tsx]) — size variant selector, required single-select (radios), optional multi-select with cap (checkboxes), size-aware live price, veg dots, "Most Ordered" badge, cooking-request box + quick chips, qty stepper.
+- ✅ RestaurantDetailScreen opens the sheet for items with variants/optionGroups; flat items keep the simple stepper.
+- ✅ CartContext: lines carry `modifiers[]` + composite `lineKey` (different customizations = separate lines; identical stack). `cartLineUnitPaise` helper.
+- ✅ Checkout sends `modifiers` to the backend (which sums deltas onto base); dine-in select-food folds deltas into unit price. Cart shows modifier summary per line.
+- ✅ Demo seeded: "Golden Corn Pizza (Demo)" on Chik Chow — 3 sizes, Crust (req), Extra Toppings (size-priced), Add-on dips.
+- Typechecks clean; 22/22 cart unit tests pass.
 
 ## Phase 4 — KREW restaurant menu editor
 - Per item: add/edit/reorder option groups (name, required, min/max) and options (name, +price, veg, most-ordered, photo via R2, availability).

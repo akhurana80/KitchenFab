@@ -94,7 +94,7 @@ class ApiClient {
     deliveryAddress?: string;
     deliveryLat?: number;
     deliveryLng?: number;
-    items?: Array<{ name: string; quantity: number; pricePaise: number }>;
+    items?: Array<{ name: string; quantity: number; pricePaise: number; modifiers?: Array<{ name: string; pricePaise: number }> }>;
     notes?: string;
     couponCode?: string; idempotencyKey?: string;
   }) {
@@ -230,7 +230,41 @@ export type OrderTypeSupport = {
   supports_quick_dine_in?: boolean;
 };
 
+export type MenuOptionApi = {
+  id: string;
+  name: string;
+  priceDeltaPaise: number;
+  isVeg: boolean | null;
+  isDefault: boolean;
+  isMostOrdered: boolean;
+  photoUrl: string | null;
+  isAvailable: boolean;
+  maxQty: number;
+  sortOrder: number;
+  pricesByVariant: Record<string, number>;
+};
+
+export type MenuOptionGroupApi = {
+  id: string;
+  name: string;
+  minSelect: number;
+  maxSelect: number;
+  isRequired: boolean;
+  sortOrder: number;
+  options: MenuOptionApi[];
+};
+
+export type MenuVariantApi = {
+  id: string;
+  name: string;
+  basePricePaise: number;
+  isDefault: boolean;
+  isAvailable: boolean;
+  sortOrder: number;
+};
+
 export type MenuItem = OrderTypeSupport & {
+  id?: string;
   menu_item_id: string;
   menu_item_name: string;
   description?: string;
@@ -243,6 +277,8 @@ export type MenuItem = OrderTypeSupport & {
   restaurant_name: string;
   restaurant_address: string;
   distance_km?: number;
+  variants?: MenuVariantApi[];
+  optionGroups?: MenuOptionGroupApi[];
 };
 
 export type TrendingRestaurant = OrderTypeSupport & {

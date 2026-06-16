@@ -45,7 +45,7 @@ const REST_A = { restaurantId: 'rest-a', restaurantName: 'Burger Palace' };
 const REST_B = { restaurantId: 'rest-b', restaurantName: 'Pizza Hub' };
 
 function item(id: string, name: string, price: number, rest = REST_A): Omit<CartLine, 'quantity'> {
-  return { menuItemId: id, name, pricePaise: price, ...rest };
+  return { menuItemId: id, lineKey: id, name, pricePaise: price, ...rest };
 }
 
 // ── totalItems ────────────────────────────────────────────────────────────────

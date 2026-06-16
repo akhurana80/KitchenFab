@@ -5,16 +5,29 @@ import { lightImpact } from '../utils/haptics';
 
 const CART_KEY = 'amber_cart_v1';
 
+export type CartModifier = { name: string; pricePaise: number };
+
 export type CartLine = {
   menuItemId: string;
+  lineKey: string;          // unique per (item + chosen options); == menuItemId for simple items
   name: string;
-  pricePaise: number;
+  pricePaise: number;       // unit price incl. base variant; modifiers add on top
   quantity: number;
   restaurantId: string;
   restaurantName: string;
   isVeg?: boolean;
   photoUrl?: string;
+  modifiers?: CartModifier[];
 };
+
+export function cartLineUnitPaise(line: Pick<CartLine, 'pricePaise' | 'modifiers'>) {
+  return line.pricePaise + (line.modifiers ?? []).reduce((s, m) => s + m.pricePaise, 0);
+}
+
+function computeLineKey(menuItemId: string, modifiers?: CartModifier[]) {
+  if (!modifiers || modifiers.length === 0) return menuItemId;
+  return menuItemId + '|' + modifiers.map(m => m.name).sort().join(',');
+}
 
 export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
 
@@ -34,8 +47,9 @@ type CartState = {
   setOrderMode: (mode: OrderMode) => void;
   restaurantSupports: OrderTypeAvailability | null;
   setRestaurantSupports: (support: OrderTypeAvailability | null) => void;
-  addItem: (item: Omit<CartLine, 'quantity'>) => void;
-  removeItem: (menuItemId: string) => void;
+  addItem: (item: Omit<CartLine, 'quantity' | 'lineKey'>) => void;
+  addCustomLine: (line: Omit<CartLine, 'quantity' | 'lineKey'> & { modifiers?: CartModifier[] }) => void;
+  removeItem: (key: string) => void;
   getQty: (menuItemId: string) => number;
   applyCouponCode: (code: string) => void;
   clearCouponCode: () => void;
@@ -75,51 +89,52 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const restaurantName = items[0]?.restaurantName ?? '';
 
   const totalItems = useMemo(() => items.reduce((s, l) => s + l.quantity, 0), [items]);
-  const totalPaise = useMemo(() => items.reduce((s, l) => s + l.pricePaise * l.quantity, 0), [items]);
+  const totalPaise = useMemo(() => items.reduce((s, l) => s + cartLineUnitPaise(l) * l.quantity, 0), [items]);
 
-  const addItem = useCallback((item: Omit<CartLine, 'quantity'>) => {
+  // Core add: keys by lineKey so different customizations are separate lines and
+  // identical ones stack. Used by both addItem (simple) and addCustomLine.
+  const addLine = useCallback((input: Omit<CartLine, 'quantity' | 'lineKey'>) => {
     const current = itemsRef.current;
+    const line: Omit<CartLine, 'quantity'> = { ...input, lineKey: computeLineKey(input.menuItemId, input.modifiers) };
 
-    if (current.length > 0 && current[0].restaurantId !== item.restaurantId) {
+    if (current.length > 0 && current[0].restaurantId !== line.restaurantId) {
       Alert.alert(
         'Start new cart?',
-        `Your cart has items from ${current[0].restaurantName}. Adding from ${item.restaurantName} will clear your current cart.`,
+        `Your cart has items from ${current[0].restaurantName}. Adding from ${line.restaurantName} will clear your current cart.`,
         [
           { text: 'Cancel', style: 'cancel' },
-          {
-            text: 'Clear & Add',
-            style: 'destructive',
-            onPress: () => {
-              setItems([{ ...item, quantity: 1 }]);
-              lightImpact();
-            },
-          },
+          { text: 'Clear & Add', style: 'destructive', onPress: () => { setItems([{ ...line, quantity: 1 }]); lightImpact(); } },
         ]
       );
       return;
     }
 
     setItems(prev => {
-      const existing = prev.find(l => l.menuItemId === item.menuItemId);
+      const existing = prev.find(l => l.lineKey === line.lineKey);
       if (existing) {
-        return prev.map(l => l.menuItemId === item.menuItemId ? { ...l, quantity: l.quantity + 1 } : l);
+        return prev.map(l => l.lineKey === line.lineKey ? { ...l, quantity: l.quantity + 1 } : l);
       }
-      return [...prev, { ...item, quantity: 1 }];
+      return [...prev, { ...line, quantity: 1 }];
     });
     lightImpact();
   }, []);
 
-  const removeItem = useCallback((menuItemId: string) => {
+  const addItem = useCallback((item: Omit<CartLine, 'quantity' | 'lineKey'>) => addLine(item), [addLine]);
+  const addCustomLine = useCallback((line: Omit<CartLine, 'quantity' | 'lineKey'>) => addLine(line), [addLine]);
+
+  // Accepts a lineKey (preferred) or a bare menuItemId (simple items, lineKey == menuItemId).
+  const removeItem = useCallback((key: string) => {
     setItems(prev => {
-      const line = prev.find(l => l.menuItemId === menuItemId);
+      const line = prev.find(l => l.lineKey === key) ?? prev.find(l => l.menuItemId === key);
       if (!line) return prev;
-      if (line.quantity <= 1) return prev.filter(l => l.menuItemId !== menuItemId);
-      return prev.map(l => l.menuItemId === menuItemId ? { ...l, quantity: l.quantity - 1 } : l);
+      if (line.quantity <= 1) return prev.filter(l => l.lineKey !== line.lineKey);
+      return prev.map(l => l.lineKey === line.lineKey ? { ...l, quantity: l.quantity - 1 } : l);
     });
   }, []);
 
+  // Total quantity across all lines (customizations) of a menu item.
   const getQty = useCallback((menuItemId: string) => {
-    return items.find(l => l.menuItemId === menuItemId)?.quantity ?? 0;
+    return items.filter(l => l.menuItemId === menuItemId).reduce((s, l) => s + l.quantity, 0);
   }, [items]);
 
   const applyCouponCode = useCallback((code: string) => setAppliedCoupon(code), []);
@@ -132,7 +147,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       totalItems, totalPaise, appliedCoupon,
       orderMode, setOrderMode,
       restaurantSupports, setRestaurantSupports,
-      addItem, removeItem, getQty,
+      addItem, addCustomLine, removeItem, getQty,
       applyCouponCode, clearCouponCode, clear,
     }}>
       {children}

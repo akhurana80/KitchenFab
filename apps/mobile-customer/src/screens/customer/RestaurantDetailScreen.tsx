@@ -6,8 +6,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
 import { useAuth } from '../../context/AuthContext';
-import { useCart, OrderMode, OrderTypeAvailability } from '../../context/CartContext';
+import { useCart, OrderMode, OrderTypeAvailability, cartLineUnitPaise } from '../../context/CartContext';
 import { CartBar } from '../../components/CartBar';
+import { ItemCustomizationSheet } from '../../components/ItemCustomizationSheet';
 import { MenuItemSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
@@ -43,6 +44,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const [error, setError] = useState<string | null>(null);
   const [submittingFood, setSubmittingFood] = useState(false);
   const [vegFilter, setVegFilter] = useState<'all' | 'veg' | 'non_veg'>('all');
+  const [customizeItem, setCustomizeItem] = useState<MenuItem | null>(null);
 
   useEffect(() => {
     SecureStore.getItemAsync('amber_veg_filter').then(v => {
@@ -140,6 +142,10 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       });
       return;
     }
+    if ((item.variants?.length ?? 0) > 0 || (item.optionGroups?.length ?? 0) > 0) {
+      setCustomizeItem(item);
+      return;
+    }
     addItem({
       menuItemId: item.menu_item_id,
       name: item.menu_item_name,
@@ -158,7 +164,8 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       const orderItems = cartItems.map(c => ({
         name: c.name,
         quantity: c.quantity,
-        pricePaise: c.pricePaise,
+        // select-food has no modifiers field, so fold option deltas into the unit price.
+        pricePaise: cartLineUnitPaise(c),
       }));
       await api.selectDineInFood(editOrderId, orderItems);
       showToast({ message: 'Food selection confirmed!', type: 'success' });
@@ -300,7 +307,11 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                   </View>
                 </View>
 
-                {qty > 0 ? (
+                {((item.variants?.length ?? 0) > 0 || (item.optionGroups?.length ?? 0) > 0) ? (
+                  <PressableScale style={styles.addBtn} scaleTo={0.92} haptic onPress={() => handleAdd(item)}>
+                    <Text style={styles.addBtnText}>{qty > 0 ? `ADD · ${qty}` : 'ADD +'}</Text>
+                  </PressableScale>
+                ) : qty > 0 ? (
                   <View style={styles.qtyCtrl}>
                     <PressableScale style={styles.qtyBtn} scaleTo={0.9} haptic onPress={() => removeItem(item.menu_item_id)}>
                       <Text style={styles.qtyBtnText}>−</Text>
@@ -364,6 +375,12 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       ) : (
         <CartBar onPress={() => navigation.navigate('Checkout')} />
       )}
+
+      <ItemCustomizationSheet
+        visible={!!customizeItem}
+        item={customizeItem}
+        onClose={() => setCustomizeItem(null)}
+      />
     </View>
   );
 }
