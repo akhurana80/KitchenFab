@@ -91,7 +91,17 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       const existing = map.get(cuisine) ?? [];
       map.set(cuisine, [...existing, item]);
     }
-    return Array.from(map.entries()).map(([title, data]) => ({ title, data }));
+    // Mains first; push sides/beverages/desserts to the bottom.
+    const rank = (title: string) => {
+      const t = title.toLowerCase();
+      if (t.includes('beverage') || t.includes('drink')) return 94;
+      if (t.includes('dessert') || t.includes('sweet')) return 92;
+      if (t.includes('side') || t.includes('add')) return 90;
+      return 10;
+    };
+    return Array.from(map.entries())
+      .map(([title, data]) => ({ title, data }))
+      .sort((a, b) => rank(a.title) - rank(b.title));
   }, [filteredItems]);
 
   // Which order types this restaurant offers. Flags ride on every menu row;
