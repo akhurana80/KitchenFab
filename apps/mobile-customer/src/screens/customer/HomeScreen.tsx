@@ -13,6 +13,7 @@ import { useCart } from '../../context/CartContext';
 import { OfferBannerSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
 import { OfferBanners as SharedOfferBanners, OfferModal as SharedOfferModal } from '../../components/OfferBanners';
 import { CartPreviewSheet } from '../../components/CartPreviewSheet';
+import { FilterSheet, DishFilters, EMPTY_FILTERS, activeFilterCount, priceBucketToRange } from '../../components/FilterSheet';
 import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
 import { FadeSlideIn, FoodImage, PressableScale } from '../../components/ui';
@@ -117,6 +118,9 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [selectedCuisine, setSelectedCuisine] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<TrendingRestaurant[]>([]);
   const [searching, setSearching] = useState(false);
+  const [filters, setFilters] = useState<DishFilters>(EMPTY_FILTERS);
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const filterCount = activeFilterCount(filters);
   const [lat, setLat] = useState(28.6139);
   const [lng, setLng] = useState(77.209);
   const [hasLocation, setHasLocation] = useState(false);
@@ -140,11 +144,19 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   // When query is cleared fall back to the trending list
   useEffect(() => {
     if (searchTimer.current) clearTimeout(searchTimer.current);
-    if (!query.trim()) { setSearchResults([]); return; }
+    if (!query.trim() && filterCount === 0) { setSearchResults([]); return; }
     searchTimer.current = setTimeout(async () => {
       setSearching(true);
       try {
-        const items = await api.searchRestaurants({ q: query, lat, lng, sort: 'distance' });
+        const items = await api.searchRestaurants({
+          q: query || undefined, lat, lng, sort: 'distance',
+          ...priceBucketToRange(filters.priceBucket),
+          dietary: filters.dietary || undefined,
+          size: filters.size || undefined,
+          crust: filters.crust || undefined,
+          style: filters.style || undefined,
+          toppings: filters.toppings.length ? filters.toppings.join(',') : undefined,
+        });
         const seen = new Set<string>();
         const restaurants: TrendingRestaurant[] = [];
         for (const item of items) {
@@ -166,15 +178,15 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
       } catch { /* silently ignore */ }
       finally { setSearching(false); }
     }, 350);
-  }, [query, lat, lng]);
+  }, [query, lat, lng, filters, filterCount]);
 
   const filtered = useMemo(() => {
-    const base = query.trim() ? searchResults : trending;
+    const base = (query.trim() || filterCount > 0) ? searchResults : trending;
     if (!selectedCuisine) return base;
     return base.filter(r =>
       r.cuisine_type?.toLowerCase().includes(selectedCuisine.toLowerCase()) ?? false
     );
-  }, [trending, searchResults, query, selectedCuisine]);
+  }, [trending, searchResults, query, selectedCuisine, filterCount]);
 
   // Microzone summary — only when we have real device coords
   const zone = useMemo(() => {
@@ -439,6 +451,10 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               <Text style={{ color: colors.textMuted, fontSize: 18 }}>✕</Text>
             </Pressable>
           )}
+          <Pressable onPress={() => setFilterSheetVisible(true)} hitSlop={8} style={styles.filterBtn}>
+            <Ionicons name="options-outline" size={18} color={filterCount > 0 ? '#fff' : colors.text} />
+            {filterCount > 0 && <Text style={styles.filterBadge}>{filterCount}</Text>}
+          </Pressable>
         </View>
 
         {/* Cuisine category pills */}
@@ -550,6 +566,13 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         visible={cartSheetVisible}
         onClose={() => setCartSheetVisible(false)}
         onCheckout={() => navigation.navigate('Checkout')}
+      />
+
+      <FilterSheet
+        visible={filterSheetVisible}
+        initial={filters}
+        onApply={setFilters}
+        onClose={() => setFilterSheetVisible(false)}
       />
 
       {/* Pickup info modal — shown on first pickup tap from home */}
@@ -955,6 +978,13 @@ const styles = StyleSheet.create({
   quickDineInActive: { color: colors.primaryDark },
   quickDineInSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
 
+  filterBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 3,
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.md,
+  },
+  filterBadge: {
+    color: colors.primary, fontSize: 12, fontWeight: '700',
+  },
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -62,9 +62,12 @@ Crust/style/toppings remain option groups whose deltas may vary by size via the 
 - Typechecks + production build pass.
 - Refinement (Phase 4.1): per-size option price *editing* UI (the size-price matrix). The schema + API (`setOptionPrices`) + OG rendering already support it; the editor currently sets a flat per-option price. Matrix editing UI to follow.
 
-## Phase 5 — Filter & sort sheet (OG)
-- Filter by: Dish Price buckets, Dietary (Veg/Jain/Vegan/Healthy/Non-Veg), Size, Crust, Style, Toppings (with images), Cheese.
-- Backed by the `menu_items` attribute columns from Phase 1 + a filter query param on menu GET.
+## Phase 5 — Filter & sort sheet (OG)  ← DONE
+- ✅ `FilterSheet` ([apps/mobile-customer/src/components/FilterSheet.tsx]) — Dish Price buckets, Dietary (Veg/Jain/Vegan/Healthy/Non-Veg), Size, Crust, Style, Toppings (multi). Chip-based; "Clear All" / "Show results".
+- ✅ HomeScreen: "Filters" button (with active-count badge) opens the sheet; search fires on query OR active filters; results reflect the facets.
+- ✅ Backend `/restaurants/search` extended (additive): `minPricePaise`, `dietary` (matches `menu_items.dietary[]`), `size`, `crust`, `style`, `toppings` (csv → array overlap). SQL validated.
+- ✅ OG `searchRestaurants` API passes the new params.
+- Facet values are a fixed list matching the screenshots; facet *images* (competitor shows thumbnails) are omitted for v1.
 
 ---
 

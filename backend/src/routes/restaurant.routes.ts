@@ -36,10 +36,19 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
       diet: z.enum(["all", "veg", "non_veg"]).default("all"),
       minRating: z.coerce.number().min(0).max(5).optional(),
       maxPricePaise: z.coerce.number().int().positive().optional(),
+      minPricePaise: z.coerce.number().int().nonnegative().optional(),
+      dietary: z.string().optional(),   // jain | vegan | healthy | veg | non_veg (matches menu_items.dietary[])
+      size: z.string().optional(),
+      crust: z.string().optional(),
+      style: z.string().optional(),
+      toppings: z.string().optional(),  // csv -> overlap match against menu_items.toppings[]
       lat: z.coerce.number().optional(),
       lng: z.coerce.number().optional(),
       sort: z.enum(["rating_desc", "distance", "price_asc", "price_desc"]).default("distance")
     }).parse(req.query);
+    const toppingsArr = filters.toppings
+      ? filters.toppings.split(",").map(t => t.trim()).filter(Boolean)
+      : null;
 
     const orderBy = {
       rating_desc: "coalesce(mi.rating, 0) desc, coalesce(r.cuisine_type, mi.cuisine_type, '') asc, mi.price_paise asc",
@@ -79,6 +88,12 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
          and ($3::text = 'all' or ($3::text = 'veg' and mi.is_veg is true) or ($3::text = 'non_veg' and mi.is_veg is false))
          and ($4::numeric is null or coalesce(mi.rating, 0) >= $4::numeric)
          and ($5::integer is null or mi.price_paise <= $5::integer)
+         and ($8::integer is null or mi.price_paise >= $8::integer)
+         and ($9::text is null or $9 = any(mi.dietary))
+         and ($10::text is null or lower(mi.size_label) = lower($10))
+         and ($11::text is null or lower(mi.crust) = lower($11))
+         and ($12::text is null or lower(mi.style) = lower($12))
+         and ($13::text[] is null or mi.toppings && $13::text[])
        order by ${orderBy}
        limit 100`,
       [
@@ -88,7 +103,13 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
         filters.minRating ?? null,
         filters.maxPricePaise ?? null,
         filters.lat ?? null,
-        filters.lng ?? null
+        filters.lng ?? null,
+        filters.minPricePaise ?? null,
+        filters.dietary || null,
+        filters.size || null,
+        filters.crust || null,
+        filters.style || null,
+        toppingsArr
       ]
     );
 

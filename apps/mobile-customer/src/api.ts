@@ -61,6 +61,8 @@ class ApiClient {
   searchRestaurants(params: {
     q?: string; cuisine?: string; diet?: string;
     minRating?: number; sort?: string; lat?: number; lng?: number;
+    minPricePaise?: number; maxPricePaise?: number;
+    dietary?: string; size?: string; crust?: string; style?: string; toppings?: string;
   }) {
     const qs = new URLSearchParams();
     if (params.q) qs.set('q', params.q);
@@ -70,6 +72,13 @@ class ApiClient {
     if (params.sort) qs.set('sort', params.sort);
     if (params.lat != null) qs.set('lat', String(params.lat));
     if (params.lng != null) qs.set('lng', String(params.lng));
+    if (params.minPricePaise != null) qs.set('minPricePaise', String(params.minPricePaise));
+    if (params.maxPricePaise != null) qs.set('maxPricePaise', String(params.maxPricePaise));
+    if (params.dietary) qs.set('dietary', params.dietary);
+    if (params.size) qs.set('size', params.size);
+    if (params.crust) qs.set('crust', params.crust);
+    if (params.style) qs.set('style', params.style);
+    if (params.toppings) qs.set('toppings', params.toppings);
     return this.get<MenuItem[]>(`/api/v1/restaurants/search?${qs}`);
   }
   getRestaurantMenu(restaurantId: string) {
