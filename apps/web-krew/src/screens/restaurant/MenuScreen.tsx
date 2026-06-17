@@ -1007,17 +1007,7 @@ function CustomizationModal({ item, token, onClose, onChanged, onError }: {
                 {/* options */}
                 <div className="space-y-1.5 mb-2">
                   {g.options.map(o => (
-                    <div key={o.id} className="flex items-center justify-between bg-card rounded-lg px-3 py-1.5">
-                      <span className="flex items-center gap-2 text-sm text-text">
-                        <VegDot isVeg={o.isVeg} />
-                        {o.name}
-                        {o.isMostOrdered && <span className="text-[10px] font-bold text-primary">Most Ordered</span>}
-                      </span>
-                      <span className="flex items-center gap-3">
-                        <span className="text-xs tabular-nums text-sub">{o.priceDeltaPaise > 0 ? `+₹${Math.round(o.priceDeltaPaise / 100)}` : 'Free'}</span>
-                        <button onClick={() => run(() => api.deleteOption(token, o.id))} className="text-primary"><Trash size={12} /></button>
-                      </span>
-                    </div>
+                    <OptionRow key={o.id} option={o} variants={variants} token={token} busy={busy} run={run} onError={onError} />
                   ))}
                 </div>
                 {/* add option */}
@@ -1052,6 +1042,72 @@ function CustomizationModal({ item, token, onClose, onChanged, onError }: {
           <button onClick={onClose} className="btn-primary w-full">Done</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+function OptionRow({ option, variants, token, busy, run, onError }: {
+  option: MenuOption;
+  variants: Variant[];
+  token: string;
+  busy: boolean;
+  run: (fn: () => Promise<unknown>) => void;
+  onError: (msg: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [prices, setPrices] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const init: Record<string, string> = {};
+    for (const v of variants) {
+      const p = option.pricesByVariant[v.id] ?? option.priceDeltaPaise;
+      init[v.id] = String(Math.round(p / 100));
+    }
+    setPrices(init);
+  }, [option, variants]);
+
+  const bySize = variants.length > 0 && Object.keys(option.pricesByVariant).length > 0;
+
+  return (
+    <div className="bg-card rounded-lg px-3 py-1.5">
+      <div className="flex items-center justify-between">
+        <span className="flex items-center gap-2 text-sm text-text">
+          <VegDot isVeg={option.isVeg} />
+          {option.name}
+          {option.isMostOrdered && <span className="text-[10px] font-bold text-primary">Most Ordered</span>}
+        </span>
+        <span className="flex items-center gap-3">
+          <span className="text-xs tabular-nums text-sub">
+            {bySize ? 'by size' : option.priceDeltaPaise > 0 ? `+₹${Math.round(option.priceDeltaPaise / 100)}` : 'Free'}
+          </span>
+          {variants.length > 0 && (
+            <button onClick={() => setOpen(o => !o)} className="text-xs text-info font-semibold">{open ? 'Hide' : 'Size ₹'}</button>
+          )}
+          <button onClick={() => run(() => api.deleteOption(token, option.id))} className="text-primary"><Trash size={12} /></button>
+        </span>
+      </div>
+      {variants.length > 0 && open && (
+        <div className="mt-2 flex flex-wrap items-end gap-2 border-t border-border pt-2">
+          {variants.map(v => (
+            <label key={v.id} className="text-[11px] text-sub flex flex-col">
+              {v.name}
+              <input
+                className="input w-16 !py-1" type="number" min="0"
+                value={prices[v.id] ?? ''}
+                onChange={e => setPrices(prev => ({ ...prev, [v.id]: e.target.value }))}
+              />
+            </label>
+          ))}
+          <button
+            className="btn-secondary btn-sm"
+            disabled={busy}
+            onClick={() => run(() => api.setOptionPrices(
+              token, option.id,
+              variants.map(v => ({ variantId: v.id, priceDeltaPaise: rupeesToPaise(prices[v.id] || '0') ?? 0 }))
+            ))}
+          >Save sizes</button>
+        </div>
+      )}
     </div>
   );
 }
