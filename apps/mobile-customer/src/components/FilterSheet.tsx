@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Animated, Dimensions, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fontWeights, radius, shadows, spacing, typography } from '../theme';
 import { PressableScale } from './ui';
@@ -144,7 +144,7 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   title: { ...typography.xl, fontWeight: fontWeights.bold, color: colors.text },
   clear: { ...typography.sm, color: colors.primary, fontWeight: fontWeights.bold },
-  body: { paddingHorizontal: spacing.lg },
+  body: { paddingHorizontal: spacing.lg, maxHeight: Math.round(Dimensions.get('window').height * 0.62) },
   section: { ...typography.base, fontWeight: fontWeights.bold, color: colors.text, marginTop: spacing.md, marginBottom: spacing.xs },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: { paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: colors.border },

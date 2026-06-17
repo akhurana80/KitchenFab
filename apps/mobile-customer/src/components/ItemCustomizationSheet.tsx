@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Animated, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Animated, Dimensions, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MenuItem, MenuOptionApi, MenuOptionGroupApi } from '../api';
@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.xl, flex: 1, marginRight: spacing.sm },
   closeBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-  body: { paddingHorizontal: spacing.lg },
+  body: { paddingHorizontal: spacing.lg, maxHeight: Math.round(Dimensions.get('window').height * 0.62) },
   group: { paddingVertical: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   groupTitle: { ...typography.base, fontWeight: fontWeights.bold },
   groupSub: { ...typography.sm, color: colors.textMuted, marginBottom: spacing.xs },
