@@ -11,6 +11,17 @@ import {
   Store, Search, UtensilsCrossed, Plus, Pencil, Trash, X, Download, Spinner,
 } from '../../components/icons';
 
+type Variant = { id: string; name: string; basePricePaise: number; isDefault: boolean; isAvailable: boolean; sortOrder: number };
+type MenuOption = {
+  id: string; name: string; priceDeltaPaise: number; isVeg: boolean | null;
+  isMostOrdered: boolean; maxQty: number; sortOrder: number;
+  pricesByVariant: Record<string, number>;
+};
+type OptionGroup = {
+  id: string; name: string; minSelect: number; maxSelect: number;
+  isRequired: boolean; sortOrder: number; options: MenuOption[];
+};
+
 type MenuItem = {
   id: string;
   name: string;
@@ -20,6 +31,8 @@ type MenuItem = {
   is_available: boolean;
   cuisine_type?: string | null;
   photo_url?: string | null;
+  variants?: Variant[];
+  optionGroups?: OptionGroup[];
 };
 
 type Restaurant = {
@@ -74,6 +87,13 @@ export default function MenuScreen() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MenuItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [customizeId, setCustomizeId] = useState<string | null>(null);
+
+  async function reloadMenu() {
+    if (!token || !restaurant) return;
+    const fresh = await api.getRestaurantMenu(token, restaurant.id);
+    setItems((fresh as MenuItem[]) ?? []);
+  }
 
   // ── Load restaurant first, then menu ──────────────────────────────────────
   useEffect(() => {
@@ -468,6 +488,7 @@ export default function MenuScreen() {
               onToggle={() => toggleAvailability(item)}
               onEdit={() => openEdit(item)}
               onDelete={() => setDeleteTarget(item)}
+              onCustomize={() => setCustomizeId(item.id)}
             />
           ))}
         </div>
@@ -499,6 +520,17 @@ export default function MenuScreen() {
         onConfirm={() => deleteTarget && handleDelete(deleteTarget)}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      {/* ── Customization editor ── */}
+      {customizeId && token && (
+        <CustomizationModal
+          item={items.find(i => i.id === customizeId) ?? null}
+          token={token}
+          onClose={() => setCustomizeId(null)}
+          onChanged={reloadMenu}
+          onError={(msg) => show(msg, 'error')}
+        />
+      )}
     </div>
   );
 }
@@ -511,6 +543,7 @@ type CardProps = {
   onToggle: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onCustomize: () => void;
 };
 
 function VegDot({ isVeg }: { isVeg: boolean | null }) {
@@ -569,11 +602,19 @@ function ToggleSwitch({ on, disabled, onToggle, label }: {
   );
 }
 
-function MenuItemCard({ item, toggling, onToggle, onEdit, onDelete }: CardProps) {
+function MenuItemCard({ item, toggling, onToggle, onEdit, onDelete, onCustomize }: CardProps) {
+  const customCount = (item.variants?.length ?? 0) + (item.optionGroups?.length ?? 0);
   return (
     <div className="relative card card-hover p-4 group">
       {/* Hover action buttons — revealed via group-hover */}
       <div className="absolute top-3 right-3 flex gap-1.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity z-10">
+        <button
+          onClick={e => { e.stopPropagation(); onCustomize(); }}
+          className="flex items-center gap-1 px-2.5 py-1.5 bg-success/15 text-success text-xs font-semibold rounded-lg hover:bg-success/30 transition-all"
+        >
+          <UtensilsCrossed size={12} />
+          {customCount > 0 ? `Customize · ${customCount}` : 'Customize'}
+        </button>
         <button
           onClick={e => { e.stopPropagation(); onEdit(); }}
           className="flex items-center gap-1 px-2.5 py-1.5 bg-info/15 text-info text-xs font-semibold rounded-lg hover:bg-info/30 transition-all"
@@ -865,6 +906,150 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose, onUploadP
               </>
             ) : 'Save'}
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Customization editor (variants, option groups, options, size prices) ───────
+
+function rupeesToPaise(v: string): number | null {
+  const n = parseFloat(v);
+  if (isNaN(n) || n < 0) return null;
+  return Math.round(n * 100);
+}
+
+function CustomizationModal({ item, token, onClose, onChanged, onError }: {
+  item: MenuItem | null;
+  token: string;
+  onClose: () => void;
+  onChanged: () => Promise<void>;
+  onError: (msg: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  // add-variant form
+  const [vName, setVName] = useState('');
+  const [vPrice, setVPrice] = useState('');
+  // add-group form
+  const [gName, setGName] = useState('');
+  const [gReq, setGReq] = useState(false);
+  const [gMax, setGMax] = useState('1');
+  // add-option forms keyed by groupId
+  const [optDraft, setOptDraft] = useState<Record<string, { name: string; price: string; veg: boolean; most: boolean }>>({});
+
+  if (!item) return null;
+  const variants = item.variants ?? [];
+  const groups = [...(item.optionGroups ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+
+  async function run(fn: () => Promise<unknown>) {
+    if (busy) return;
+    setBusy(true);
+    try { await fn(); await onChanged(); }
+    catch (e) { onError(e instanceof Error ? e.message : 'Action failed'); }
+    finally { setBusy(false); }
+  }
+
+  function draft(gid: string) {
+    return optDraft[gid] ?? { name: '', price: '', veg: true, most: false };
+  }
+  function setDraft(gid: string, patch: Partial<{ name: string; price: string; veg: boolean; most: boolean }>) {
+    setOptDraft(prev => ({ ...prev, [gid]: { ...draft(gid), ...patch } }));
+  }
+
+  return (
+    <div role="dialog" aria-modal="true" className="modal-overlay flex items-center justify-center p-4" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="modal-panel w-full max-w-lg flex flex-col max-h-[90vh]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border flex-shrink-0">
+          <h2 className="text-base font-black text-text">Customize · {item.name}</h2>
+          <button onClick={onClose} aria-label="Close" className="btn-ghost btn-sm !min-h-[32px] !px-2 rounded-lg"><X size={18} /></button>
+        </div>
+
+        <div className="px-6 py-5 space-y-6 overflow-y-auto flex-1">
+          {/* Sizes */}
+          <section>
+            <h3 className="text-xs font-semibold text-sub uppercase tracking-wider mb-2">Sizes (variants)</h3>
+            {variants.length === 0 && <p className="text-xs text-muted mb-2">No sizes. Add sizes if this item has size-based pricing (e.g. pizza).</p>}
+            <div className="space-y-1.5 mb-2">
+              {variants.map(v => (
+                <div key={v.id} className="flex items-center justify-between bg-card rounded-lg px-3 py-2">
+                  <span className="text-sm text-text">{v.name}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="text-sm tabular-nums text-sub">₹{Math.round(v.basePricePaise / 100)}</span>
+                    <button onClick={() => run(() => api.deleteVariant(token, v.id))} className="text-primary"><Trash size={13} /></button>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input className="input flex-1" placeholder="Size (e.g. Medium)" value={vName} onChange={e => setVName(e.target.value)} />
+              <input className="input w-24" type="number" min="0" placeholder="₹ base" value={vPrice} onChange={e => setVPrice(e.target.value)} />
+              <button className="btn-secondary" disabled={busy} onClick={() => {
+                const p = rupeesToPaise(vPrice);
+                if (!vName.trim() || p === null) { onError('Enter size name and base price'); return; }
+                run(() => api.addVariant(token, item.id, { name: vName.trim(), basePricePaise: p, isDefault: variants.length === 0 })).then(() => { setVName(''); setVPrice(''); });
+              }}><Plus size={14} /></button>
+            </div>
+          </section>
+
+          {/* Option groups */}
+          <section>
+            <h3 className="text-xs font-semibold text-sub uppercase tracking-wider mb-2">Option groups</h3>
+            {groups.map(g => (
+              <div key={g.id} className="border border-border rounded-lg p-3 mb-3">
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <span className="text-sm font-semibold text-text">{g.name}</span>
+                    <span className="text-xs text-muted ml-2">{g.isRequired ? 'Required · ' : ''}{g.maxSelect === 1 ? 'select 1' : `up to ${g.maxSelect}`}</span>
+                  </div>
+                  <button onClick={() => run(() => api.deleteOptionGroup(token, g.id))} className="text-primary"><Trash size={13} /></button>
+                </div>
+                {/* options */}
+                <div className="space-y-1.5 mb-2">
+                  {g.options.map(o => (
+                    <div key={o.id} className="flex items-center justify-between bg-card rounded-lg px-3 py-1.5">
+                      <span className="flex items-center gap-2 text-sm text-text">
+                        <VegDot isVeg={o.isVeg} />
+                        {o.name}
+                        {o.isMostOrdered && <span className="text-[10px] font-bold text-primary">Most Ordered</span>}
+                      </span>
+                      <span className="flex items-center gap-3">
+                        <span className="text-xs tabular-nums text-sub">{o.priceDeltaPaise > 0 ? `+₹${Math.round(o.priceDeltaPaise / 100)}` : 'Free'}</span>
+                        <button onClick={() => run(() => api.deleteOption(token, o.id))} className="text-primary"><Trash size={12} /></button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                {/* add option */}
+                <div className="flex gap-2 flex-wrap">
+                  <input className="input flex-1 min-w-[120px]" placeholder="Option (e.g. Paneer)" value={draft(g.id).name} onChange={e => setDraft(g.id, { name: e.target.value })} />
+                  <input className="input w-20" type="number" min="0" placeholder="+₹" value={draft(g.id).price} onChange={e => setDraft(g.id, { price: e.target.value })} />
+                  <label className="flex items-center gap-1 text-xs text-sub"><input type="checkbox" checked={draft(g.id).veg} onChange={e => setDraft(g.id, { veg: e.target.checked })} />Veg</label>
+                  <button className="btn-secondary btn-sm" disabled={busy} onClick={() => {
+                    const d = draft(g.id);
+                    const p = rupeesToPaise(d.price || '0') ?? 0;
+                    if (!d.name.trim()) { onError('Enter option name'); return; }
+                    run(() => api.addOption(token, g.id, { name: d.name.trim(), priceDeltaPaise: p, isVeg: d.veg, isMostOrdered: d.most })).then(() => setDraft(g.id, { name: '', price: '' }));
+                  }}><Plus size={13} /></button>
+                </div>
+              </div>
+            ))}
+            {/* add group */}
+            <div className="flex gap-2 items-center flex-wrap border-t border-border pt-3">
+              <input className="input flex-1 min-w-[120px]" placeholder="Group (e.g. Crust)" value={gName} onChange={e => setGName(e.target.value)} />
+              <label className="flex items-center gap-1 text-xs text-sub"><input type="checkbox" checked={gReq} onChange={e => setGReq(e.target.checked)} />Required</label>
+              <input className="input w-20" type="number" min="1" placeholder="max" value={gMax} onChange={e => setGMax(e.target.value)} />
+              <button className="btn-secondary" disabled={busy} onClick={() => {
+                const max = Math.max(1, parseInt(gMax, 10) || 1);
+                if (!gName.trim()) { onError('Enter group name'); return; }
+                run(() => api.addOptionGroup(token, item.id, { name: gName.trim(), isRequired: gReq, minSelect: gReq ? 1 : 0, maxSelect: max })).then(() => { setGName(''); setGReq(false); setGMax('1'); });
+              }}><Plus size={14} /></button>
+            </div>
+          </section>
+        </div>
+
+        <div className="px-6 py-4 border-t border-border flex-shrink-0">
+          <button onClick={onClose} className="btn-primary w-full">Done</button>
         </div>
       </div>
     </div>

@@ -55,10 +55,12 @@ Crust/style/toppings remain option groups whose deltas may vary by size via the 
 - ✅ Demo seeded: "Golden Corn Pizza (Demo)" on Chik Chow — 3 sizes, Crust (req), Extra Toppings (size-priced), Add-on dips.
 - Typechecks clean; 22/22 cart unit tests pass.
 
-## Phase 4 — KREW restaurant menu editor
-- Per item: add/edit/reorder option groups (name, required, min/max) and options (name, +price, veg, most-ordered, photo via R2, availability).
-- Combo builder: mark item as combo, attach required choice groups, set combo price.
-- This is the biggest lift; gate non-essential bits behind Phase 5.
+## Phase 4 — KREW restaurant menu editor  ← DONE (additive, not a rebuild)
+- ✅ "Customize" button added to each item card in the existing web-krew MenuScreen (the flat name/price/photo editor is unchanged).
+- ✅ `CustomizationModal`: add/delete **sizes** (variants), **option groups** (name, required, max-select), and **options** (name, +price, veg, most-ordered). Re-fetches menu after each change.
+- ✅ web-krew API: `put` helper + addVariant/deleteVariant/addOptionGroup/deleteOptionGroup/addOption/deleteOption/setOptionPrices.
+- Typechecks + production build pass.
+- Refinement (Phase 4.1): per-size option price *editing* UI (the size-price matrix). The schema + API (`setOptionPrices`) + OG rendering already support it; the editor currently sets a flat per-option price. Matrix editing UI to follow.
 
 ## Phase 5 — Filter & sort sheet (OG)
 - Filter by: Dish Price buckets, Dietary (Veg/Jain/Vegan/Healthy/Non-Veg), Size, Crust, Style, Toppings (with images), Cheese.

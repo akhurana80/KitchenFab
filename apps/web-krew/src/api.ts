@@ -95,6 +95,29 @@ export class ApiClient {
     return this.post(`/api/v1/restaurants/${restaurantId}/menu/import`, { items }, { token });
   }
 
+  // ── Menu customization (variants, option groups, options, size prices) ──
+  addVariant(token: string, itemId: string, body: { name: string; basePricePaise: number; isDefault?: boolean; sortOrder?: number }) {
+    return this.post(`/api/v1/restaurants/menu/${itemId}/variants`, body, { token });
+  }
+  deleteVariant(token: string, variantId: string) {
+    return this.del(`/api/v1/restaurants/menu/variants/${variantId}`, { token });
+  }
+  addOptionGroup(token: string, itemId: string, body: { name: string; minSelect?: number; maxSelect?: number; isRequired?: boolean; sortOrder?: number }) {
+    return this.post(`/api/v1/restaurants/menu/${itemId}/option-groups`, body, { token });
+  }
+  deleteOptionGroup(token: string, groupId: string) {
+    return this.del(`/api/v1/restaurants/menu/option-groups/${groupId}`, { token });
+  }
+  addOption(token: string, groupId: string, body: { name: string; priceDeltaPaise?: number; isVeg?: boolean | null; isMostOrdered?: boolean; maxQty?: number; sortOrder?: number }) {
+    return this.post(`/api/v1/restaurants/menu/option-groups/${groupId}/options`, body, { token });
+  }
+  deleteOption(token: string, optionId: string) {
+    return this.del(`/api/v1/restaurants/menu/options/${optionId}`, { token });
+  }
+  setOptionPrices(token: string, optionId: string, prices: Array<{ variantId: string; priceDeltaPaise: number }>) {
+    return this.put(`/api/v1/restaurants/menu/options/${optionId}/prices`, { prices }, { token });
+  }
+
   // Driver
   myOrders(token: string) { return this.get<DriverOrder[]>('/api/v1/orders', { token }); }
   availableDeliveryOrders(token: string) { return this.get<DriverOrder[]>('/api/v1/orders/available', { token }); }
@@ -199,6 +222,7 @@ export class ApiClient {
   private post<T>(path: string, body: unknown, opts?: RequestOptions) { return this.req<T>(path, { method: 'POST', body: JSON.stringify(body) }, opts); }
   private patch<T>(path: string, body: unknown, opts?: RequestOptions) { return this.req<T>(path, { method: 'PATCH', body: JSON.stringify(body) }, opts); }
   private del<T>(path: string, opts?: RequestOptions) { return this.req<T>(path, { method: 'DELETE' }, opts); }
+  private put<T>(path: string, body: unknown, opts?: RequestOptions) { return this.req<T>(path, { method: 'PUT', body: JSON.stringify(body) }, opts); }
 
   private async req<T>(path: string, init: RequestInit, opts?: RequestOptions, isRetry = false): Promise<T> {
     const controller = new AbortController();
