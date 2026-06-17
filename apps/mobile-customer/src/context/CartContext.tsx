@@ -18,6 +18,8 @@ export type CartLine = {
   isVeg?: boolean;
   photoUrl?: string;
   modifiers?: CartModifier[];
+  variantId?: string;        // for server-authoritative repricing
+  optionIds?: string[];
 };
 
 export function cartLineUnitPaise(line: Pick<CartLine, 'pricePaise' | 'modifiers'>) {

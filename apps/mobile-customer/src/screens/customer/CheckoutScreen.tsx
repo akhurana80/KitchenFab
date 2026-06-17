@@ -185,7 +185,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
           deliveryLat: locationRef.current.lat,
           deliveryLng: locationRef.current.lng,
         } : {}),
-        items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise, modifiers: l.modifiers })),
+        items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise, modifiers: l.modifiers, menuItemId: l.menuItemId, variantId: l.variantId, optionIds: l.optionIds })),
         notes: notes.trim() || undefined,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,

@@ -110,6 +110,7 @@ export function ItemCustomizationSheet({ visible, item, onClose }: Props) {
       }
     }
     if (note.trim()) modifiers.push({ name: `Note: ${note.trim()}`, pricePaise: 0 });
+    const optionIds = groups.flatMap(g => selected[g.id] ?? []);
     const name = v ? `${item.menu_item_name} (${v.name})` : item.menu_item_name;
     for (let i = 0; i < qty; i++) {
       addCustomLine({
@@ -121,6 +122,8 @@ export function ItemCustomizationSheet({ visible, item, onClose }: Props) {
         restaurantName: item.restaurant_name,
         isVeg: item.is_veg,
         photoUrl: item.photo_url,
+        variantId: variantId || undefined,
+        optionIds,
       });
     }
     lightImpact();

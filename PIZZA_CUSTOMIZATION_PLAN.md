@@ -44,7 +44,7 @@ Crust/style/toppings remain option groups whose deltas may vary by size via the 
 - ✅ Restaurant menu GET (`GET /restaurants/:id/menu`) now returns each item with nested `variants[]` and `optionGroups[].options[]` (options carry `pricesByVariant`). OG can render the selection UI from this.
 - ✅ Editor CRUD (restaurant/admin gated): create/delete variants, option groups, options; `PUT /restaurants/menu/options/:optionId/prices` sets the size-price matrix.
 - Combos: sub-choices are options with `price_delta_paise = 0` (free/included) or `> 0` (upsell) — priced sub-choices supported.
-- **Remaining (hardening): server-authoritative order repricing.** Today orders are client-priced (client sends `pricePaise` + `modifiers[]`, already stored). Recomputing/validating selections server-side against group rules is a cross-cutting change to all order flows — deferred as a follow-up; not blocking OG/KREW build.
+- ✅ **Server-authoritative repricing (DONE).** Order create now reprices any line carrying `menuItemId`/`variantId`/`optionIds`: base = variant (or item) price + size-aware option deltas from the DB, with group-rule validation (required/min/max). Cooking notes preserved. Lines without IDs (reorder/dine-in/legacy) pass through unchanged. OG sends the IDs from the customization sheet. Verified: Large pizza + Cheese Burst + Paneer = ₹619 computed server-side from size-specific prices.
 - TODO: extend the import endpoint so the onboarding script can seed groups/options/variants per item.
 
 ## Phase 3 — OG customer UI  ← DONE

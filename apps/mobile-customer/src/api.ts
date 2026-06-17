@@ -103,7 +103,7 @@ class ApiClient {
     deliveryAddress?: string;
     deliveryLat?: number;
     deliveryLng?: number;
-    items?: Array<{ name: string; quantity: number; pricePaise: number; modifiers?: Array<{ name: string; pricePaise: number }> }>;
+    items?: Array<{ name: string; quantity: number; pricePaise: number; modifiers?: Array<{ name: string; pricePaise: number }>; menuItemId?: string; variantId?: string; optionIds?: string[] }>;
     notes?: string;
     couponCode?: string; idempotencyKey?: string;
   }) {

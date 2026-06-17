@@ -27,7 +27,12 @@ const orderItemInput = z.object({
   name: z.string().min(1),
   quantity: z.number().int().positive(),
   pricePaise: z.number().int().positive(),
-  modifiers: z.array(cartModifierInput).max(12).default([])
+  modifiers: z.array(cartModifierInput).max(40).default([]),
+  // When present, the server recomputes price authoritatively from the DB and
+  // validates the selection. Absent → legacy client-priced path (unchanged).
+  menuItemId: z.string().uuid().optional(),
+  variantId: z.string().uuid().optional(),
+  optionIds: z.array(z.string().uuid()).max(40).optional()
 });
 
 type OrderItemInput = z.infer<typeof orderItemInput>;
@@ -106,6 +111,76 @@ async function insertOrderItems(client: PoolClient, orderId: string, items: Orde
   }
 }
 
+/**
+ * Server-authoritative repricing. For any line carrying menuItemId, recompute the
+ * unit price from the DB (variant base + size-aware option deltas) and validate the
+ * selection against group rules. Lines without menuItemId pass through unchanged
+ * (legacy/reorder/dine-in paths). Returns repriced items or a user-facing error.
+ */
+async function repriceItems(client: PoolClient, items: OrderItemInput[]): Promise<{ items: OrderItemInput[] } | { error: string }> {
+  const out: OrderItemInput[] = [];
+  for (const item of items) {
+    if (!item.menuItemId) { out.push(item); continue; }
+
+    const mi = await client.query<{ price_paise: number }>("select price_paise from menu_items where id = $1 and is_available = true", [item.menuItemId]);
+    if (!mi.rows[0]) return { error: `"${item.name}" is no longer available` };
+    let base = Number(mi.rows[0].price_paise);
+
+    if (item.variantId) {
+      const v = await client.query<{ base_price_paise: number }>(
+        "select base_price_paise from menu_item_variants where id = $1 and menu_item_id = $2",
+        [item.variantId, item.menuItemId]
+      );
+      if (!v.rows[0]) return { error: `Invalid size for "${item.name}"` };
+      base = Number(v.rows[0].base_price_paise);
+    }
+
+    const optIds = item.optionIds ?? [];
+    const mods: { name: string; pricePaise: number }[] = [];
+    const perGroup = new Map<string, number>();
+    let addons = 0;
+
+    if (optIds.length) {
+      const opts = await client.query<{ id: string; name: string; price_delta_paise: number; group_id: string; variant_delta: number | null; menu_item_id: string }>(
+        `select o.id, o.name, o.price_delta_paise, o.group_id, g.menu_item_id,
+                (select price_delta_paise from menu_item_option_prices p where p.option_id = o.id and p.variant_id = $2::uuid) as variant_delta
+         from menu_item_options o
+         join menu_item_option_groups g on g.id = o.group_id
+         where o.id = any($1::uuid[]) and o.is_available = true`,
+        [optIds, item.variantId ?? null]
+      );
+      if (opts.rows.length !== optIds.length) return { error: `An option for "${item.name}" is unavailable` };
+      for (const o of opts.rows) {
+        if (o.menu_item_id !== item.menuItemId) return { error: `Invalid option for "${item.name}"` };
+        const delta = o.variant_delta != null ? Number(o.variant_delta) : Number(o.price_delta_paise);
+        addons += delta;
+        mods.push({ name: o.name, pricePaise: delta });
+        perGroup.set(o.group_id, (perGroup.get(o.group_id) ?? 0) + 1);
+      }
+    }
+
+    // Validate group selection rules.
+    const groups = await client.query<{ id: string; name: string; min_select: number; max_select: number; is_required: boolean }>(
+      "select id, name, min_select, max_select, is_required from menu_item_option_groups where menu_item_id = $1",
+      [item.menuItemId]
+    );
+    for (const g of groups.rows) {
+      const n = perGroup.get(g.id) ?? 0;
+      const min = g.is_required ? Math.max(1, Number(g.min_select)) : Number(g.min_select);
+      if (n < min) return { error: `Please choose ${g.name} for "${item.name}"` };
+      if (n > Number(g.max_select)) return { error: `Too many selections in ${g.name} for "${item.name}"` };
+    }
+
+    // Preserve cooking-note modifiers (no price); option modifiers come from the DB.
+    for (const m of item.modifiers) {
+      if (/^note:/i.test(m.name)) mods.push({ name: m.name, pricePaise: 0 });
+    }
+
+    out.push({ ...item, pricePaise: base, modifiers: mods });
+  }
+  return { items: out };
+}
+
 orderRoutes.use(requireAuth);
 
 orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) => {
@@ -176,7 +251,12 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
     const initialStatus = isDineIn ? "table_requested" : "created";
 
     const result = await transaction(async client => {
-      const pricing = await priceOrder(client, body.items, body.couponCode, body.orderType);
+      const repriced = await repriceItems(client, body.items);
+      if ("error" in repriced) {
+        return { statusCode: 400, body: { error: repriced.error } };
+      }
+      const orderItems = repriced.items;
+      const pricing = await priceOrder(client, orderItems, body.couponCode, body.orderType);
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -210,7 +290,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
         ]
       );
 
-      await insertOrderItems(client, order.rows[0].id, body.items);
+      await insertOrderItems(client, order.rows[0].id, orderItems);
 
       await client.query(
         `insert into order_status_history (order_id, status, changed_by, note)
