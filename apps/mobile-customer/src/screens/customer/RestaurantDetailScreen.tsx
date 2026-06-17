@@ -20,6 +20,18 @@ function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
 
+// Category-appropriate emoji for items without a photo (avoids one generic icon).
+function itemEmoji(it: MenuItem): string {
+  const s = `${it.cuisine_type ?? ''} ${it.menu_item_name ?? ''}`.toLowerCase();
+  if (s.includes('pizza')) return '🍕';
+  if (s.includes('burger') || s.includes('whopper')) return '🍔';
+  if (s.includes('fries')) return '🍟';
+  if (s.includes('cola') || s.includes('pepsi') || s.includes('coke') || s.includes('drink') || s.includes('beverage')) return '🥤';
+  if (s.includes('dessert') || s.includes('cake') || s.includes('sweet')) return '🍰';
+  if (s.includes('bread') || s.includes('garlic')) return '🥖';
+  return '🍽️';
+}
+
 type Section = { title: string; data: MenuItem[] };
 
 // Order types that flow through the cart → checkout. Dine-In has its own dedicated
@@ -297,7 +309,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                   <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
                 </View>
 
-                <FoodImage uri={item.photo_url} size={52} borderRadius={radius.md} emoji="🍛" emojiSize={24} />
+                <FoodImage uri={item.photo_url} size={52} borderRadius={radius.md} emoji={itemEmoji(item)} emojiSize={24} />
 
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemName}>{item.menu_item_name}</Text>

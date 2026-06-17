@@ -29,12 +29,16 @@ async function mkRestaurant({ name, address, cuisine, lat, lng }) {
   return r.rows[0].id;
 }
 
-async function mkItem(restaurantId, { name, desc, price, veg, cuisine, dietary, size, crust, style, toppings, combo }) {
+let _lock = 101;
+// Distinct, food-relevant stock photo per item (public CDN, stable via lock seed).
+const foodPhoto = (kw) => `https://loremflickr.com/400/400/${encodeURIComponent(kw)}?lock=${_lock++}`;
+
+async function mkItem(restaurantId, { name, desc, price, veg, cuisine, dietary, size, crust, style, toppings, combo, photo }) {
   const r = await client.query(
-    `insert into menu_items (restaurant_id, name, description, price_paise, is_veg, cuisine_type,
+    `insert into menu_items (restaurant_id, name, description, price_paise, photo_url, is_veg, cuisine_type,
         is_available, dietary, size_label, crust, style, toppings, is_combo)
-     values ($1,$2,$3,$4,$5,$6,true,$7,$8,$9,$10,$11,$12) returning id`,
-    [restaurantId, name, desc ?? null, price, veg, cuisine ?? null,
+     values ($1,$2,$3,$4,$5,$6,$7,true,$8,$9,$10,$11,$12,$13) returning id`,
+    [restaurantId, name, desc ?? null, price, photo ?? null, veg, cuisine ?? null,
      dietary ?? null, size ?? null, crust ?? null, style ?? null, toppings ?? null, combo ?? false]
   );
   return r.rows[0].id;
@@ -68,6 +72,7 @@ async function buildPizza(restaurantId, def) {
     name: def.name, desc: def.desc, price: def.sizes[0].price, veg: def.veg,
     cuisine: 'Pizza', dietary: def.veg ? ['veg'] : ['non_veg'], size: 'Medium',
     crust: 'Pan', style: def.style, toppings: def.toppings ?? [],
+    photo: foodPhoto(`pizza,${(def.style || 'cheese').toLowerCase()}`),
   });
   const v = {};
   let i = 0;
@@ -109,6 +114,7 @@ async function buildBurgerMeal(restaurantId, def) {
   const itemId = await mkItem(restaurantId, {
     name: def.name, desc: def.desc, price: def.price, veg: def.veg, cuisine: 'Burgers',
     dietary: def.veg ? ['veg'] : ['non_veg'], style: null, combo: def.combo ?? false,
+    photo: foodPhoto(def.veg ? 'burger,veg' : 'burger,chicken'),
   });
   if (def.combo) {
     const gD = await mkGroup(itemId, 'Drink', 1, 1, true, 0);
@@ -148,8 +154,8 @@ async function main() {
     ];
     for (const p of pizzas) await buildPizza(ph, p);
     // simple sides
-    await mkItem(ph, { name: 'Garlic Bread Supreme', desc: 'Cheesy garlic bread', price: P(175), veg: true, cuisine: 'Sides', dietary: ['veg'] });
-    await mkItem(ph, { name: 'Pepsi 500ml', price: P(60), veg: true, cuisine: 'Beverages', dietary: ['veg'] });
+    await mkItem(ph, { name: 'Garlic Bread Supreme', desc: 'Cheesy garlic bread', price: P(175), veg: true, cuisine: 'Sides', dietary: ['veg'], photo: foodPhoto('garlic,bread') });
+    await mkItem(ph, { name: 'Pepsi 500ml', price: P(60), veg: true, cuisine: 'Beverages', dietary: ['veg'], photo: foodPhoto('cola,soda') });
 
     // ── Burger King ──
     const bk = await mkRestaurant({
@@ -163,7 +169,7 @@ async function main() {
       { name: 'Crispy Veg Burger', desc: 'Value crispy veg', veg: true, price: P(79), combo: false },
     ];
     for (const b of burgers) await buildBurgerMeal(bk, b);
-    await mkItem(bk, { name: 'Peri Peri Fries (Regular)', price: P(119), veg: true, cuisine: 'Sides', dietary: ['veg'] });
+    await mkItem(bk, { name: 'Peri Peri Fries (Regular)', price: P(119), veg: true, cuisine: 'Sides', dietary: ['veg'], photo: foodPhoto('fries') });
 
     console.log('Seeded:', { pizzaHut: ph, burgerKing: bk });
   } finally {
