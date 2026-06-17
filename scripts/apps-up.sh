@@ -25,7 +25,9 @@ BACKEND_PORT=8081
 OG_PORT=8091
 KREW_PORT=8095
 BLOG=/tmp/kf-backend.log
-TLOG=/tmp/kf-backend-tunnel.log
+NGLOG=/tmp/kf-ngrok-backend.log      # backend public URL via ngrok (India edge — reliable for India testers)
+OG_TLOG=/tmp/kf-og-metro-tunnel.log  # OG Metro Cloudflare tunnel
+KREW_TLOG=/tmp/kf-krew-metro-tunnel.log
 OGLOG=/tmp/kf-og-expo.log
 KREWLOG=/tmp/kf-krew-expo.log
 
@@ -38,7 +40,8 @@ for p in 8080 $BACKEND_PORT 8082 8083 8090 $OG_PORT $KREW_PORT 5173 5174; do
   [ -n "$pids" ] && { echo "  port $p -> kill $pids"; kill $pids 2>/dev/null; }
 done
 pkill -f "expo start" 2>/dev/null
-pkill -f "cloudflared tunnel --url http://localhost:$BACKEND_PORT" 2>/dev/null
+pkill -f "cloudflared tunnel" 2>/dev/null
+pkill -f "ngrok http" 2>/dev/null
 sleep 2
 
 # ── 2. Keep the Mac awake ───────────────────────────────────────────────────
@@ -55,43 +58,65 @@ for i in $(seq 1 25); do
   sleep 1
 done
 
-# ── 4. Public tunnel for the backend ────────────────────────────────────────
-say "Opening Cloudflare tunnel for the backend"
-nohup cloudflared tunnel --url "http://localhost:$BACKEND_PORT" >"$TLOG" 2>&1 &
+# ── 4. Public URL for the backend — ngrok ───────────────────────────────────
+# NOTE: Expo's bundled --tunnel (old @expo/ngrok) is broken, and account-less
+# Cloudflare quick tunnels register at a US datacenter → unreliable for India
+# phones (OTP "Invalid response from server"). Standalone ngrok picks an India
+# edge (agent runs on the India Mac) and is reliable. See apps-up-tunnel memory.
+say "Opening ngrok tunnel for the backend"
+nohup ngrok http "$BACKEND_PORT" --log "$NGLOG" --log-format json >/dev/null 2>&1 &
 API=""
-for i in $(seq 1 30); do
-  API=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" "$TLOG" 2>/dev/null | head -1)
+for i in $(seq 1 25); do
+  API=$(curl -s -m4 http://localhost:4040/api/tunnels 2>/dev/null | grep -oE "https://[a-z0-9.-]+\.ngrok[a-z.-]*" | head -1)
   [ -n "$API" ] && break
-  sleep 2
+  sleep 1
 done
-[ -z "$API" ] && { echo "  ERROR: tunnel URL not found — see $TLOG"; exit 1; }
+[ -z "$API" ] && { echo "  ERROR: ngrok URL not found — see $NGLOG (is ngrok installed + authed?)"; exit 1; }
 echo "  API: $API"
 
-# ── 5. Expo apps in tunnel mode ─────────────────────────────────────────────
-start_expo() {
-  local dir="$1" port="$2" log="$3"
-  ( cd "$ROOT/apps/$dir" && \
-    EXPO_PUBLIC_API_BASE_URL="$API" EXPO_PUBLIC_SOCKET_URL="$API" \
-    nohup npx expo start --tunnel --port "$port" >"$log" 2>&1 & )
+# ── 5. Metro via Cloudflare tunnels + Expo (no --tunnel) ─────────────────────
+# Each Metro server gets its own cloudflared tunnel; Expo advertises that host
+# via EXPO_PACKAGER_PROXY_URL. EXPO_OFFLINE=1 skips a version-check fetch that
+# crashes startup when DNS is flaky. Backend API/socket point at ngrok ($API).
+metro_tunnel() { # port logfile  -> echoes https url
+  local port="$1" log="$2" url=""
+  : > "$log"
+  nohup cloudflared tunnel --url "http://localhost:$port" >"$log" 2>&1 &
+  for i in $(seq 1 30); do
+    url=$(grep -oE "https://[a-z0-9-]+\.trycloudflare\.com" "$log" 2>/dev/null | head -1)
+    [ -n "$url" ] && break; sleep 1
+  done
+  echo "$url"
 }
-say "Starting OG (customer) Expo on $OG_PORT"
-start_expo mobile-customer "$OG_PORT" "$OGLOG"
-say "Starting KREW (driver/restaurant) Expo on $KREW_PORT"
-start_expo mobile-react "$KREW_PORT" "$KREWLOG"
+start_expo() { # dir port proxyurl log
+  local dir="$1" port="$2" proxy="$3" log="$4"
+  ( cd "$ROOT/apps/$dir" && \
+    EXPO_OFFLINE=1 EXPO_PUBLIC_API_BASE_URL="$API" EXPO_PUBLIC_SOCKET_URL="$API" \
+    EXPO_PACKAGER_PROXY_URL="$proxy" \
+    nohup npx expo start --port "$port" >"$log" 2>&1 & )
+}
+say "Opening Cloudflare Metro tunnels"
+OG_PROXY=$(metro_tunnel "$OG_PORT" "$OG_TLOG");     echo "  OG metro:   $OG_PROXY"
+KREW_PROXY=$(metro_tunnel "$KREW_PORT" "$KREW_TLOG"); echo "  KREW metro: $KREW_PROXY"
+[ -z "$OG_PROXY" ] || [ -z "$KREW_PROXY" ] && { echo "  ERROR: metro tunnel URL not found"; exit 1; }
 
-# wait for both tunnels to report ready
-for log in "$OGLOG" "$KREWLOG"; do
+say "Starting OG (customer) Expo on $OG_PORT"
+start_expo mobile-customer "$OG_PORT" "$OG_PROXY" "$OGLOG"
+say "Starting KREW (driver/restaurant) Expo on $KREW_PORT"
+start_expo mobile-react "$KREW_PORT" "$KREW_PROXY" "$KREWLOG"
+
+# wait for both Metro servers to answer
+for port in "$OG_PORT" "$KREW_PORT"; do
   for i in $(seq 1 40); do
-    grep -qi "Tunnel ready" "$log" 2>/dev/null && break
-    grep -qiE "error|PluginError|must be set" "$log" 2>/dev/null && { echo "  ERROR in $log:"; tail -8 "$log"; break; }
+    curl -s -m4 -H "expo-platform: ios" "http://localhost:$port" >/dev/null 2>&1 && break
     sleep 3
   done
 done
 
 # ── 6. QR codes ─────────────────────────────────────────────────────────────
-host_uri() { curl -s -m6 -H "expo-platform: ios" "http://localhost:$1" | grep -oE '"hostUri":"[^"]+"' | head -1 | cut -d'"' -f4; }
-OG_HOST=$(host_uri "$OG_PORT")
-KREW_HOST=$(host_uri "$KREW_PORT")
+# QR = the Cloudflare Metro host (Expo Go loads the bundle over https there).
+OG_HOST=$(echo "$OG_PROXY" | sed 's#https://##')
+KREW_HOST=$(echo "$KREW_PROXY" | sed 's#https://##')
 
 say "OG (customer)  ->  exp://$OG_HOST"
 [ -n "$OG_HOST" ] && npx --yes qrcode-terminal "exp://$OG_HOST"
@@ -102,13 +127,15 @@ say "KREW (driver/restaurant)  ->  exp://$KREW_HOST"
 say "All up for ${HOURS}h"
 cat <<EOF
   Backend (local) : http://localhost:$BACKEND_PORT
-  Backend (public): $API
+  Backend (public): $API   (ngrok — India edge)
   OG   QR  : exp://$OG_HOST
   KREW QR  : exp://$KREW_HOST
-  Logs     : $BLOG  $TLOG  $OGLOG  $KREWLOG
+  Logs     : $BLOG  $NGLOG  $OG_TLOG  $KREW_TLOG  $OGLOG  $KREWLOG
 
   REMINDER: friends can only log in if their numbers are in PILOT_OTP_PHONES
   in backend/.env (10-digit, no +91, comma-separated). Backend auto-reloads.
+  Testers must FULLY close Expo Go and re-scan (not reopen) to drop cached bundles.
 
-  Re-show a QR later:  npx qrcode-terminal "exp://\$(curl -s -H 'expo-platform: ios' localhost:$OG_PORT | grep -oE '"hostUri":"[^"]+"' | cut -d'"' -f4)"
+  Re-show a QR later:  npx qrcode-terminal "exp://$OG_HOST"   # OG
+                       npx qrcode-terminal "exp://$KREW_HOST"  # KREW
 EOF
