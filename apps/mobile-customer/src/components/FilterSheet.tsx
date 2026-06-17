@@ -45,6 +45,15 @@ const CRUSTS = ['Thin Crust', 'Cheese Burst', 'Whole Wheat', 'Pan', 'Sourdough',
 const STYLES = ['Margherita', 'Farmhouse', 'Garden', 'Four Cheese', 'Marinara'];
 const TOPPINGS = ['Paneer', 'Onion', 'Corn', 'Capsicum', 'Tomato', 'Jalapenos', 'Mushroom', 'Olives'];
 
+// Lightweight facet icons (asset-free) — a thumbnail-style cue per chip.
+const ICONS: Record<string, string> = {
+  veg: '🟢', jain: '🌿', vegan: '🌱', healthy: '🥗', non_veg: '🔴',
+  Regular: '🍕', Medium: '🍕', Large: '🍕', 'Extra Large': '🍕',
+  'Thin Crust': '🍕', 'Cheese Burst': '🧀', 'Whole Wheat': '🌾', Pan: '🥘', Sourdough: '🍞', Stuffed: '🫓',
+  Margherita: '🍃', Farmhouse: '🏡', Garden: '🥬', 'Four Cheese': '🧀', Marinara: '🍅',
+  Paneer: '🧀', Onion: '🧅', Corn: '🌽', Capsicum: '🫑', Tomato: '🍅', Jalapenos: '🌶️', Mushroom: '🍄', Olives: '🫒',
+};
+
 type Props = {
   visible: boolean;
   initial: DishFilters;
@@ -76,7 +85,9 @@ export function FilterSheet({ visible, initial, onApply, onClose }: Props) {
       <View style={styles.chipRow}>
         {opts.map(o => (
           <Pressable key={o} onPress={() => onPick(o)} style={[styles.chip, isOn(o) && styles.chipOn]}>
-            <Text style={[styles.chipText, isOn(o) && styles.chipTextOn]}>{labels?.[o] ?? o}</Text>
+            <Text style={[styles.chipText, isOn(o) && styles.chipTextOn]}>
+              {ICONS[o] ? `${ICONS[o]}  ` : ''}{labels?.[o] ?? o}
+            </Text>
           </Pressable>
         ))}
       </View>

@@ -117,6 +117,9 @@ export class ApiClient {
   setOptionPrices(token: string, optionId: string, prices: Array<{ variantId: string; priceDeltaPaise: number }>) {
     return this.put(`/api/v1/restaurants/menu/options/${optionId}/prices`, { prices }, { token });
   }
+  setItemAttributes(token: string, itemId: string, attrs: { dietary?: string[]; sizeLabel?: string | null; crust?: string | null; style?: string | null; toppings?: string[] }) {
+    return this.patch(`/api/v1/restaurants/menu/${itemId}/attributes`, attrs, { token });
+  }
 
   // Driver
   myOrders(token: string) { return this.get<DriverOrder[]>('/api/v1/orders', { token }); }

@@ -33,6 +33,11 @@ type MenuItem = {
   photo_url?: string | null;
   variants?: Variant[];
   optionGroups?: OptionGroup[];
+  dietary?: string[] | null;
+  size_label?: string | null;
+  crust?: string | null;
+  style?: string | null;
+  toppings?: string[] | null;
 };
 
 type Restaurant = {
@@ -937,8 +942,20 @@ function CustomizationModal({ item, token, onClose, onChanged, onError }: {
   const [gMax, setGMax] = useState('1');
   // add-option forms keyed by groupId
   const [optDraft, setOptDraft] = useState<Record<string, { name: string; price: string; veg: boolean; most: boolean }>>({});
+  const [attr, setAttr] = useState<{ dietary: string[]; size: string; crust: string; style: string; toppings: string }>({ dietary: [], size: '', crust: '', style: '', toppings: '' });
+
+  useEffect(() => {
+    setAttr({
+      dietary: item?.dietary ?? [],
+      size: item?.size_label ?? '',
+      crust: item?.crust ?? '',
+      style: item?.style ?? '',
+      toppings: (item?.toppings ?? []).join(', '),
+    });
+  }, [item]);
 
   if (!item) return null;
+  const DIETARY_TAGS = ['veg', 'jain', 'vegan', 'healthy', 'non_veg'];
   const variants = item.variants ?? [];
   const groups = [...(item.optionGroups ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
 
@@ -966,6 +983,35 @@ function CustomizationModal({ item, token, onClose, onChanged, onError }: {
         </div>
 
         <div className="px-6 py-5 space-y-6 overflow-y-auto flex-1">
+          {/* Attributes (filters) */}
+          <section>
+            <h3 className="text-xs font-semibold text-sub uppercase tracking-wider mb-2">Attributes (for customer filters)</h3>
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {DIETARY_TAGS.map(t => {
+                const on = attr.dietary.includes(t);
+                return (
+                  <button key={t} type="button" onClick={() => setAttr(a => ({ ...a, dietary: on ? a.dietary.filter(x => x !== t) : [...a.dietary, t] }))}
+                    className={`px-2.5 py-1 rounded-full text-xs border ${on ? 'bg-success text-white border-success' : 'border-border text-sub'}`}>
+                    {t === 'non_veg' ? 'Non-Veg' : t.charAt(0).toUpperCase() + t.slice(1)}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="grid grid-cols-2 gap-2 mb-2">
+              <input className="input" placeholder="Size label (e.g. Medium)" value={attr.size} onChange={e => setAttr(a => ({ ...a, size: e.target.value }))} />
+              <input className="input" placeholder="Crust (e.g. Pan)" value={attr.crust} onChange={e => setAttr(a => ({ ...a, crust: e.target.value }))} />
+              <input className="input" placeholder="Style (e.g. Margherita)" value={attr.style} onChange={e => setAttr(a => ({ ...a, style: e.target.value }))} />
+              <input className="input" placeholder="Toppings (comma separated)" value={attr.toppings} onChange={e => setAttr(a => ({ ...a, toppings: e.target.value }))} />
+            </div>
+            <button className="btn-secondary btn-sm" disabled={busy} onClick={() => run(() => api.setItemAttributes(token, item.id, {
+              dietary: attr.dietary,
+              sizeLabel: attr.size.trim() || null,
+              crust: attr.crust.trim() || null,
+              style: attr.style.trim() || null,
+              toppings: attr.toppings.split(',').map(t => t.trim()).filter(Boolean),
+            }))}>Save attributes</button>
+          </section>
+
           {/* Sizes */}
           <section>
             <h3 className="text-xs font-semibold text-sub uppercase tracking-wider mb-2">Sizes (variants)</h3>

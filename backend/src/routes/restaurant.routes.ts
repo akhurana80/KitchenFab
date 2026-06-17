@@ -210,6 +210,12 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
               mi.cuisine_type,
               mi.rating,
               mi.is_available,
+              mi.dietary,
+              mi.size_label,
+              mi.crust,
+              mi.style,
+              mi.toppings,
+              mi.is_combo,
               r.id            AS restaurant_id,
               r.name          AS restaurant_name,
               r.address       AS restaurant_address,
@@ -541,6 +547,47 @@ restaurantRoutes.patch("/mine/order-types", async (req, res, next) => {
        returning id, supports_delivery, supports_pickup, supports_dine_in, supports_quick_dine_in`,
       [next_.supports_delivery, next_.supports_pickup, next_.supports_dine_in, next_.supports_quick_dine_in, current.rows[0].id]
     );
+    res.json(result.rows[0]);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Set filter attributes on an item (dietary/size/crust/style/toppings). Coalesce —
+// only provided fields change. Restaurant/admin gated by the guard above.
+restaurantRoutes.patch("/menu/:itemId/attributes", async (req, res, next) => {
+  try {
+    const body = z.object({
+      dietary: z.array(z.string()).optional(),
+      sizeLabel: z.string().nullable().optional(),
+      crust: z.string().nullable().optional(),
+      style: z.string().nullable().optional(),
+      toppings: z.array(z.string()).optional()
+    }).parse(req.body);
+    const result = await query(
+      `update menu_items
+       set dietary    = coalesce($1, dietary),
+           size_label = coalesce($2, size_label),
+           crust      = coalesce($3, crust),
+           style      = coalesce($4, style),
+           toppings   = coalesce($5, toppings),
+           updated_at = now()
+       where id = $6
+         and (restaurant_id in (select id from restaurants where owner_id = $7)
+              or $8 in ('admin', 'super_admin'))
+       returning id, dietary, size_label, crust, style, toppings`,
+      [
+        body.dietary ?? null,
+        body.sizeLabel ?? null,
+        body.crust ?? null,
+        body.style ?? null,
+        body.toppings ?? null,
+        req.params.itemId,
+        req.user!.id,
+        req.user!.role
+      ]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "Item not found" });
     res.json(result.rows[0]);
   } catch (error) {
     next(error);
