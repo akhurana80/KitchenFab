@@ -834,8 +834,8 @@ export function RestaurantOrdersScreen() {
                 onPress={() => setViewMode(mode)}
                 style={[styles.viewToggleBtn, on && styles.viewToggleBtnOn]}
               >
-                <Ionicons name={icon} size={14} color={on ? colors.bg : TEXT2} />
-                <Text style={[styles.viewToggleText, { color: on ? colors.bg : TEXT2 }]}>{label}</Text>
+                <Ionicons name={icon} size={14} color={on ? colors.bg : colors.text} />
+                <Text style={[styles.viewToggleText, { color: on ? colors.bg : colors.text }]}>{label}</Text>
               </PressableScale>
             );
           })}
