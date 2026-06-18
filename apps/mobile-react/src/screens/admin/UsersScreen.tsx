@@ -11,6 +11,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Toast } from "../../components/Toast";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
@@ -79,6 +80,7 @@ function roleLabel(role: string): string {
 }
 
 export function AdminUsersScreen() {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
@@ -290,7 +292,7 @@ export function AdminUsersScreen() {
   return (
     <FlatList
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       ListHeaderComponent={
         <>

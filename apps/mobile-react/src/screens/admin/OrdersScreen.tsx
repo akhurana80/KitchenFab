@@ -12,6 +12,7 @@ import {
   TextInput,
 } from "react-native";
 import { useFocusEffect, useRoute, RouteProp } from "@react-navigation/native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Toast } from "../../components/Toast";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
@@ -110,6 +111,7 @@ const VISIBLE_STATUS_FILTERS: StatusFilter[] = [
 ];
 
 export function AdminOrdersScreen() {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const { loading, run } = useOperation();
   const route = useRoute<RouteProp<AdminTabParamList, "AdminOrders">>();
@@ -321,7 +323,7 @@ export function AdminOrdersScreen() {
     />
     <FlatList
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       ListHeaderComponent={
         <>

@@ -15,6 +15,7 @@ import {
   View,
 } from "react-native";
 import { Toast } from "../../components/Toast";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { RestaurantCardSkeleton } from "../../components/Skeleton";
@@ -55,6 +56,7 @@ function approvalColor(status: string): string {
 }
 
 export function AdminRestaurantsScreen() {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
@@ -306,7 +308,7 @@ export function AdminRestaurantsScreen() {
 
       <FlatList
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       ListHeaderComponent={
         <>
