@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { colors, radius, alpha, type as ty } from "../../theme";
@@ -33,6 +34,7 @@ interface Props {
 }
 
 export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClose }: Props) {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
@@ -161,9 +163,15 @@ export function AdminRestaurantMenuScreen({ restaurantId, restaurantName, onClos
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Text style={styles.title} numberOfLines={1}>Menu — {restaurantName}</Text>
-        <Pressable style={styles.closeIcon} onPress={() => { haptics.light(); onClose(); }} hitSlop={8}>
+        <Pressable
+          style={styles.closeIcon}
+          onPress={() => { haptics.light(); onClose(); }}
+          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        >
           <Text style={styles.closeIconText}>✕</Text>
         </Pressable>
       </View>
@@ -342,8 +350,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.borderLight,
   },
   title: { ...ty.heading, fontSize: 18, flex: 1, marginRight: 12 },
-  closeIcon: { padding: 8 },
-  closeIconText: { color: colors.sub, fontSize: 24, fontWeight: "bold" },
+  closeIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 },
+  closeIconText: { color: colors.text, fontSize: 26, fontWeight: "bold", lineHeight: 28 },
   listContent: { padding: 16, paddingBottom: 100 },
 
   menuItemCard: { padding: 14, marginBottom: 12 },

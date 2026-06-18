@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     gap: 5,
   },
-  chipText:      { color: TEXT3, fontSize: 12, fontWeight: "600" },
+  chipText:      { color: colors.text, fontSize: 12, fontWeight: "600" },
   chipCount: {
     backgroundColor: colors.card,
     borderRadius: 10,

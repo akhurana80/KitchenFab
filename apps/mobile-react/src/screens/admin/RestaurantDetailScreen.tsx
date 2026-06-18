@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { AdminRestaurantMenuScreen } from "./RestaurantMenuScreen";
@@ -57,6 +58,7 @@ interface Props {
 }
 
 export function AdminRestaurantDetailScreen({ restaurantId, onClose }: Props) {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const [loading, setLoading] = useState(true);
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
@@ -136,10 +138,16 @@ export function AdminRestaurantDetailScreen({ restaurantId, onClose }: Props) {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 12 }]}>
       <View style={styles.header}>
         <Text style={styles.restaurantName}>{restaurant.name}</Text>
-        <Pressable style={styles.closeIcon} onPress={() => { haptics.light(); onClose(); }} hitSlop={8}>
+        <Pressable
+          style={styles.closeIcon}
+          onPress={() => { haptics.light(); onClose(); }}
+          hitSlop={{ top: 16, bottom: 16, left: 16, right: 16 }}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        >
           <Text style={styles.closeIconText}>✕</Text>
         </Pressable>
       </View>
@@ -232,8 +240,8 @@ const styles = StyleSheet.create({
   centered: { flex: 1, backgroundColor: colors.bg, justifyContent: "center", alignItems: "center", gap: 8 },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 20 },
   restaurantName: { ...ty.title, flex: 1, marginRight: 12 },
-  closeIcon: { padding: 8 },
-  closeIconText: { color: colors.sub, fontSize: 24, fontWeight: "bold" },
+  closeIcon: { width: 40, height: 40, alignItems: "center", justifyContent: "center", marginRight: -8 },
+  closeIconText: { color: colors.text, fontSize: 26, fontWeight: "bold", lineHeight: 28 },
   sectionCard: { marginBottom: 24 },
   label: { ...ty.label, marginBottom: 6 },
   value: { color: colors.text, fontSize: 16 },
