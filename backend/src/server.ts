@@ -18,6 +18,7 @@ import { restaurantRoutes } from "./routes/restaurant.routes";
 import { deliveryAdminRoutes } from "./routes/delivery-admin.routes";
 import { driverOnboardingRoutes } from "./routes/driver-onboarding.routes";
 import { walletRoutes } from "./routes/wallet.routes";
+import { favoritesRoutes } from "./routes/favorites.routes";
 import { operationsRoutes } from "./routes/operations.routes";
 import { marketplaceRoutes } from "./routes/marketplace.routes";
 import { integrationRoutes } from "./routes/integration.routes";
@@ -77,6 +78,7 @@ function registerRoutes(prefix: string) {
   app.use(`${prefix}/delivery-admin`, deliveryAdminRoutes);
   app.use(`${prefix}/driver-onboarding`, driverOnboardingRoutes);
   app.use(`${prefix}/wallet`, walletRoutes);
+  app.use(`${prefix}/favorites`, favoritesRoutes);
   app.use(`${prefix}/operations`, operationsRoutes);
   app.use(`${prefix}/marketplace`, marketplaceRoutes);
   app.use(`${prefix}/integrations`, integrationRoutes);

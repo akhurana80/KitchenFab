@@ -46,6 +46,12 @@ class ApiClient {
   private patch<T>(path: string, body: unknown) {
     return this.request<T>(path, { method: 'PATCH', body: JSON.stringify(body) });
   }
+  private put<T>(path: string) {
+    return this.request<T>(path, { method: 'PUT' });
+  }
+  private del<T>(path: string) {
+    return this.request<T>(path, { method: 'DELETE' });
+  }
 
   // Auth
   requestOtp(phone: string) {
@@ -90,6 +96,22 @@ class ApiClient {
     if (lng != null) qs.set('lng', String(lng));
     return this.get<TrendingRestaurant[]>(`/api/v1/restaurants/trending?${qs}`);
   }
+
+  // Favourite restaurants (heart list) — server-side, persists across logins.
+  getFavorites(lat?: number, lng?: number) {
+    const qs = new URLSearchParams();
+    if (lat != null) qs.set('lat', String(lat));
+    if (lng != null) qs.set('lng', String(lng));
+    const suffix = qs.toString() ? `?${qs}` : '';
+    return this.get<TrendingRestaurant[]>(`/api/v1/favorites${suffix}`);
+  }
+  addFavorite(restaurantId: string) {
+    return this.put<{ favorited: boolean }>(`/api/v1/favorites/${restaurantId}`);
+  }
+  removeFavorite(restaurantId: string) {
+    return this.del<{ favorited: boolean }>(`/api/v1/favorites/${restaurantId}`);
+  }
+
   marketplaceOffers() {
     return this.get<Offer[]>('/api/v1/marketplace/offers');
   }

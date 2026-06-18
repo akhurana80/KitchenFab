@@ -23,6 +23,7 @@ import {
 } from '@expo-google-fonts/inter';
 import { AuthProvider } from './src/context/AuthContext';
 import { CartProvider } from './src/context/CartContext';
+import { FavoritesProvider } from './src/context/FavoritesContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import type { RootStackParamList } from './src/navigation/types';
 import { ToastProvider } from './src/components/Toast';
@@ -84,6 +85,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
+        <FavoritesProvider>
         <CartProvider>
           <NavigationContainer ref={navigationRef} onReady={onNavReady}>
             <StatusBar style="light" backgroundColor={colors.bg} />
@@ -92,6 +94,7 @@ export default function App() {
             <ToastProvider />
           </NavigationContainer>
         </CartProvider>
+        </FavoritesProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

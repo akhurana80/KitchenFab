@@ -10,6 +10,7 @@ import * as Location from 'expo-location';
 import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { useFavorites } from '../../context/FavoritesContext';
 import { OfferBannerSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
 import { OfferBanners as SharedOfferBanners, OfferModal as SharedOfferModal } from '../../components/OfferBanners';
 import { CartPreviewSheet } from '../../components/CartPreviewSheet';
@@ -116,6 +117,8 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selectedCuisine, setSelectedCuisine] = useState<string | null>(null);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const { favorites, favoriteIds } = useFavorites();
   const [searchResults, setSearchResults] = useState<TrendingRestaurant[]>([]);
   const [searching, setSearching] = useState(false);
   const [filters, setFilters] = useState<DishFilters>(EMPTY_FILTERS);
@@ -181,12 +184,14 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   }, [query, lat, lng, filters, filterCount]);
 
   const filtered = useMemo(() => {
-    const base = (query.trim() || filterCount > 0) ? searchResults : trending;
+    const base = favoritesOnly
+      ? favorites
+      : (query.trim() || filterCount > 0) ? searchResults : trending;
     if (!selectedCuisine) return base;
     return base.filter(r =>
       r.cuisine_type?.toLowerCase().includes(selectedCuisine.toLowerCase()) ?? false
     );
-  }, [trending, searchResults, query, selectedCuisine, filterCount]);
+  }, [favoritesOnly, favorites, trending, searchResults, query, selectedCuisine, filterCount]);
 
   // Microzone summary — only when we have real device coords
   const zone = useMemo(() => {
@@ -463,6 +468,19 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pillsRow}
         >
+          <Pressable
+            style={[styles.pill, favoritesOnly && styles.pillActive]}
+            onPress={() => { selectionTap(); setFavoritesOnly(v => !v); }}
+          >
+            <Ionicons
+              name={favoritesOnly ? 'heart' : 'heart-outline'}
+              size={13}
+              color={favoritesOnly ? '#fff' : '#FF3B5C'}
+            />
+            <Text style={[styles.pillLabel, favoritesOnly && styles.pillLabelActive]}>
+              Favourites{favoriteIds.size > 0 ? ` ${favoriteIds.size}` : ''}
+            </Text>
+          </Pressable>
           {CUISINE_CATEGORIES.map(c => {
             const isAll = c.label === 'All';
             const active = isAll ? !selectedCuisine : selectedCuisine === c.label;
@@ -537,20 +555,26 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
         {/* Restaurant list */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>
-            {selectedCuisine
-              ? selectedCuisine
-              : query
-                ? `Results for "${query}"`
-                : 'Trending Near You'}
+            {favoritesOnly
+              ? 'Your Favourites'
+              : selectedCuisine
+                ? selectedCuisine
+                : query
+                  ? `Results for "${query}"`
+                  : 'Trending Near You'}
           </Text>
           {loading || searching
             ? [0, 1, 2, 4].map(i => <RestaurantCardSkeleton key={i} />)
             : filtered.length === 0
               ? (
                 <View style={styles.empty}>
-                  <Ionicons name="restaurant-outline" size={48} color={colors.textMuted} />
-                  <Text style={styles.emptyTitle}>No restaurants found</Text>
-                  <Text style={styles.emptySub}>Try a different search or check back later</Text>
+                  <Ionicons name={favoritesOnly ? 'heart-outline' : 'restaurant-outline'} size={48} color={colors.textMuted} />
+                  <Text style={styles.emptyTitle}>{favoritesOnly ? 'No favourites yet' : 'No restaurants found'}</Text>
+                  <Text style={styles.emptySub}>
+                    {favoritesOnly
+                      ? 'Tap the ♥ on any restaurant to save it here'
+                      : 'Try a different search or check back later'}
+                  </Text>
                 </View>
               )
               : filtered.map(r => <RestaurantCard key={r.id} restaurant={r} showDistance={hasLocation} onPress={() =>
@@ -793,6 +817,12 @@ function RestaurantCard({ restaurant, onPress, showDistance }: {
   onPress: () => void;
   showDistance?: boolean;
 }) {
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const fav = isFavorite(restaurant.id);
+  const onHeart = () => {
+    lightImpact();
+    toggleFavorite(restaurant).catch(() => showToast("Couldn't update favourites"));
+  };
   const meta = [
     restaurant.cuisine_type,
     restaurant.rating != null ? `⭐ ${Number(restaurant.rating).toFixed(1)}` : null,
@@ -806,6 +836,15 @@ function RestaurantCard({ restaurant, onPress, showDistance }: {
   return (
     <Pressable style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]} onPress={onPress}>
       <FoodImage uri={restaurant.photo_url} style={styles.cardImagePlaceholder} emoji="🍽️" emojiSize={28} />
+      <Pressable
+        onPress={onHeart}
+        hitSlop={10}
+        style={styles.heartBtn}
+        accessibilityRole="button"
+        accessibilityLabel={fav ? 'Remove from favourites' : 'Add to favourites'}
+      >
+        <Ionicons name={fav ? 'heart' : 'heart-outline'} size={20} color={fav ? '#FF3B5C' : '#fff'} />
+      </Pressable>
       <View style={styles.cardBody}>
         <Text style={styles.cardName} numberOfLines={1}>{restaurant.name}</Text>
         <Text style={styles.cardMeta} numberOfLines={1}>{meta}</Text>
@@ -1134,6 +1173,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardBody: { flex: 1, padding: spacing.md, gap: 4 },
+  heartBtn: {
+    position: 'absolute', top: 6, right: 6, zIndex: 2,
+    width: 32, height: 32, borderRadius: 16,
+    alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.28)',
+  },
   cardName: { fontSize: 16, fontWeight: '800', color: colors.text },
   cardMeta: { ...typography.sm, color: colors.textSub },
   cardPrice: { ...typography.sm, color: colors.primary, fontWeight: '700' },
