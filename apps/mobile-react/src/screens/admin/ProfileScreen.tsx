@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../../context/AuthContext";
 import { AvatarPicker } from "../../components/AvatarPicker";
 import { api } from "../../api";
@@ -25,6 +26,7 @@ function decodeToken(token: string): JwtPayload | null {
 }
 
 export function AdminProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { token, logout } = useAuth();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -50,7 +52,7 @@ export function AdminProfileScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
       <FadeSlideIn index={0}>
         <View style={styles.avatarRow}>
           <AvatarPicker

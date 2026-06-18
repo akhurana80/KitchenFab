@@ -11,6 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { AdminDashboard } from "../../types";
@@ -248,6 +249,7 @@ function OrderFeed({ orders, counts, onPressOrder }: {
 }
 
 export function AdminDashboardScreen() {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const { run } = useOperation();
   const navigation = useNavigation<AdminNav>();
@@ -325,7 +327,7 @@ export function AdminDashboardScreen() {
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
     >
       {/* Header */}
