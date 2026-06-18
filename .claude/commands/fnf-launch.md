@@ -22,9 +22,9 @@ A friend must be able to: **log in → browse → place an order → (cash) → 
 - [x] **Cash payments** — Cash on Delivery (default for delivery), Cash on Pickup, Cash at Counter for instant dine-in. Cash orders skip the payment gateway entirely — no Razorpay/PhonePe needed. (`apps/mobile-customer/src/screens/customer/CheckoutScreen.tsx`)
 - [x] **DB hot-path indexes** — orders(status), orders(auto_cancel_at), order_status_history(order_id), otp_codes(phone, created_at). (`database/migrations/014_*`)
 - [x] **Right-sized infra** — pg pool 20→5; removed redundant `scripts/worker.js`; relaxed web polling (driver 10s→30s, restaurant 15s→30s; mobile already 30s).
+- [x] **End-to-end FNF dry run — PASS** — full critical path verified live across all three roles: customer pilot-OTP login → browse → place CASH delivery order → restaurant accept/prepare/ready → driver self-assign + live location push → customer sees status+dot → **delivered**. No dead-ends. Re-runnable as a one-command smoke test: `scripts/fnf-smoke-test.sh [BASE_URL]` (exits non-zero on any break). Last run: order reached `delivered`, exit 0.
 
 ## 🟢 0-cost & ready to build (no blockage — just say go)
-- [ ] **End-to-end FNF dry run** — pilot-OTP login → browse → place cash order → driver shares location → customer sees live dot → complete. Confirms no hidden dead-ends. (Highest value next step.)
 - [ ] **Sentry + UptimeRobot wiring** — add the SDK gated behind an env DSN so it's a no-op until keys are pasted. Code is 0-cost; the *accounts* are free but external (so it's a soft-blocker — wire the code now, paste keys later).
 - [ ] **Image compression on upload** (sharp) — reduces storage/egress. 0-cost code, but only worth it once a real upload pipeline exists (today menu photos are URLs). Revisit with the R2 move.
 - [ ] **Restaurant/menu seed for the pilot cluster** — load the first Indirapuram (Ahinsa Khand) founding partners' menus so the app has real choice on day one.
