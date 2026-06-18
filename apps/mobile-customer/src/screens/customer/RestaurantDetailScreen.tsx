@@ -11,6 +11,8 @@ import { useCart, OrderMode, OrderTypeAvailability, cartLineUnitPaise } from '..
 import { useFavorites } from '../../context/FavoritesContext';
 import { CartBar } from '../../components/CartBar';
 import { ItemCustomizationSheet } from '../../components/ItemCustomizationSheet';
+import PickupInfoModal from '../../components/PickupInfoModal';
+import QuickDineInInfoModal from '../../components/QuickDineInInfoModal';
 import { MenuItemSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
@@ -83,6 +85,18 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const [submittingFood, setSubmittingFood] = useState(false);
   const [vegFilter, setVegFilter] = useState<'all' | 'veg' | 'non_veg'>('all');
   const [customizeItem, setCustomizeItem] = useState<MenuItem | null>(null);
+  const [pickupModalVisible, setPickupModalVisible] = useState(false);
+  const [quickDineInModalVisible, setQuickDineInModalVisible] = useState(false);
+
+  // Switching to Pickup / Instant Table shows its info popup first (same as Home);
+  // the user confirms inside the popup to actually switch. Delivery switches directly.
+  function selectMode(mode: OrderMode) {
+    selectionTap();
+    if (mode === orderMode) return;
+    if (mode === 'pickup') { setPickupModalVisible(true); return; }
+    if (mode === 'quick_dine_in') { setQuickDineInModalVisible(true); return; }
+    setOrderMode(mode);
+  }
 
   useEffect(() => {
     SecureStore.getItemAsync('amber_veg_filter').then(v => {
@@ -275,7 +289,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                       <PressableScale
                         key={m.mode}
                         style={[styles.modeOption, active && styles.modeOptionActive]}
-                        onPress={() => { selectionTap(); setOrderMode(m.mode); }}
+                        onPress={() => selectMode(m.mode)}
                       >
                         <Ionicons name={m.icon} size={15} color={active ? colors.onPrimary : colors.textSub} />
                         <Text style={[styles.modeOptionText, active && styles.modeOptionTextActive]}>{m.label}</Text>
@@ -428,6 +442,17 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         visible={!!customizeItem}
         item={customizeItem}
         onClose={() => setCustomizeItem(null)}
+      />
+
+      <PickupInfoModal
+        visible={pickupModalVisible}
+        onConfirm={() => { setOrderMode('pickup'); setPickupModalVisible(false); }}
+        onDismiss={() => setPickupModalVisible(false)}
+      />
+      <QuickDineInInfoModal
+        visible={quickDineInModalVisible}
+        onConfirm={() => { setOrderMode('quick_dine_in'); setQuickDineInModalVisible(false); }}
+        onDismiss={() => setQuickDineInModalVisible(false)}
       />
     </View>
   );
