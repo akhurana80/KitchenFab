@@ -9,8 +9,9 @@ type FavoritesState = {
   favoriteIds: Set<string>;
   loading: boolean;
   isFavorite: (restaurantId: string) => boolean;
-  /** Optimistically toggle; pass the restaurant so the favourites list updates instantly. */
-  toggleFavorite: (restaurant: TrendingRestaurant) => Promise<void>;
+  /** Optimistically toggle. Pass a full card for instant list update, or just
+   *  { id, name } from screens that don't have the full object (the list resyncs after). */
+  toggleFavorite: (restaurant: { id: string } & Partial<TrendingRestaurant>) => Promise<void>;
   refresh: () => Promise<void>;
 };
 
@@ -47,7 +48,7 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
 
   const isFavorite = useCallback((id: string) => favoriteIds.has(id), [favoriteIds]);
 
-  const toggleFavorite = useCallback(async (restaurant: TrendingRestaurant) => {
+  const toggleFavorite = useCallback(async (restaurant: { id: string } & Partial<TrendingRestaurant>) => {
     const id = restaurant.id;
     const wasFav = favoriteIds.has(id);
     // Optimistic update.
@@ -56,10 +57,12 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
       if (wasFav) next.delete(id); else next.add(id);
       return next;
     });
-    setFavorites(prev => (wasFav ? prev.filter(r => r.id !== id) : [restaurant, ...prev.filter(r => r.id !== id)]));
+    setFavorites(prev => (wasFav ? prev.filter(r => r.id !== id) : [restaurant as TrendingRestaurant, ...prev.filter(r => r.id !== id)]));
     try {
       if (wasFav) await api.removeFavorite(id);
       else await api.addFavorite(id);
+      // Resync so partial objects (e.g. from the detail screen) get full card data.
+      void refresh();
     } catch (e) {
       // Revert on failure.
       setFavoriteIds(prev => {
@@ -67,10 +70,10 @@ export function FavoritesProvider({ children }: { children: React.ReactNode }) {
         if (wasFav) next.add(id); else next.delete(id);
         return next;
       });
-      setFavorites(prev => (wasFav ? [restaurant, ...prev.filter(r => r.id !== id)] : prev.filter(r => r.id !== id)));
+      setFavorites(prev => (wasFav ? [restaurant as TrendingRestaurant, ...prev.filter(r => r.id !== id)] : prev.filter(r => r.id !== id)));
       throw e;
     }
-  }, [favoriteIds]);
+  }, [favoriteIds, refresh]);
 
   return (
     <FavoritesContext.Provider value={{ favorites, favoriteIds, loading, isFavorite, toggleFavorite, refresh }}>

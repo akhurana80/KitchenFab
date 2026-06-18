@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { Pressable } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import {
   ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View,
@@ -7,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart, OrderMode, OrderTypeAvailability, cartLineUnitPaise } from '../../context/CartContext';
+import { useFavorites } from '../../context/FavoritesContext';
 import { CartBar } from '../../components/CartBar';
 import { ItemCustomizationSheet } from '../../components/ItemCustomizationSheet';
 import { MenuItemSkeleton } from '../../components/Skeleton';
@@ -43,9 +45,33 @@ const CART_ORDER_MODES: { mode: Exclude<OrderMode, 'dine_in'>; label: string; ic
 ];
 
 export default function RestaurantDetailScreen({ route, navigation }: RestaurantDetailScreenProps) {
-  const { restaurantId, editOrderId, initialMode } = route.params;
+  const { restaurantId, restaurantName, editOrderId, initialMode } = route.params;
   const isDineInEdit = !!editOrderId;
   const { token } = useAuth();
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const isFav = isFavorite(restaurantId);
+
+  // Heart in the header — toggles this restaurant in the customer's favourites.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => (
+        <Pressable
+          hitSlop={10}
+          style={{ paddingHorizontal: 4 }}
+          onPress={() => {
+            selectionTap();
+            toggleFavorite({ id: restaurantId, name: restaurantName }).catch(() =>
+              showToast("Couldn't update favourites")
+            );
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={isFav ? 'Remove from favourites' : 'Add to favourites'}
+        >
+          <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={22} color={isFav ? '#FF3B5C' : colors.text} />
+        </Pressable>
+      ),
+    });
+  }, [navigation, isFav, restaurantId, restaurantName, toggleFavorite]);
   const {
     addItem, removeItem, getQty, items: cartItems, totalPaise,
     orderMode, setOrderMode, setRestaurantSupports,
