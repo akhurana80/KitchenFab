@@ -129,18 +129,37 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
                   <View style={styles.section}>
                     <SectionLabel line>Items</SectionLabel>
                     <Card elevated={false} unpadded style={styles.card}>
-                      {order.items.map((item, i) => (
-                        <View
-                          key={i}
-                          style={[styles.itemRow, i < order.items.length - 1 && styles.itemRowBorder]}
-                        >
-                          <Text style={styles.itemQty}>{item.quantity}×</Text>
-                          <Text style={styles.itemName}>{item.name}</Text>
-                          <Text style={styles.itemPrice}>
-                            {formatCurrency(item.price_paise * item.quantity)}
-                          </Text>
-                        </View>
-                      ))}
+                      {order.items.map((item, i) => {
+                        const mods = Array.isArray(item.modifiers)
+                          ? item.modifiers.filter(m => m && m.name)
+                          : [];
+                        return (
+                          <View
+                            key={i}
+                            style={[styles.itemBlock, i < order.items.length - 1 && styles.itemRowBorder]}
+                          >
+                            <View style={styles.itemRow}>
+                              <Text style={styles.itemQty}>{item.quantity}×</Text>
+                              <Text style={styles.itemName}>{item.name}</Text>
+                              <Text style={styles.itemPrice}>
+                                {formatCurrency(item.price_paise * item.quantity)}
+                              </Text>
+                            </View>
+                            {mods.length > 0 && (
+                              <View style={styles.modifierList}>
+                                {mods.map((m, mi) => (
+                                  <View key={mi} style={styles.modifierRow}>
+                                    <Text style={styles.modifierName}>• {m.name}</Text>
+                                    {m.pricePaise ? (
+                                      <Text style={styles.modifierPrice}>+{formatCurrency(m.pricePaise)}</Text>
+                                    ) : null}
+                                  </View>
+                                ))}
+                              </View>
+                            )}
+                          </View>
+                        );
+                      })}
                     </Card>
                   </View>
                 </FadeSlideIn>
@@ -334,17 +353,20 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
 
+  itemBlock: { paddingHorizontal: 14, paddingVertical: 12 },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 12,
     gap: 10,
   },
   itemRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
   itemQty: { color: TEXT3, fontSize: 13, fontWeight: "700", width: 24, textAlign: "right", fontVariant: ["tabular-nums"] },
   itemName: { flex: 1, color: TEXT, fontSize: 14 },
   itemPrice: { color: TEXT2, fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  modifierList: { marginTop: 7, marginLeft: 34, gap: 4 },
+  modifierRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  modifierName: { flex: 1, color: TEXT2, fontSize: 12.5, lineHeight: 17 },
+  modifierPrice: { color: TEXT2, fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] },
 
   emptyItems: { color: TEXT3, fontSize: 13, textAlign: "center", paddingVertical: 20 },
 

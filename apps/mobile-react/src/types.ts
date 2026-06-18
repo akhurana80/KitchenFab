@@ -59,7 +59,7 @@ export type OrderSummary = {
   party_size?: number | null;
   scheduled_at?: string | null;
   created_at?: string;
-  items: Array<{ name: string; quantity: number; price_paise: number; modifiers: unknown }>;
+  items: Array<{ name: string; quantity: number; price_paise: number; modifiers?: Array<{ name: string; pricePaise?: number }> | null }>;
   history: Array<{ status: string; note: string | null; created_at: string }>;
 };
 
