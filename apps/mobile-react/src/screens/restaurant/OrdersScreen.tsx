@@ -230,7 +230,7 @@ function TabBar<T extends string>({
             <Ionicons
               name={(isActive ? iconOn : iconOff) as any}
               size={iconSize}
-              color={isActive ? color : colors.muted}
+              color={isActive ? color : colors.text}
             />
             {count > 0 && (
               <View style={styles.tabCount}>

@@ -28,7 +28,7 @@ export function RestaurantNavigator() {
   return (
     <Tab.Navigator
       initialRouteName={initialTab}
-      screenOptions={{ headerShown: false, tabBarActiveTintColor: "#FF3B30", tabBarStyle: { backgroundColor: "#0A0A0A", borderTopColor: "#1E1E1E" }, tabBarInactiveTintColor: "#48484A" }}
+      screenOptions={{ headerShown: false, tabBarActiveTintColor: "#FF3B30", tabBarStyle: { backgroundColor: "#0A0A0A", borderTopColor: "#1E1E1E" }, tabBarInactiveTintColor: "#FFFFFF" }}
     >
       <Tab.Screen name="RestaurantOrders" component={RestaurantOrdersScreen} options={{ title: "Orders" }} />
       <Tab.Screen name="RestaurantMenu" component={RestaurantMenuScreen} options={{ title: "Menu" }} />
