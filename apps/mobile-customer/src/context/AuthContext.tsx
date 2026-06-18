@@ -44,6 +44,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   async function registerPushToken() {
+    // Expo Go (SDK 53+) removed push-notification support, so getExpoPushTokenAsync
+    // throws there. Skip silently in Expo Go — real push needs a dev/production build.
+    if (Constants.appOwnership === 'expo') {
+      console.log('Skipping push token registration in Expo Go (needs a dev build)');
+      return;
+    }
     try {
       if (Platform.OS === 'android') {
         await Notifications.setNotificationChannelAsync('orders', {
@@ -71,7 +77,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.warn('Notification permissions denied');
       }
     } catch (error) {
-      console.error('Push token registration error:', error);
+      // Non-fatal: never block login on push registration.
+      console.warn('Push token registration skipped:', error);
     }
   }
 
@@ -106,7 +113,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUserId(claims.sub ?? '');
     setPhone(claims.phone ?? '');
     try { setProfile(await api.getProfile()); } catch { /* ignore */ }
-    await registerPushToken();
+    // Fire-and-forget: login must complete regardless of push registration.
+    void registerPushToken();
   }
 
   async function logout() {

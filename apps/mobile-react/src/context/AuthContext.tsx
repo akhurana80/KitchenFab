@@ -30,7 +30,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (nextRefreshToken) {
       await SecureStore.setItemAsync("amberkitchen.refresh_token", nextRefreshToken);
     }
-    // Register push token so backend can notify restaurant/driver of new orders
+    // Register push token so backend can notify restaurant/driver of new orders.
+    // Expo Go (SDK 53+) removed push support, so getExpoPushTokenAsync throws there —
+    // skip silently (login already completed above). Real push needs a dev build.
+    if (Constants.appOwnership === "expo") {
+      console.log("Skipping push token registration in Expo Go (needs a dev build)");
+      return;
+    }
     try {
       if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("orders", {
@@ -58,7 +64,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.warn("Notification permissions denied");
       }
     } catch (error) {
-      console.error("Push token registration error:", error);
+      // Non-fatal: never block login on push registration.
+      console.warn("Push token registration skipped:", error);
     }
   }, []);
 
