@@ -710,7 +710,7 @@ export function RestaurantOrdersScreen() {
                 {item.order_type === "pickup" && item.status === "accepted" ? (
                   <View style={styles.waitingBlock}>
                     <Text style={styles.waitingTitle}>🍳  Start Preparing</Text>
-                    <Text style={styles.waitingSub}>Waiting for customer 50% deposit</Text>
+                    <Text style={styles.waitingSub}>Waiting for customer to head over (taps “I'm On My Way”)</Text>
                   </View>
                 ) : (
                   <Button

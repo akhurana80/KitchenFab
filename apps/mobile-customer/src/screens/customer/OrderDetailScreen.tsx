@@ -142,19 +142,21 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   async function handleOnMyWay() {
     Alert.alert(
       "I'm On My Way",
-      "This will notify the restaurant to start preparation. 50% of your total will be charged now.",
+      "This notifies the restaurant to start preparing. Pay your 50% deposit by cash at the counter, or online now.",
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: 'Notify & Pay 50%',
+          text: 'Notify Restaurant',
           onPress: async () => {
             successFeedback();
             setPickupLoading(true);
             try {
               const result = await api.pickupOnMyWay(orderId);
-              showToast({ message: 'Restaurant notified! Proceed to payment.', type: 'success' });
-              // Initiate 50% deposit — user selects payment method
-              Alert.alert('Pay 50% Deposit', `₹${Math.round(result.depositPaise / 100)} due now to confirm your pickup`, [
+              showToast({ message: 'Restaurant notified — they will start preparing.', type: 'success' });
+              // 50% deposit — cash at the counter, or pay online now. (Online needs a gateway;
+              // cash keeps pickup working in the cash pilot.)
+              Alert.alert('Confirm Pickup', `Pay your ₹${Math.round(result.depositPaise / 100)} deposit by cash at the counter, or online now:`, [
+                { text: 'Pay Cash at Counter', onPress: () => { showToast({ message: `You're all set — pay cash when you collect your order.`, type: 'info' }); load(); } },
                 { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.depositPaise, orderId) },
                 { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.depositPaise, orderId) },
                 { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.depositPaise, orderId) },
