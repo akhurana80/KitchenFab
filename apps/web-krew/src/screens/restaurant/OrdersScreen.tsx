@@ -794,7 +794,7 @@ function OrderCard({
       {isPickupOnTheWay && (
         <div className="mt-2 flex items-center gap-2 bg-warning/10 border border-warning/30 rounded-xl px-3 py-2">
           <Navigation size={16} className="text-warning" />
-          <span className="text-sm font-semibold text-warning">Customer is on the way · deposit paid</span>
+          <span className="text-sm font-semibold text-warning">Customer is on the way</span>
         </div>
       )}
 
@@ -842,7 +842,7 @@ function OrderCard({
               <ChefHat size={14} />
               Start Preparing
             </button>
-            <span className="text-xs text-muted">Waiting for 50% deposit</span>
+            <span className="text-xs text-muted">Waiting for customer to head over (taps "I'm On My Way")</span>
           </div>
         )}
 
