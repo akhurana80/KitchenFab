@@ -23,13 +23,27 @@ A friend must be able to: **log in → browse → place an order → (cash) → 
 - [x] **DB hot-path indexes** — orders(status), orders(auto_cancel_at), order_status_history(order_id), otp_codes(phone, created_at). (`database/migrations/014_*`)
 - [x] **Right-sized infra** — pg pool 20→5; removed redundant `scripts/worker.js`; relaxed web polling (driver 10s→30s, restaurant 15s→30s; mobile already 30s).
 - [x] **End-to-end FNF dry run — PASS** — full critical path verified live across all three roles: customer pilot-OTP login → browse → place CASH delivery order → restaurant accept/prepare/ready → driver self-assign + live location push → customer sees status+dot → **delivered**. No dead-ends. Re-runnable as a one-command smoke test: `scripts/fnf-smoke-test.sh [BASE_URL]` (exits non-zero on any break). Last run: order reached `delivered`, exit 0.
+- [x] **Phase 0 legal/compliance** — Aadhaar data minimisation (driver onboarding keeps only last-4 + selfie; card images never stored; migration 018 purges old); draft Privacy/Terms/Grievance screens + login consent. *Final policy wording pending lawyer.* (`LegalModal.tsx`, `driver-onboarding.routes.ts`, `docs/legal-compliance-plan.md`)
+- [x] **Config profiles (FNF vs production)** — `APP_PROFILE=fnf` loads `.env.fnf`; `APP_PROFILE=production` loads `.env.production` (OS env > profile file > shared `.env`). Two documented templates: `backend/.env.fnf.example` (cash-only, allowlist lock, GST off) and `backend/.env.production.example` (real SMS/Razorpay/GST on). Going live = swap the profile + fill the prod file. (`backend/src/config.ts`)
 
-## 🟢 0-cost & ready to build (no blockage — just say go)
-- [ ] **Sentry + UptimeRobot wiring** — add the SDK gated behind an env DSN so it's a no-op until keys are pasted. Code is 0-cost; the *accounts* are free but external (so it's a soft-blocker — wire the code now, paste keys later).
-- [ ] **Image compression on upload** (sharp) — reduces storage/egress. 0-cost code, but only worth it once a real upload pipeline exists (today menu photos are URLs). Revisit with the R2 move.
-- [ ] **Restaurant/menu seed for the pilot cluster** — load the first Indirapuram (Ahinsa Khand) founding partners' menus so the app has real choice on day one.
+## 🎛️ Go-live readiness — two buckets
+The single most useful framing: **only one of these is code.** Build bucket A now (cheap, de-risks launch); but bucket B is the *real* critical path because code can't shortcut a registration's lead time — **start bucket B in parallel today.**
 
-## 🔴 Blocked — needs the founder to supply something (parked, not pilot-blocking)
+**Bucket A — code we can finish now (config-gated, dormant until prod):** GST engine, reconciliation/reports, Sentry/UptimeRobot, FSSAI-number display, DPDP delete-my-data. All flip on via the production profile.
+
+**Bucket B — external, with lead times (START NOW):**
+- Company incorporation (~2 wks) · GSTIN + TAN (~1–2 wks) · **FSSAI platform license (~1–2 months — longest pole)** · Razorpay/sub-merchant KYC (~1–2 wks) · DLT + SMS sender (~10 days) · current bank account / PA onboarding · trademark "OG"/"KREW" (months, file early) · lawyer-drafted ToS/Privacy + restaurant/driver agreements · domain + Apple/Google developer accounts.
+
+## 🟢 Bucket A — build-ahead, config-gated (just say go)
+- [ ] **GST engine** — commission-on-food-value payout fix, 18% on platform/delivery fees, packaging, SAC-coded tax invoice. Gated on a real GSTIN (off in FNF). Plan: `docs/gst-engine-plan.md`.
+- [ ] **Reconciliation & reports** — founder/super-admin financial statements + CSV/print/PDF. Cash reconciliation is useful in FNF *now*; GST/settlement columns light up at prod. Plan: `docs/reconciliation-reports-plan.md`.
+- [ ] **FSSAI number display + expiry check** — show each restaurant's FSSAI licence in-app (we already capture it). Required disclosure.
+- [ ] **DPDP "delete my data"** — account + personal-data deletion / consent-withdrawal endpoint.
+- [ ] **Sentry + UptimeRobot wiring** — SDK gated behind an env DSN; no-op until keys pasted.
+- [ ] **Image compression on upload** (sharp) — revisit with the R2 move.
+- [ ] **Restaurant/menu seed for the pilot cluster** — load the first Indirapuram founding partners' menus.
+
+## 🔴 Bucket B — external, with lead times (parked code-wise, but START these NOW)
 - [ ] **Android map tiles** — needs a free Google Maps **Android SDK key** (not a Map ID). Code is wired to read `EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY`; paste a key into `apps/mobile-customer/.env` and rebuild. iOS/web already work without it.
 - [ ] **MSG91 OTP (real SMS)** — needs DLT registration (~₹5–12k) + API key. *Mitigated for FNF by the pilot allowlist; only needed when opening to the public.*
 - [ ] **Razorpay** (online payments / split / payouts) — needs KYC of you + sub-merchants. *Not needed for FNF — cash covers it.*

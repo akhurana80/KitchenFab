@@ -1,8 +1,19 @@
 import dotenv from "dotenv";
 
+// Deployment profile decides which env file is loaded:
+//   APP_PROFILE=fnf         -> .env.fnf          (friends-and-family pilot)
+//   APP_PROFILE=production  -> .env.production    (live)
+// Precedence: real OS env vars > .env.<profile> > shared .env fallback.
+// (dotenv never overwrites an already-set variable, so the first load wins.)
+const appProfile = (process.env.APP_PROFILE ?? "fnf").toLowerCase();
+dotenv.config({ path: `.env.${appProfile}` });
 dotenv.config();
+console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: `config profile: ${appProfile}` }));
 
 export const config = {
+  appProfile,
+  isFnf: appProfile === "fnf",
+  isProduction: appProfile === "production",
   nodeEnv: process.env.NODE_ENV ?? "development",
   port: Number(process.env.PORT ?? 8080),
   databaseUrl: required("DATABASE_URL"),
