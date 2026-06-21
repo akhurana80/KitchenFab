@@ -11,6 +11,7 @@ import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { PaymentMethodsModal } from '../../components/PaymentMethodsModal';
 import { SavedAddressesModal } from '../../components/SavedAddressesModal';
+import { LegalModal, LegalSection } from '../../components/LegalModal';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
 import { Button, Card, FadeSlideIn, PressableScale } from '../../components/ui';
 import { selectionTap, successFeedback, warningFeedback } from '../../utils/haptics';
@@ -63,6 +64,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const [sending, setSending] = useState(false);
   const [showPayments, setShowPayments] = useState(false);
   const [showAddresses, setShowAddresses] = useState(false);
+  const [legalSection, setLegalSection] = useState<LegalSection | null>(null);
 
   useEffect(() => {
     SecureStore.getItemAsync(PHOTO_KEY).then(uri => { if (uri) setPhotoUri(uri); }).catch(() => {});
@@ -305,6 +307,23 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
 
         <PaymentMethodsModal visible={showPayments} onClose={() => setShowPayments(false)} />
         <SavedAddressesModal visible={showAddresses} onClose={() => setShowAddresses(false)} />
+
+        {/* Legal & policies */}
+        <FadeSlideIn delay={150}>
+          <Card elevation="sm" noPadding style={styles.actionsCard}>
+            <ActionRow icon="🛡️" label="Privacy Policy" sub="How we use your data" onPress={() => setLegalSection('privacy')} />
+            <View style={styles.rowDivider} />
+            <ActionRow icon="📄" label="Terms of Service" sub="The rules for using OG" onPress={() => setLegalSection('terms')} />
+            <View style={styles.rowDivider} />
+            <ActionRow icon="⚖️" label="Grievance & Support" sub="Raise a complaint or data request" onPress={() => setLegalSection('grievance')} />
+          </Card>
+        </FadeSlideIn>
+
+        <LegalModal
+          visible={legalSection !== null}
+          section={legalSection ?? 'privacy'}
+          onClose={() => setLegalSection(null)}
+        />
 
         {/* Support */}
         <FadeSlideIn delay={180} style={{ gap: spacing.lg }}>

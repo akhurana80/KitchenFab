@@ -9,6 +9,7 @@ import { useAuth } from '../../context/AuthContext';
 import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, radius, spacing, typography } from '../../theme';
 import { Button, Card, FadeSlideIn, PressableScale } from '../../components/ui';
+import { LegalModal, LegalSection } from '../../components/LegalModal';
 import { errorFeedback, successFeedback } from '../../utils/haptics';
 
 export default function LoginScreen() {
@@ -20,6 +21,7 @@ export default function LoginScreen() {
   const [resendIn, setResendIn] = useState(0);
   const [pendingToken, setPendingToken] = useState('');
   const [firstName, setFirstName] = useState('');
+  const [legalSection, setLegalSection] = useState<LegalSection | null>(null);
   const [devCode, setDevCode] = useState<string | null>(null);
   const resendTimer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -189,6 +191,13 @@ export default function LoginScreen() {
                     disabled={!phoneValid || loading}
                     onPress={sendOtp}
                   />
+                  <Text style={styles.consentText}>
+                    By continuing, you agree to our{' '}
+                    <Text style={styles.consentLink} onPress={() => setLegalSection('terms')}>Terms of Service</Text>
+                    {' '}and{' '}
+                    <Text style={styles.consentLink} onPress={() => setLegalSection('privacy')}>Privacy Policy</Text>, and
+                    consent to our use of your data and location to provide the service.
+                  </Text>
                 </>
               ) : (
                 <>
@@ -252,6 +261,11 @@ export default function LoginScreen() {
           </FadeSlideIn>
         </ScrollView>
       </KeyboardAvoidingView>
+      <LegalModal
+        visible={legalSection !== null}
+        section={legalSection ?? 'terms'}
+        onClose={() => setLegalSection(null)}
+      />
     </View>
   );
 }
@@ -298,6 +312,8 @@ const styles = StyleSheet.create({
     fontWeight: fontWeights.semibold,
   },
   validationHint: { fontSize: 12, color: colors.error, marginTop: -spacing.sm },
+  consentText: { fontSize: 11.5, color: colors.textMuted, lineHeight: 17, textAlign: 'center', marginTop: spacing.sm },
+  consentLink: { color: colors.primary, fontWeight: fontWeights.semibold },
   nameInput: {
     backgroundColor: colors.card,
     borderRadius: radius.sm,

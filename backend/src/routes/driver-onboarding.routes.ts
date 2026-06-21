@@ -13,16 +13,19 @@ function referralCode(userId: string) {
   return `AKD${userId.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
 
-function mockOcrConfidence(aadhaarLast4: string, frontUrl?: string, backUrl?: string) {
+// Aadhaar data minimisation (DPDP Act / Aadhaar Act): we deliberately do NOT
+// store the Aadhaar card images. We retain only the last 4 digits plus the
+// driver's own selfie for identity. Verification runs at submit time on what's
+// provided and never depends on persisting the full Aadhaar document.
+function mockOcrConfidence(aadhaarLast4: string) {
   if (!/^\d{4}$/.test(aadhaarLast4)) {
     return { status: "failed", confidence: 0 };
   }
-  const documentScore = frontUrl && backUrl ? 94 : 78;
-  return { status: documentScore >= 80 ? "verified" : "pending", confidence: documentScore };
+  return { status: "verified", confidence: 85 };
 }
 
-function mockFaceMatchScore(selfieUrl?: string, aadhaarFrontUrl?: string) {
-  if (!selfieUrl || !aadhaarFrontUrl) {
+function mockFaceMatchScore(selfieUrl?: string) {
+  if (!selfieUrl) {
     return { status: "pending", score: 0 };
   }
   return { status: "verified", score: 91 };
@@ -44,8 +47,8 @@ driverOnboardingRoutes.post("/signup", requireRole("driver", "admin", "super_adm
       referredByCode: z.string().optional()
     }).parse(req.body);
 
-    const ocr = mockOcrConfidence(body.aadhaarLast4, body.aadhaarFrontUrl, body.aadhaarBackUrl);
-    const selfie = mockFaceMatchScore(body.selfieUrl, body.aadhaarFrontUrl);
+    const ocr = mockOcrConfidence(body.aadhaarLast4);
+    const selfie = mockFaceMatchScore(body.selfieUrl);
     const code = referralCode(req.user!.id);
 
     const result = await transaction(async client => {
@@ -79,8 +82,8 @@ driverOnboardingRoutes.post("/signup", requireRole("driver", "admin", "super_adm
           body.fullName,
           body.phone ?? null,
           body.aadhaarLast4,
-          body.aadhaarFrontUrl ?? null,
-          body.aadhaarBackUrl ?? null,
+          null, // Aadhaar front image — intentionally not persisted (data minimisation)
+          null, // Aadhaar back image — intentionally not persisted (data minimisation)
           body.selfieUrl ?? null,
           ocr.status,
           ocr.confidence,
@@ -150,36 +153,31 @@ driverOnboardingRoutes.post("/background-check", requireRole("driver", "admin", 
 
 driverOnboardingRoutes.patch("/documents", requireRole("driver", "admin", "super_admin"), async (req, res, next) => {
   try {
-    const body = z.object({
+    // Accept (and ignore) any image URLs for backward compatibility — Aadhaar
+    // images are never persisted. We re-run verification from the last 4 digits.
+    z.object({
       aadhaarFrontUrl: z.string().min(10).optional(),
       aadhaarBackUrl: z.string().min(10).optional(),
     }).parse(req.body);
 
-    const existing = await query<{
-      aadhaar_last4: string;
-      aadhaar_front_url: string | null;
-      aadhaar_back_url: string | null;
-    }>(
-      "select aadhaar_last4, aadhaar_front_url, aadhaar_back_url from driver_onboarding where user_id = $1",
+    const existing = await query<{ aadhaar_last4: string }>(
+      "select aadhaar_last4 from driver_onboarding where user_id = $1",
       [req.user!.id]
     );
     if (!existing.rows[0]) return res.status(404).json({ error: "No driver application found. Complete initial onboarding first." });
 
-    const row = existing.rows[0];
-    const frontUrl = body.aadhaarFrontUrl ?? row.aadhaar_front_url ?? undefined;
-    const backUrl = body.aadhaarBackUrl ?? row.aadhaar_back_url ?? undefined;
-    const ocr = mockOcrConfidence(row.aadhaar_last4, frontUrl, backUrl);
+    const ocr = mockOcrConfidence(existing.rows[0].aadhaar_last4);
 
     const result = await query(
       `update driver_onboarding
-       set aadhaar_front_url = coalesce($2, aadhaar_front_url),
-           aadhaar_back_url = coalesce($3, aadhaar_back_url),
-           ocr_status = $4,
-           ocr_confidence = $5,
+       set aadhaar_front_url = null,
+           aadhaar_back_url = null,
+           ocr_status = $2,
+           ocr_confidence = $3,
            updated_at = now()
        where user_id = $1
        returning *`,
-      [req.user!.id, body.aadhaarFrontUrl ?? null, body.aadhaarBackUrl ?? null, ocr.status, ocr.confidence]
+      [req.user!.id, ocr.status, ocr.confidence]
     );
     res.json(result.rows[0]);
   } catch (error) {

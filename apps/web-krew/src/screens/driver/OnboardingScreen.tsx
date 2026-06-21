@@ -205,35 +205,6 @@ function ApplicationStatus({
 }) {
   const { show } = useToast();
   const [runningBgCheck, setRunningBgCheck] = useState(false);
-  const [reuploadFront, setReuploadFront] = useState<DocState>({ url: null, state: 'idle' });
-  const [reuploadBack, setReuploadBack] = useState<DocState>({ url: null, state: 'idle' });
-  const [savingDocs, setSavingDocs] = useState(false);
-
-  async function uploadFile(
-    file: File,
-    setter: React.Dispatch<React.SetStateAction<DocState>>,
-  ) {
-    setter({ url: null, state: 'uploading' });
-    try {
-      const reader = new FileReader();
-      const base64 = await new Promise<string>((resolve, reject) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const result = await api.createAzureBlobAsset(
-        token,
-        file.name,
-        file.type,
-        file.size,
-        base64,
-      );
-      setter({ url: result.url, state: 'done' });
-    } catch (e) {
-      show(e instanceof Error ? e.message : 'Upload failed', 'error');
-      setter({ url: null, state: 'error' });
-    }
-  }
 
   async function handleRunBgCheck() {
     if (runningBgCheck) return;
@@ -246,26 +217,6 @@ function ApplicationStatus({
       show(e instanceof Error ? e.message : 'Failed to start background check', 'error');
     } finally {
       setRunningBgCheck(false);
-    }
-  }
-
-  async function handleSaveDocs() {
-    if (!reuploadFront.url && !reuploadBack.url) {
-      show('Upload at least one document', 'error');
-      return;
-    }
-    setSavingDocs(true);
-    try {
-      await api.updateAadhaarDocs(token, {
-        ...(reuploadFront.url ? { aadhaarFrontUrl: reuploadFront.url } : {}),
-        ...(reuploadBack.url ? { aadhaarBackUrl: reuploadBack.url } : {}),
-      });
-      show('Documents updated!', 'success');
-      onReload();
-    } catch (e) {
-      show(e instanceof Error ? e.message : 'Failed to update documents', 'error');
-    } finally {
-      setSavingDocs(false);
     }
   }
 
@@ -346,43 +297,14 @@ function ApplicationStatus({
         </div>
       )}
 
-      {/* Re-upload documents if rejected */}
+      {/* Verification needs attention */}
       {docsRejected && (
-        <div className="bg-surface border border-primary/30 rounded-2xl p-5 space-y-4">
-          <div>
-            <p className="text-sm font-bold text-primary">Documents Rejected</p>
-            <p className="text-xs text-sub mt-0.5">
-              Please re-upload your Aadhaar documents below.
-            </p>
-          </div>
-          <FileUploadButton
-            label="Aadhaar Front"
-            doc={reuploadFront}
-            onFile={(f) => uploadFile(f, setReuploadFront)}
-          />
-          <FileUploadButton
-            label="Aadhaar Back"
-            doc={reuploadBack}
-            onFile={(f) => uploadFile(f, setReuploadBack)}
-          />
-          <button
-            onClick={handleSaveDocs}
-            disabled={
-              savingDocs ||
-              (reuploadFront.state === 'uploading' || reuploadBack.state === 'uploading') ||
-              (!reuploadFront.url && !reuploadBack.url)
-            }
-            className="btn-success w-full"
-          >
-            {savingDocs ? (
-              <>
-                <Spinner size={16} />
-                <span>Saving…</span>
-              </>
-            ) : (
-              'Save Documents'
-            )}
-          </button>
+        <div className="bg-surface border border-primary/30 rounded-2xl p-5">
+          <p className="text-sm font-bold text-primary">Verification needs attention</p>
+          <p className="text-xs text-sub mt-0.5">
+            One of your checks didn't pass. Please contact support to resolve it — for your
+            privacy we don't collect Aadhaar card photos.
+          </p>
         </div>
       )}
     </div>
@@ -403,9 +325,8 @@ export default function OnboardingScreen() {
   const [fullName, setFullName] = useState('');
   const [aadhaarLast4, setAadhaarLast4] = useState('');
 
-  // Step 2 state
-  const [aadhaarFront, setAadhaarFront] = useState<DocState>({ url: null, state: 'idle' });
-  const [aadhaarBack, setAadhaarBack] = useState<DocState>({ url: null, state: 'idle' });
+  // Step 2 state — Aadhaar card images are no longer collected (we keep only
+  // the last 4 digits + a selfie), per data-minimisation policy.
   const [selfie, setSelfie] = useState<DocState>({ url: null, state: 'idle' });
 
   // Step 3 state
@@ -474,14 +395,6 @@ export default function OnboardingScreen() {
   // ── Step 2: next ──────────────────────────────────────────────────────────
 
   function handleStep2Next() {
-    if (aadhaarFront.state !== 'done') {
-      show('Please upload Aadhaar Front', 'error');
-      return;
-    }
-    if (aadhaarBack.state !== 'done') {
-      show('Please upload Aadhaar Back', 'error');
-      return;
-    }
     if (selfie.state !== 'done') {
       show('Please upload a Selfie', 'error');
       return;
@@ -499,21 +412,11 @@ export default function OnboardingScreen() {
       await api.submitDriverOnboarding(token, {
         fullName: fullName.trim(),
         aadhaarLast4: aadhaarLast4.trim(),
-        aadhaarFrontUrl: aadhaarFront.url ?? undefined,
-        aadhaarBackUrl: aadhaarBack.url ?? undefined,
         selfieUrl: selfie.url ?? undefined,
         bankAccountLast4: bankLast4.trim() || undefined,
         upiId: upiId.trim() || undefined,
         referredByCode: referral.trim() || undefined,
       });
-
-      // Run OCR and face verification (same as mobile)
-      if (aadhaarFront.url) {
-        try { await api.verifyAzureOcr(token, aadhaarFront.url); } catch { /* non-blocking */ }
-      }
-      if (selfie.url && aadhaarFront.url) {
-        try { await api.verifyAzureFace(token, selfie.url, aadhaarFront.url); } catch { /* non-blocking */ }
-      }
 
       show('Application submitted!', 'success');
       await loadApplication();
@@ -603,19 +506,12 @@ export default function OnboardingScreen() {
         <div className="space-y-5">
           <div className="card p-5 space-y-4">
             <div>
-              <p className="text-base font-black text-text mb-0.5">Document Upload</p>
-              <p className="text-xs text-sub">Upload clear photos of your documents.</p>
+              <p className="text-base font-black text-text mb-0.5">Identity Selfie</p>
+              <p className="text-xs text-sub">
+                Upload a clear selfie for verification. For your privacy we only keep the
+                last 4 digits of your Aadhaar — we don't store Aadhaar card photos.
+              </p>
             </div>
-            <FileUploadButton
-              label="Aadhaar Front"
-              doc={aadhaarFront}
-              onFile={(f) => uploadFile(f, setAadhaarFront)}
-            />
-            <FileUploadButton
-              label="Aadhaar Back"
-              doc={aadhaarBack}
-              onFile={(f) => uploadFile(f, setAadhaarBack)}
-            />
             <FileUploadButton
               label="Selfie"
               doc={selfie}
@@ -628,11 +524,7 @@ export default function OnboardingScreen() {
             </button>
             <button
               onClick={handleStep2Next}
-              disabled={
-                aadhaarFront.state === 'uploading' ||
-                aadhaarBack.state === 'uploading' ||
-                selfie.state === 'uploading'
-              }
+              disabled={selfie.state === 'uploading'}
               className="btn-success flex-1"
             >
               Next: Payment Info
