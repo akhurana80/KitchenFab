@@ -229,6 +229,8 @@ def build_pdf(doc, path):
 # ================= CONTENT =================
 
 D = Doc()
+COL_LEAN_R = PW - MR - 100
+COL_REAL_R = PW - MR
 
 def row(label, value, size=10.5, color=DARK, bold_val=True, indent=0):
     D.ensure(size * 1.5)
@@ -238,54 +240,78 @@ def row(label, value, size=10.5, color=DARK, bold_val=True, indent=0):
     D.page().text_line(PW - MR - vw, yy, [(value, bold_val)], size, color)
     D.y -= size * 1.5
 
+def row3(label, lean, real, size=10, color=DARK, bold=True, indent=0):
+    D.ensure(size * 1.5)
+    yy = D.y - size
+    D.page().text_line(ML + indent, yy, runs_from(label), size, color)
+    lw = run_width(lean, bold, size); D.page().text_line(COL_LEAN_R - lw, yy, [(lean, bold)], size, color)
+    rw = run_width(real, bold, size); D.page().text_line(COL_REAL_R - rw, yy, [(real, bold)], size, color)
+    D.y -= size * 1.5
+
+def hdr3(c1, c2):
+    D.ensure(13)
+    yy = D.y - 9
+    w1 = run_width(c1, True, 9); D.page().text_line(COL_LEAN_R - w1, yy, [(c1, True)], 9, GRAY)
+    w2 = run_width(c2, True, 9); D.page().text_line(COL_REAL_R - w2, yy, [(c2, True)], 9, GRAY)
+    D.y -= 13
+
 def rule_line(gb=2, ga=4):
     D.y -= gb
     D.page().line(ML, D.y, PW - MR, D.y, RULE, 0.8)
     D.y -= ga
 
 D.tag("FOUNDER  ·  YEAR-1 BUDGET")
-D.heading("OG / KREW — Year-1 Cost Budget (India)", 17, ACCENT, 2, 2)
-D.para("Compliance + infrastructure, with startup credits & discounts applied. Approx 2026 INR (Rs.); about Rs.83 = $1. Government fees fixed; professional fees vary — confirm with a CA/CS.", 9, GRAY, gap=6)
+D.heading("OG / KREW — Year-1 Cost Budget (India)", 16, ACCENT, 2, 2)
+D.para("Compliance + infrastructure, with startup credits & discounts. Two columns: **Lean** = best case (all credits, minimal trademark, light CA); **Realistic** = full 2-class trademark + real CA/audit + insurance + business email. Approx 2026 INR (Rs.); ~Rs.83 = $1. Not legal/tax advice — confirm with a CA/CS.", 9, GRAY, gap=6)
 
-D.heading("Assumptions", 11, DARK, 2, 3)
-D.para("DPIIT Startup + Udyam (free) -> trademark at the discounted rate. Microsoft Founders Hub credits -> hosting Rs.0. Maps client-styled (no Map ID) -> Rs.0. Early scale ~100 orders/day. Trademark = 2 marks (OG, KREW) x 1 core class.", 9.5, DARK, gap=8)
-
-D.heading("1.  First-year one-time", 12.5, ACCENT, 4, 4, rule=True)
-row("Company incorporation (Pvt Ltd)", "Rs.12,000")
-row("Trademark - 2 marks x 1 class (startup rate + attorney)", "Rs.17,000")
-row("Lawyer-drafted ToS / Privacy / agreements", "Rs.15,000")
-row("DLT registration + SMS header", "Rs.5,900")
-row("Shops & Establishments + Professional Tax", "Rs.2,000")
-row("Google Play (one-time)", "Rs.2,100")
-row("GST registration + DPIIT Startup + Udyam", "Rs.0")
+D.heading("1.  First-year one-time", 12, ACCENT, 2, 3, rule=True)
+hdr3("Lean", "Realistic")
+row3("Company incorporation (Pvt Ltd)", "Rs.12,000", "Rs.12,000")
+row3("Trademark (1 class  ->  2 classes)", "Rs.17,000", "Rs.34,000")
+row3("Lawyer policies / agreements", "Rs.15,000", "Rs.15,000")
+row3("DLT registration + SMS header", "Rs.5,900", "Rs.5,900")
+row3("Shops & Estab. + Professional Tax", "Rs.2,000", "Rs.2,000")
+row3("Google Play (one-time)", "Rs.2,100", "Rs.2,100")
+row3("GST + DPIIT Startup + Udyam", "Rs.0", "Rs.0")
 rule_line()
-row("One-time subtotal", "Rs.54,000", color=ACCENT)
+row3("ONE-TIME SUBTOTAL", "Rs.54,000", "Rs.71,000", color=ACCENT)
 
-D.heading("2.  Monthly recurring", 12.5, ACCENT, 8, 4, rule=True)
-D.para("**Infrastructure**", 10, DARK, gap=2)
-row("Hosting + DB (Founders Hub credits)", "Rs.0", size=10)
-row("SMS OTP (MSG91, at go-live)", "Rs.1,000", size=10)
-row("Maps (client-styled) + Push + Monitoring", "Rs.0", size=10)
-row("Image storage (R2) + Email (SES)", "Rs.400", size=10)
-row("Apple Developer + domain (amortized)", "Rs.785", size=10)
-row("Infrastructure / month", "Rs.2,200", size=10, color=ACCENT)
-D.space(2)
-D.para("**Compliance**", 10, DARK, gap=2)
-row("CA / accounting (GST + TDS returns, ROC)", "Rs.2,000", size=10)
-row("FSSAI renewal (amortized)", "Rs.625", size=10)
-row("Compliance / month", "Rs.2,600", size=10, color=ACCENT)
+D.heading("2.  Monthly recurring", 12, ACCENT, 6, 3, rule=True)
+hdr3("Lean", "Realistic")
+D.para("**Infrastructure**", 9.5, DARK, gap=1)
+row3("Hosting + DB (Founders Hub credits)", "Rs.0", "Rs.0")
+row3("SMS OTP (MSG91, at go-live)", "Rs.1,000", "Rs.1,000")
+row3("Maps + Push + Monitoring", "Rs.0", "Rs.0")
+row3("Image storage (R2) + Email (SES)", "Rs.400", "Rs.400")
+row3("Apple + domain (amortized)", "Rs.785", "Rs.785")
+row3("Business email (Workspace)", "Rs.0", "Rs.200")
+row3("Infrastructure / month", "Rs.2,200", "Rs.2,400", color=ACCENT)
+D.para("**Compliance**", 9.5, DARK, gap=1)
+row3("CA / accounting + statutory audit", "Rs.2,000", "Rs.3,500")
+row3("FSSAI renewal (amortized)", "Rs.625", "Rs.625")
+row3("Insurance - delivery/liability (amortized)", "Rs.0", "Rs.1,500")
+row3("Compliance / month", "Rs.2,600", "Rs.5,600", color=ACCENT)
 rule_line()
-row("Total monthly recurring", "Rs.4,800", color=ACCENT)
+row3("TOTAL MONTHLY RECURRING", "Rs.4,800", "Rs.8,000", color=ACCENT)
 
-D.heading("Year-1 headline", 12.5, ACCENT, 8, 4, rule=True)
+D.heading("3.  Year-1 headline", 12, ACCENT, 6, 3, rule=True)
+hdr3("Lean", "Realistic")
+row3("First-year one-time", "Rs.54,000", "Rs.71,000", color=ACCENT)
+row3("Monthly recurring", "Rs.4,800", "Rs.8,000", color=ACCENT)
+row3("FIRST-YEAR ALL-IN  (one-time + 12 mo)", "Rs.1,11,600", "Rs.1,67,000", color=ACCENT)
+D.para("(~$1,345 lean  ·  ~$2,010 realistic). After year 1 the one-time drops off -> steady state ~Rs.4,800-8,000/month.", 9, GRAY, gap=4)
+
+D.heading("4.  Variable costs (per order — NOT in the totals above)", 12, ACCENT, 6, 4, rule=True)
+D.para("These scale with orders and are largely recovered through the delivery fee + restaurant commission. They sit in unit economics, like cost of goods — not fixed runway.", 9.5, DARK, gap=4)
 D.box([
- "First-year one-time:   Rs.54,000   (~$650)",
- "Monthly recurring:    Rs.4,800 / month   (~$58)    [infra Rs.2,200 + compliance Rs.2,600]",
- "First-year all-in:      Rs.1,11,600   (~$1,345)    =  54,000 + (4,800 x 12)",
+ "**Payment gateway:**  ~2.5% of ONLINE GMV   (Rs.0 on cash orders; recovered via commission)",
+ "**3PL delivery (Pidge / Borzo), Delhi NCR:**  Rs.40 - 80 per delivery",
+ "**Own-fleet driver payout:**  Rs.30 - 50 per delivery",
+ "**Net delivery subsidy:**  Rs.10 - 30 per delivered order  (3PL cost minus the flat Rs.39 delivery fee)",
+ "**3PL onboarding:**  Rs.0 setup + Rs.5,000 - 25,000 prepaid wallet float (one-time working capital)",
 ])
-D.para("**Not included (variable, pass-through):** payment-gateway fees about 2.5% of ONLINE GMV — Rs.0 on cash orders, recovered via restaurant commission, so not runway burn.", 9.5, DARK, gap=4)
-D.para("**After year 1:** the one-time drops off -> steady state about Rs.4,800/month (~Rs.57,600/year), assuming cloud credits still cover hosting.", 9.5, DARK, gap=4)
-D.para("Figures are planning estimates (June 2026). Not legal/tax advice — confirm with a CA/CS.", 8.5, GRAY)
+D.para("**Watch the subsidy:** the app charges a flat Rs.39 delivery fee; a 3PL delivery costs Rs.50-70, so each delivery order can lose Rs.10-30 until delivery pricing is made distance-based (a known go-live gap). For the FNF cash pilot you simply pay your 1-2 pilot drivers directly; the 3PL contract only matters at real launch.", 9.5, DARK, gap=4)
+D.para("Figures are planning estimates (June 2026), not legal/tax advice. Get exact quotes from a CA, an insurer, and Pidge/Borzo before locking budgets.", 8.5, GRAY)
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "year1-budget.pdf")
 build_pdf(D, OUT)
