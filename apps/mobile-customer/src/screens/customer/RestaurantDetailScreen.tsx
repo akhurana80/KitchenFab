@@ -47,7 +47,8 @@ const CART_ORDER_MODES: { mode: Exclude<OrderMode, 'dine_in'>; label: string; ic
 ];
 
 export default function RestaurantDetailScreen({ route, navigation }: RestaurantDetailScreenProps) {
-  const { restaurantId, restaurantName, editOrderId, initialMode } = route.params;
+  const { restaurantId, restaurantName, editOrderId, initialMode,
+    restaurantRating, restaurantDistanceKm, restaurantEtaMinutes, restaurantCuisine } = route.params;
   const isDineInEdit = !!editOrderId;
   const { token } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -197,6 +198,9 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       .sort((a, b) => rank(a.title) - rank(b.title));
   }, [filteredItems, sortMode, collapsed, query]);
 
+  // Pure-veg badge is derived from the menu (no extra data needed).
+  const isPureVeg = useMemo(() => items.length > 0 && items.every(i => i.is_veg === true), [items]);
+
   // Which order types this restaurant offers. Flags ride on every menu row;
   // undefined is treated as supported for backward compatibility.
   const availability: OrderTypeAvailability = useMemo(() => {
@@ -309,56 +313,29 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     );
   }
 
+  const hasMeta = restaurantRating != null || restaurantDistanceKm != null || restaurantEtaMinutes != null || isPureVeg || !!restaurantCuisine;
+
   return (
     <View style={styles.root}>
-      <SectionList
-        ref={listRef}
-        sections={sections}
-        keyExtractor={item => item.menu_item_id}
-        contentContainerStyle={styles.list}
-        stickySectionHeadersEnabled
-        showsVerticalScrollIndicator={false}
-        onScrollToIndexFailed={() => { /* collapsed/virtualized — ignore */ }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
-        ListHeaderComponent={
-          <FadeSlideIn>
-            <View style={styles.searchBox}>
-              <Ionicons name="search" size={16} color={colors.textMuted} />
-              <TextInput
-                style={styles.searchInput}
-                value={query}
-                onChangeText={setQuery}
-                placeholder={`Search in ${restaurantName ?? 'menu'}`}
-                placeholderTextColor={colors.textMuted}
-                returnKeyType="search"
-              />
-              {query.length > 0 && (
-                <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                  <Ionicons name="close-circle" size={16} color={colors.textMuted} />
-                </Pressable>
-              )}
-            </View>
-            {!isDineInEdit && canOrderOnline && availableCartModes.length > 1 && (
-              <View style={styles.modeSelectorWrap}>
-                <Text style={styles.modeSelectorLabel}>Order type</Text>
-                <View style={styles.modeSelectorRow}>
-                  {availableCartModes.map(m => {
-                    const active = orderMode === m.mode;
-                    return (
-                      <PressableScale
-                        key={m.mode}
-                        style={[styles.modeOption, active && styles.modeOptionActive]}
-                        onPress={() => selectMode(m.mode)}
-                      >
-                        <Ionicons name={m.icon} size={15} color={active ? colors.onPrimary : colors.textSub} />
-                        <Text style={[styles.modeOptionText, active && styles.modeOptionTextActive]}>{m.label}</Text>
-                      </PressableScale>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-            <View style={styles.filterRow}>
+      {/* Sticky search + filters (stay pinned while the menu scrolls) */}
+      <View style={styles.stickyBar}>
+        <View style={styles.searchBox}>
+          <Ionicons name="search" size={16} color={colors.textMuted} />
+          <TextInput
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            placeholder={`Search in ${restaurantName ?? 'menu'}`}
+            placeholderTextColor={colors.textMuted}
+            returnKeyType="search"
+          />
+          {query.length > 0 && (
+            <Pressable onPress={() => setQuery('')} hitSlop={8}>
+              <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+            </Pressable>
+          )}
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow} keyboardShouldPersistTaps="handled">
             <PressableScale
               style={[styles.filterChip, vegFilter === 'all' && styles.filterChipActive]}
               onPress={() => toggleVegFilter('all')}
@@ -392,7 +369,64 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                 {sortMode === 'price_asc' ? 'Price ↑' : sortMode === 'price_desc' ? 'Price ↓' : 'Sort'}
               </Text>
             </PressableScale>
-            </View>
+        </ScrollView>
+      </View>
+
+      <SectionList
+        ref={listRef}
+        sections={sections}
+        keyExtractor={item => item.menu_item_id}
+        contentContainerStyle={styles.list}
+        stickySectionHeadersEnabled
+        showsVerticalScrollIndicator={false}
+        onScrollToIndexFailed={() => { /* collapsed/virtualized — ignore */ }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+        ListHeaderComponent={
+          <FadeSlideIn>
+            {hasMeta && (
+              <View style={styles.restHeader}>
+                <View style={styles.restMetaRow}>
+                  {restaurantRating != null && (
+                    <View style={styles.ratingPill}>
+                      <Ionicons name="star" size={11} color={colors.onPrimary} />
+                      <Text style={styles.ratingPillText}>{restaurantRating.toFixed(1)}</Text>
+                    </View>
+                  )}
+                  {restaurantDistanceKm != null && <Text style={styles.metaText}>{restaurantDistanceKm.toFixed(1)} km</Text>}
+                  {restaurantEtaMinutes != null && <Text style={styles.metaText}>· {restaurantEtaMinutes} mins</Text>}
+                  {isPureVeg && (
+                    <View style={styles.pureVegBadge}>
+                      <View style={[styles.vegDot, { borderColor: colors.success }]}>
+                        <View style={[styles.vegInner, { backgroundColor: colors.success }]} />
+                      </View>
+                      <Text style={styles.pureVegText}>Pure Veg</Text>
+                    </View>
+                  )}
+                </View>
+                {restaurantCuisine ? <Text style={styles.cuisineText}>{restaurantCuisine}</Text> : null}
+              </View>
+            )}
+            {!isDineInEdit && canOrderOnline && availableCartModes.length > 1 && (
+              <View style={styles.modeSelectorWrap}>
+                <Text style={styles.modeSelectorLabel}>Order type</Text>
+                <View style={styles.modeSelectorRow}>
+                  {availableCartModes.map(m => {
+                    const active = orderMode === m.mode;
+                    return (
+                      <PressableScale
+                        key={m.mode}
+                        style={[styles.modeOption, active && styles.modeOptionActive]}
+                        onPress={() => selectMode(m.mode)}
+                      >
+                        <Ionicons name={m.icon} size={15} color={active ? colors.onPrimary : colors.textSub} />
+                        <Text style={[styles.modeOptionText, active && styles.modeOptionTextActive]}>{m.label}</Text>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
           </FadeSlideIn>
         }
         ListEmptyComponent={
@@ -436,6 +470,9 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                       />
                     )}
                   </View>
+                  {((item.variants?.length ?? 0) > 0 || (item.optionGroups?.length ?? 0) > 0) && (
+                    <Text style={styles.customisableText}>customisable</Text>
+                  )}
                 </View>
 
                 {((item.variants?.length ?? 0) > 0 || (item.optionGroups?.length ?? 0) > 0) ? (
@@ -552,7 +589,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
             </Pressable>
           ))}
           <PressableScale style={styles.sheetApply} onPress={() => setFilterSheet(false)}>
-            <Text style={styles.sheetApplyText}>Done</Text>
+            <Text style={styles.sheetApplyText}>Show {filteredItems.length} item{filteredItems.length === 1 ? '' : 's'}</Text>
           </PressableScale>
         </View>
       </Modal>
@@ -699,10 +736,15 @@ const styles = StyleSheet.create({
   },
   unavailableText: { ...typography.sm, color: colors.textMuted, fontWeight: fontWeights.semibold },
 
+  stickyBar: {
+    backgroundColor: colors.bg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+  },
   filterRow: {
     flexDirection: 'row', gap: spacing.sm,
-    flexWrap: 'wrap',
-    marginBottom: spacing.sm,
+    paddingBottom: spacing.sm,
   },
   searchBox: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
@@ -712,6 +754,24 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   searchInput: { flex: 1, fontSize: 14, color: colors.text, paddingVertical: 4 },
+
+  restHeader: { marginBottom: spacing.md, gap: 4 },
+  restMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  ratingPill: {
+    flexDirection: 'row', alignItems: 'center', gap: 3,
+    backgroundColor: colors.success, borderRadius: radius.sm,
+    paddingHorizontal: 6, paddingVertical: 2,
+  },
+  ratingPillText: { color: colors.onPrimary, fontSize: 12, fontWeight: fontWeights.heavy },
+  metaText: { fontSize: 13, color: colors.textSub, fontWeight: fontWeights.semibold },
+  pureVegBadge: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderWidth: 1, borderColor: colors.success, borderRadius: radius.sm,
+    paddingHorizontal: 6, paddingVertical: 2,
+  },
+  pureVegText: { fontSize: 11, color: colors.success, fontWeight: fontWeights.heavy },
+  cuisineText: { fontSize: 12, color: colors.textMuted },
+  customisableText: { fontSize: 11, color: colors.textMuted, fontStyle: 'italic', marginTop: 2 },
 
   menuFab: {
     position: 'absolute', bottom: 96, right: spacing.lg,

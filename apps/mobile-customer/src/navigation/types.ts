@@ -18,6 +18,11 @@ export type HomeStackParamList = {
     restaurantId: string; restaurantName: string; editOrderId?: string;
     /** Preselect an order mode (table QR deep links open Instant Table). */
     initialMode?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
+    /** Optional header meta passed from list screens (rating/distance/eta/cuisine). */
+    restaurantRating?: number;
+    restaurantDistanceKm?: number;
+    restaurantEtaMinutes?: number;
+    restaurantCuisine?: string;
   };
   Checkout: undefined;
   QuickDineInTable: { orderId: string; totalPaise: number; prefillTable?: string };

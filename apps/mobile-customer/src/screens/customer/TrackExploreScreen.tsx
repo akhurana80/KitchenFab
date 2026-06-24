@@ -226,7 +226,11 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
                   haptic
                   onPress={() => (navigation as any).navigate('HomeTab', {
                     screen: 'RestaurantDetail',
-                    params: { restaurantId: r.id, restaurantName: r.name },
+                    params: {
+                      restaurantId: r.id, restaurantName: r.name,
+                      restaurantRating: r.rating, restaurantDistanceKm: r.distance_km,
+                      restaurantEtaMinutes: r.predicted_eta_minutes, restaurantCuisine: r.cuisine_type,
+                    },
                   })}
                 >
                   <View style={s.trendLeft}>

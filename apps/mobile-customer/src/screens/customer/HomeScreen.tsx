@@ -578,7 +578,11 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
                 </View>
               )
               : filtered.map(r => <RestaurantCard key={r.id} restaurant={r} showDistance={hasLocation} onPress={() =>
-                  navigation.navigate('RestaurantDetail', { restaurantId: r.id, restaurantName: r.name })
+                  navigation.navigate('RestaurantDetail', {
+                    restaurantId: r.id, restaurantName: r.name,
+                    restaurantRating: r.rating, restaurantDistanceKm: r.distance_km,
+                    restaurantEtaMinutes: r.predicted_eta_minutes, restaurantCuisine: r.cuisine_type,
+                  })
                 } />)
           }
         </View>
