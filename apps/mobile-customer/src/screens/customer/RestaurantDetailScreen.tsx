@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { Pressable } from 'react-native';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {
-  ActivityIndicator, RefreshControl, SectionList, StyleSheet, Text, View,
+  ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
@@ -36,7 +35,8 @@ function itemEmoji(it: MenuItem): string {
   return '🍽️';
 }
 
-type Section = { title: string; data: MenuItem[] };
+type Section = { title: string; data: MenuItem[]; count: number; collapsed: boolean };
+type SortMode = 'recommended' | 'price_asc' | 'price_desc';
 
 // Order types that flow through the cart → checkout. Dine-In has its own dedicated
 // booking flow (Dine-In tab), so it is not part of this in-restaurant selector.
@@ -63,7 +63,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
           onPress={() => {
             selectionTap();
             toggleFavorite({ id: restaurantId, name: restaurantName }).catch(() =>
-              showToast("Couldn't update favourites")
+              showToast({ message: "Couldn't update favourites", type: 'error' })
             );
           }}
           accessibilityRole="button"
@@ -87,6 +87,31 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const [customizeItem, setCustomizeItem] = useState<MenuItem | null>(null);
   const [pickupModalVisible, setPickupModalVisible] = useState(false);
   const [quickDineInModalVisible, setQuickDineInModalVisible] = useState(false);
+  const [query, setQuery] = useState('');
+  const [sortMode, setSortMode] = useState<SortMode>('recommended');
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [filterSheet, setFilterSheet] = useState(false);
+  const [jumpSheet, setJumpSheet] = useState(false);
+  const listRef = useRef<SectionList<MenuItem, Section>>(null);
+
+  function toggleCollapse(title: string) {
+    selectionTap();
+    setCollapsed(prev => {
+      const next = new Set(prev);
+      if (next.has(title)) next.delete(title); else next.add(title);
+      return next;
+    });
+  }
+
+  function jumpTo(index: number, title: string) {
+    setJumpSheet(false);
+    setCollapsed(prev => { const n = new Set(prev); n.delete(title); return n; });
+    setTimeout(() => {
+      try {
+        listRef.current?.scrollToLocation({ sectionIndex: index, itemIndex: 0, animated: true, viewPosition: 0 });
+      } catch { /* ignore */ }
+    }, 60);
+  }
 
   // Switching to Pickup / Instant Table shows its info popup first (same as Home);
   // the user confirms inside the popup to actually switch. Delivery switches directly.
@@ -131,10 +156,17 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   }, [load]);
 
   const filteredItems = useMemo(() => {
-    if (vegFilter === 'veg')     return items.filter(i => i.is_veg === true);
-    if (vegFilter === 'non_veg') return items.filter(i => i.is_veg === false);
-    return items;
-  }, [items, vegFilter]);
+    let list = items;
+    if (vegFilter === 'veg')          list = list.filter(i => i.is_veg === true);
+    else if (vegFilter === 'non_veg') list = list.filter(i => i.is_veg === false);
+    const q = query.trim().toLowerCase();
+    if (q) {
+      list = list.filter(i =>
+        (i.menu_item_name ?? '').toLowerCase().includes(q) ||
+        (i.description ?? '').toLowerCase().includes(q));
+    }
+    return list;
+  }, [items, vegFilter, query]);
 
   const sections: Section[] = useMemo(() => {
     const map = new Map<string, MenuItem[]>();
@@ -151,10 +183,19 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
       if (t.includes('side') || t.includes('add')) return 90;
       return 10;
     };
+    const cmp =
+      sortMode === 'price_asc'  ? (a: MenuItem, b: MenuItem) => a.price_paise - b.price_paise :
+      sortMode === 'price_desc' ? (a: MenuItem, b: MenuItem) => b.price_paise - a.price_paise : null;
+    // While searching, ignore collapse so matches are always visible.
+    const searching = query.trim().length > 0;
     return Array.from(map.entries())
-      .map(([title, data]) => ({ title, data }))
+      .map(([title, data]) => {
+        const ordered = cmp ? [...data].sort(cmp) : data;
+        const isCollapsed = !searching && collapsed.has(title);
+        return { title, count: data.length, collapsed: isCollapsed, data: isCollapsed ? [] : ordered };
+      })
       .sort((a, b) => rank(a.title) - rank(b.title));
-  }, [filteredItems]);
+  }, [filteredItems, sortMode, collapsed, query]);
 
   // Which order types this restaurant offers. Flags ride on every menu row;
   // undefined is treated as supported for backward compatibility.
@@ -271,14 +312,32 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   return (
     <View style={styles.root}>
       <SectionList
+        ref={listRef}
         sections={sections}
         keyExtractor={item => item.menu_item_id}
         contentContainerStyle={styles.list}
         stickySectionHeadersEnabled
         showsVerticalScrollIndicator={false}
+        onScrollToIndexFailed={() => { /* collapsed/virtualized — ignore */ }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
           <FadeSlideIn>
+            <View style={styles.searchBox}>
+              <Ionicons name="search" size={16} color={colors.textMuted} />
+              <TextInput
+                style={styles.searchInput}
+                value={query}
+                onChangeText={setQuery}
+                placeholder={`Search in ${restaurantName ?? 'menu'}`}
+                placeholderTextColor={colors.textMuted}
+                returnKeyType="search"
+              />
+              {query.length > 0 && (
+                <Pressable onPress={() => setQuery('')} hitSlop={8}>
+                  <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+                </Pressable>
+              )}
+            </View>
             {!isDineInEdit && canOrderOnline && availableCartModes.length > 1 && (
               <View style={styles.modeSelectorWrap}>
                 <Text style={styles.modeSelectorLabel}>Order type</Text>
@@ -324,6 +383,15 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
               </View>
               <Text style={[styles.filterChipText, vegFilter === 'non_veg' && styles.filterChipTextNonVegActive]}>Non-Veg</Text>
             </PressableScale>
+            <PressableScale
+              style={[styles.filterChip, sortMode !== 'recommended' && styles.filterChipActive]}
+              onPress={() => { selectionTap(); setFilterSheet(true); }}
+            >
+              <Ionicons name="swap-vertical" size={13} color={sortMode !== 'recommended' ? colors.primary : colors.textSub} style={{ marginRight: 4 }} />
+              <Text style={[styles.filterChipText, sortMode !== 'recommended' && styles.filterChipTextActive]}>
+                {sortMode === 'price_asc' ? 'Price ↑' : sortMode === 'price_desc' ? 'Price ↓' : 'Sort'}
+              </Text>
+            </PressableScale>
             </View>
           </FadeSlideIn>
         }
@@ -335,9 +403,10 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
           />
         }
         renderSectionHeader={({ section }) => (
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>{section.title}</Text>
-          </View>
+          <Pressable style={styles.sectionHeader} onPress={() => toggleCollapse(section.title)}>
+            <Text style={styles.sectionTitle}>{section.title}  ·  {section.count}</Text>
+            <Ionicons name={section.collapsed ? 'chevron-down' : 'chevron-up'} size={16} color={colors.primary} />
+          </Pressable>
         )}
         renderItem={({ item, index }) => {
           const qty = getQty(item.menu_item_id);
@@ -454,6 +523,55 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         onConfirm={() => { setOrderMode('quick_dine_in'); setQuickDineInModalVisible(false); }}
         onDismiss={() => setQuickDineInModalVisible(false)}
       />
+
+      {/* Floating category-jump button (long menus) */}
+      {sections.length > 1 && (
+        <PressableScale style={styles.menuFab} haptic onPress={() => { selectionTap(); setJumpSheet(true); }}>
+          <Ionicons name="restaurant" size={15} color={colors.onPrimary} />
+          <Text style={styles.menuFabText}>Menu</Text>
+        </PressableScale>
+      )}
+
+      {/* Sort & filter sheet */}
+      <Modal visible={filterSheet} transparent animationType="slide" onRequestClose={() => setFilterSheet(false)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setFilterSheet(false)} />
+        <View style={styles.sheet}>
+          <Text style={styles.sheetTitle}>Sort & Filter</Text>
+          <Text style={styles.sheetLabel}>Sort by</Text>
+          {([['recommended', 'Recommended'], ['price_asc', 'Price — low to high'], ['price_desc', 'Price — high to low']] as [SortMode, string][]).map(([key, label]) => (
+            <Pressable key={key} style={styles.sheetRow} onPress={() => { selectionTap(); setSortMode(key); }}>
+              <Text style={[styles.sheetRowText, sortMode === key && styles.sheetRowTextActive]}>{label}</Text>
+              {sortMode === key && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+            </Pressable>
+          ))}
+          <Text style={styles.sheetLabel}>Dietary</Text>
+          {([['all', 'All'], ['veg', 'Veg only'], ['non_veg', 'Non-veg only']] as ['all' | 'veg' | 'non_veg', string][]).map(([key, label]) => (
+            <Pressable key={key} style={styles.sheetRow} onPress={() => toggleVegFilter(key)}>
+              <Text style={[styles.sheetRowText, vegFilter === key && styles.sheetRowTextActive]}>{label}</Text>
+              {vegFilter === key && <Ionicons name="checkmark" size={18} color={colors.primary} />}
+            </Pressable>
+          ))}
+          <PressableScale style={styles.sheetApply} onPress={() => setFilterSheet(false)}>
+            <Text style={styles.sheetApplyText}>Done</Text>
+          </PressableScale>
+        </View>
+      </Modal>
+
+      {/* Category jump sheet */}
+      <Modal visible={jumpSheet} transparent animationType="slide" onRequestClose={() => setJumpSheet(false)}>
+        <Pressable style={styles.sheetBackdrop} onPress={() => setJumpSheet(false)} />
+        <View style={styles.sheet}>
+          <Text style={styles.sheetTitle}>Jump to category</Text>
+          <ScrollView style={{ maxHeight: 380 }} showsVerticalScrollIndicator={false}>
+            {sections.map((s, i) => (
+              <Pressable key={s.title} style={styles.sheetRow} onPress={() => jumpTo(i, s.title)}>
+                <Text style={styles.sheetRowText}>{s.title}</Text>
+                <Text style={styles.sheetCount}>{s.count}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -468,6 +586,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     paddingHorizontal: spacing.lg,
     marginHorizontal: -spacing.lg,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   sectionTitle: {
     fontSize: 12,
@@ -582,8 +701,52 @@ const styles = StyleSheet.create({
 
   filterRow: {
     flexDirection: 'row', gap: spacing.sm,
+    flexWrap: 'wrap',
     marginBottom: spacing.sm,
   },
+  searchBox: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.xs,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  searchInput: { flex: 1, fontSize: 14, color: colors.text, paddingVertical: 4 },
+
+  menuFab: {
+    position: 'absolute', bottom: 96, right: spacing.lg,
+    flexDirection: 'row', alignItems: 'center', gap: 5,
+    backgroundColor: colors.primary,
+    borderRadius: radius.full,
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
+    ...shadows.glowSoft,
+  },
+  menuFabText: { color: colors.onPrimary, fontWeight: fontWeights.heavy, fontSize: 13 },
+
+  sheetBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: {
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg,
+    padding: spacing.lg, paddingBottom: 32, gap: 2,
+  },
+  sheetTitle: { fontSize: 16, fontWeight: fontWeights.black, color: colors.text, marginBottom: spacing.sm },
+  sheetLabel: {
+    fontSize: 11, fontWeight: fontWeights.bold, color: colors.textMuted,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wider, marginTop: spacing.sm, marginBottom: 2,
+  },
+  sheetRow: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+  },
+  sheetRowText: { fontSize: 14, color: colors.textSub, fontWeight: fontWeights.semibold },
+  sheetRowTextActive: { color: colors.primary, fontWeight: fontWeights.heavy },
+  sheetCount: { fontSize: 13, color: colors.textMuted, fontWeight: fontWeights.bold },
+  sheetApply: {
+    marginTop: spacing.md, backgroundColor: colors.primary,
+    borderRadius: radius.md, paddingVertical: spacing.md, alignItems: 'center',
+  },
+  sheetApplyText: { color: colors.onPrimary, fontWeight: fontWeights.heavy, fontSize: 15 },
   filterChip: {
     flexDirection: 'row', alignItems: 'center',
     paddingHorizontal: spacing.md, paddingVertical: spacing.xs,

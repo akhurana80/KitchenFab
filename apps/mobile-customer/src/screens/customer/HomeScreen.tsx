@@ -821,7 +821,7 @@ function RestaurantCard({ restaurant, onPress, showDistance }: {
   const fav = isFavorite(restaurant.id);
   const onHeart = () => {
     lightImpact();
-    toggleFavorite(restaurant).catch(() => showToast("Couldn't update favourites"));
+    toggleFavorite(restaurant).catch(() => showToast({ message: "Couldn't update favourites", type: 'error' }));
   };
   const meta = [
     restaurant.cuisine_type,
