@@ -98,14 +98,36 @@ export default function OrderDetailModal({ orderId, onClose }: { orderId: string
             <div>
               <p className="text-xs text-muted font-semibold uppercase tracking-wider mb-2">Items</p>
               <div className="space-y-2">
-                {order.items.map((item, i) => (
-                  <div key={i} className="flex justify-between text-sm">
-                    <span className="text-sub">{item.quantity}× {item.name}</span>
-                    <span className="text-text font-medium">{fmt(item.price_paise * item.quantity)}</span>
-                  </div>
-                ))}
+                {order.items.map((item, i) => {
+                  const mods = Array.isArray(item.modifiers)
+                    ? (item.modifiers as Array<{ name?: string; pricePaise?: number }>).filter(m => m && m.name)
+                    : [];
+                  return (
+                    <div key={i} className="text-sm">
+                      <div className="flex justify-between">
+                        <span className="text-sub">{item.quantity}× {item.name}</span>
+                        <span className="text-text font-medium">{fmt(item.price_paise * item.quantity)}</span>
+                      </div>
+                      {mods.length > 0 && (
+                        <ul className="mt-1 ml-5 space-y-0.5">
+                          {mods.map((m, mi) => (
+                            <li key={mi} className="text-xs text-muted">• {m.name}{m.pricePaise ? ` (+${fmt(m.pricePaise)})` : ''}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
+
+            {/* Special instructions from the customer (order-level) */}
+            {order.notes && order.notes.trim().length > 0 && (
+              <div className="rounded-xl p-3 border border-warning/40 bg-warning/10">
+                <p className="text-xs text-warning font-semibold uppercase tracking-wider mb-1">📝 Special instructions</p>
+                <p className="text-sm text-text font-medium whitespace-pre-wrap">{order.notes.trim()}</p>
+              </div>
+            )}
 
             {/* Customer */}
             {(order.customer_name || order.customer_phone) && (

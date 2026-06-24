@@ -169,6 +169,19 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
                 <Text style={styles.emptyItems}>No items recorded for this order.</Text>
               )}
 
+              {/* Special instructions from the customer (order-level) */}
+              {order.notes && order.notes.trim().length > 0 && (
+                <FadeSlideIn index={1} stagger={50}>
+                  <View style={styles.section}>
+                    <SectionLabel line>Special Instructions</SectionLabel>
+                    <View style={styles.notesCard}>
+                      <Text style={styles.notesIcon}>📝</Text>
+                      <Text style={styles.notesText}>{order.notes.trim()}</Text>
+                    </View>
+                  </View>
+                </FadeSlideIn>
+              )}
+
               {/* Total */}
               <FadeSlideIn index={2} stagger={50}>
                 <View style={styles.totalRow}>
@@ -367,6 +380,17 @@ const styles = StyleSheet.create({
   modifierRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   modifierName: { flex: 1, color: TEXT2, fontSize: 12.5, lineHeight: 17 },
   modifierPrice: { color: TEXT2, fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  notesCard: {
+    flexDirection: "row",
+    gap: 8,
+    backgroundColor: "#FFF7E6",
+    borderWidth: 1,
+    borderColor: AMBER,
+    borderRadius: 12,
+    padding: 12,
+  },
+  notesIcon: { fontSize: 15, marginTop: 1 },
+  notesText: { flex: 1, color: TEXT, fontSize: 13.5, lineHeight: 19, fontWeight: "500" },
 
   emptyItems: { color: TEXT3, fontSize: 13, textAlign: "center", paddingVertical: 20 },
 

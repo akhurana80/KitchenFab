@@ -194,6 +194,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       deliveryLat: z.number().optional(),
       deliveryLng: z.number().optional(),
       couponCode: z.string().trim().min(2).max(32).optional(),
+      notes: z.string().trim().max(500).optional(),
       items: z.array(orderItemInput).default([])
     }).parse(req.body);
 
@@ -265,9 +266,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
            customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
            tax_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
-           party_size, scheduled_at, auto_cancel_at, estimated_delivery_at
+           party_size, scheduled_at, notes, auto_cancel_at, estimated_delivery_at
          )
-         values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
+         values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
            now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
@@ -287,6 +288,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           body.deliveryLng ?? null,
           body.partySize ?? null,
           body.scheduledAt ?? null,
+          body.notes ?? null,
         ]
       );
 

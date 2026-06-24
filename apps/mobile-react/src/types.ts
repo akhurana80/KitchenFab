@@ -58,6 +58,7 @@ export type OrderSummary = {
   customer_id?: string;
   party_size?: number | null;
   scheduled_at?: string | null;
+  notes?: string | null;
   created_at?: string;
   items: Array<{ name: string; quantity: number; price_paise: number; modifiers?: Array<{ name: string; pricePaise?: number }> | null }>;
   history: Array<{ status: string; note: string | null; created_at: string }>;
