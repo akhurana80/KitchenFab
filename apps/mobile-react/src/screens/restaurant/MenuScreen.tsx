@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Animated,
@@ -102,6 +102,29 @@ export function RestaurantMenuScreen() {
   const [editCuisine, setEditCuisine] = useState("");
   const [editAvailable, setEditAvailable] = useState(true);
   const [editSaving, setEditSaving] = useState(false);
+
+  // Existing categories on this menu — tappable suggestions so categories stay
+  // consistent (keeps the OG app's menu sections tidy).
+  const categories = useMemo(
+    () => Array.from(new Set(menuItems.map(i => i.cuisine_type).filter((c): c is string => !!c && c.trim().length > 0)))
+      .sort((a, b) => a.localeCompare(b)),
+    [menuItems]
+  );
+  const renderCategoryChips = (value: string, onPick: (v: string) => void) => {
+    if (categories.length === 0) return null;
+    return (
+      <View style={styles.catChips}>
+        {categories.map(c => {
+          const active = value.trim().toLowerCase() === c.toLowerCase();
+          return (
+            <Pressable key={c} onPress={() => onPick(c)} style={[styles.catChip, active && styles.catChipActive]}>
+              <Text style={[styles.catChipText, active && styles.catChipTextActive]}>{c}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  };
 
   const load = useCallback(async () => {
     const restaurants = await run("Loading restaurant", () => api.myRestaurants(token));
@@ -328,14 +351,15 @@ export function RestaurantMenuScreen() {
               maxLength={200}
             />
 
-            <Text style={styles.label}>Cuisine Type</Text>
+            <Text style={styles.label}>Category</Text>
             <TextInput
               style={styles.input}
               value={editCuisine}
               onChangeText={setEditCuisine}
               placeholderTextColor={TEXT3}
-              placeholder="e.g. North Indian"
+              placeholder="e.g. Starters, Main Course, Breads"
             />
+            {renderCategoryChips(editCuisine, setEditCuisine)}
 
             <Text style={styles.label}>Veg / Non-Veg</Text>
             <View style={styles.chipRow}>
@@ -410,7 +434,8 @@ export function RestaurantMenuScreen() {
             <Field label="Item Name *" value={itemName} onChangeText={setItemName} placeholder="e.g. Paneer Tikka" maxLength={80} autoCorrect={false} />
             <Field label="Price (₹) *" value={priceRupees} onChangeText={setPriceRupees} placeholder="e.g. 250" keyboardType="decimal-pad" maxLength={7} />
             <Field label="Description" value={description} onChangeText={setDescription} placeholder="Short description" />
-            <Field label="Cuisine Type" value={cuisineType} onChangeText={setCuisineType} placeholder="e.g. North Indian" />
+            <Field label="Category" value={cuisineType} onChangeText={setCuisineType} placeholder="e.g. Starters, Main Course, Breads" />
+            {renderCategoryChips(cuisineType, setCuisineType)}
 
             <Text style={styles.label}>Veg / Non-Veg</Text>
             <View style={styles.chipRow}>
@@ -524,6 +549,11 @@ const styles = StyleSheet.create({
   chipRow: { flexDirection: "row", gap: 8, marginBottom: 14 },
   chip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 7, borderWidth: 1, borderColor: colors.borderStrong },
   chipActive: { backgroundColor: TEAL, borderColor: TEAL },
+  catChips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2, marginBottom: 12 },
+  catChip: { borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 5, borderWidth: 1, borderColor: BORDER },
+  catChipActive: { backgroundColor: TEAL, borderColor: TEAL },
+  catChipText: { color: TEXT2, fontSize: 12, fontWeight: "600" },
+  catChipTextActive: { color: "#fff", fontWeight: "700" },
   chipText: { color: TEXT2, fontSize: 13 },
   chipTextActive: { color: TEXT, fontWeight: "600" },
   sectionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 },

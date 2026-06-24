@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
@@ -77,6 +77,13 @@ export default function MenuScreen() {
 
   const [restaurant, setRestaurant] = useState<Restaurant | null>(null);
   const [items, setItems] = useState<MenuItem[]>([]);
+  // Existing categories on this menu — power the autocomplete so restaurants
+  // reuse the same names, keeping the OG app's menu sections tidy.
+  const categories = useMemo(
+    () => Array.from(new Set(items.map(i => i.cuisine_type).filter((c): c is string => !!c && c.trim().length > 0)))
+      .sort((a, b) => a.localeCompare(b)),
+    [items]
+  );
   const [loading, setLoading] = useState(true);
   const [restaurantLoading, setRestaurantLoading] = useState(true);
   const [noRestaurant, setNoRestaurant] = useState(false);
@@ -510,6 +517,7 @@ export default function MenuScreen() {
           onClose={closeModal}
           onUploadPhoto={uploadMenuPhoto}
           onUploadError={(msg) => show(msg, 'error')}
+          categories={categories}
         />
       )}
 
@@ -689,9 +697,10 @@ type ModalProps = {
   onClose: () => void;
   onUploadPhoto: (file: File) => Promise<string>;
   onUploadError: (msg: string) => void;
+  categories: string[];
 };
 
-function ItemModal({ editing, form, saving, onChange, onSave, onClose, onUploadPhoto, onUploadError }: ModalProps) {
+function ItemModal({ editing, form, saving, onChange, onSave, onClose, onUploadPhoto, onUploadError, categories }: ModalProps) {
   const panelRef = useFocusTrap<HTMLDivElement>(true);
   const [uploading, setUploading] = useState(false);
 
@@ -840,18 +849,23 @@ function ItemModal({ editing, form, saving, onChange, onSave, onClose, onUploadP
             />
           </div>
 
-          {/* Cuisine type */}
+          {/* Category — drives the menu sections customers see in the OG app */}
           <div>
             <label className="block text-xs font-semibold text-sub uppercase tracking-wider mb-1.5">
-              Cuisine Type
+              Category
             </label>
             <input
               type="text"
               value={form.cuisineType}
               onChange={e => set('cuisineType', e.target.value)}
-              placeholder="e.g. North Indian, Chinese…"
+              placeholder="e.g. Starters, Main Course, Breads…"
               className="input"
+              list="menu-categories"
             />
+            <datalist id="menu-categories">
+              {categories.map(c => <option key={c} value={c} />)}
+            </datalist>
+            <p className="text-xs text-muted mt-1">Customers see items grouped by this. Reuse the same name to keep sections tidy.</p>
           </div>
 
           {/* Veg / Non-Veg toggle */}
