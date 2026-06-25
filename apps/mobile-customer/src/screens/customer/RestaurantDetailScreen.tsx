@@ -11,6 +11,7 @@ import { CartBar } from '../../components/CartBar';
 import { ItemCustomizationSheet } from '../../components/ItemCustomizationSheet';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import QuickDineInInfoModal from '../../components/QuickDineInInfoModal';
+import FarAwayModal from '../../components/FarAwayModal';
 import { MenuItemSkeleton } from '../../components/Skeleton';
 import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
@@ -200,6 +201,19 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const searchPlaceholder = categories.length > 0
     ? `Search "${categories[placeholderIdx % categories.length]}"`
     : `Search in ${restaurantName ?? 'menu'}`;
+
+  // "Your food will come from far away" — prompt once when the customer starts a
+  // cart (delivery) for a restaurant that's more than 5 km away.
+  const [farAwayVisible, setFarAwayVisible] = useState(false);
+  const farAwayShownRef = useRef(false);
+  useEffect(() => {
+    if (farAwayShownRef.current) return;
+    if (cartItems.length === 0 || orderMode !== 'delivery') return;
+    if (distanceKmNum != null && distanceKmNum > 5) {
+      farAwayShownRef.current = true;
+      setFarAwayVisible(true);
+    }
+  }, [cartItems.length, orderMode, distanceKmNum]);
 
   // Which order types this restaurant offers. Flags ride on every menu row;
   // undefined is treated as supported for backward compatibility.
@@ -571,6 +585,11 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         visible={quickDineInModalVisible}
         onConfirm={() => { setOrderMode('quick_dine_in'); setQuickDineInModalVisible(false); }}
         onDismiss={() => setQuickDineInModalVisible(false)}
+      />
+      <FarAwayModal
+        visible={farAwayVisible}
+        distanceKm={distanceKmNum}
+        onDismiss={() => setFarAwayVisible(false)}
       />
 
       {/* Floating category-jump button (long menus) */}
