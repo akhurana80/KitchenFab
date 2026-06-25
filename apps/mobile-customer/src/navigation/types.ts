@@ -18,10 +18,11 @@ export type HomeStackParamList = {
     restaurantId: string; restaurantName: string; editOrderId?: string;
     /** Preselect an order mode (table QR deep links open Instant Table). */
     initialMode?: 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
-    /** Optional header meta passed from list screens (rating/distance/eta/cuisine). */
-    restaurantRating?: number;
-    restaurantDistanceKm?: number;
-    restaurantEtaMinutes?: number;
+    /** Optional header meta passed from list screens (rating/distance/eta/cuisine).
+     *  numeric values may arrive as strings (Postgres numeric serializes as text). */
+    restaurantRating?: number | string;
+    restaurantDistanceKm?: number | string;
+    restaurantEtaMinutes?: number | string;
     restaurantCuisine?: string;
   };
   Checkout: undefined;

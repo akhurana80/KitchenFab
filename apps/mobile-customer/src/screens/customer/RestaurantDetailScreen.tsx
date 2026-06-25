@@ -49,6 +49,15 @@ const CART_ORDER_MODES: { mode: Exclude<OrderMode, 'dine_in'>; label: string; ic
 export default function RestaurantDetailScreen({ route, navigation }: RestaurantDetailScreenProps) {
   const { restaurantId, restaurantName, editOrderId, initialMode,
     restaurantRating, restaurantDistanceKm, restaurantEtaMinutes, restaurantCuisine } = route.params;
+  // These can arrive as strings (Postgres numeric serializes as text), so coerce
+  // before any .toFixed and drop non-finite values rather than rendering "NaN".
+  const toFiniteNumber = (v: unknown): number | null => {
+    if (v == null) return null;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const ratingNum = toFiniteNumber(restaurantRating);
+  const distanceKmNum = toFiniteNumber(restaurantDistanceKm);
   const isDineInEdit = !!editOrderId;
   const { token } = useAuth();
   const { isFavorite, toggleFavorite } = useFavorites();
@@ -313,7 +322,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     );
   }
 
-  const hasMeta = restaurantRating != null || restaurantDistanceKm != null || restaurantEtaMinutes != null || isPureVeg || !!restaurantCuisine;
+  const hasMeta = ratingNum != null || distanceKmNum != null || restaurantEtaMinutes != null || isPureVeg || !!restaurantCuisine;
 
   return (
     <View style={styles.root}>
@@ -387,13 +396,13 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
             {hasMeta && (
               <View style={styles.restHeader}>
                 <View style={styles.restMetaRow}>
-                  {restaurantRating != null && (
+                  {ratingNum != null && (
                     <View style={styles.ratingPill}>
                       <Ionicons name="star" size={11} color={colors.onPrimary} />
-                      <Text style={styles.ratingPillText}>{restaurantRating.toFixed(1)}</Text>
+                      <Text style={styles.ratingPillText}>{ratingNum.toFixed(1)}</Text>
                     </View>
                   )}
-                  {restaurantDistanceKm != null && <Text style={styles.metaText}>{restaurantDistanceKm.toFixed(1)} km</Text>}
+                  {distanceKmNum != null && <Text style={styles.metaText}>{distanceKmNum.toFixed(1)} km</Text>}
                   {restaurantEtaMinutes != null && <Text style={styles.metaText}>· {restaurantEtaMinutes} mins</Text>}
                   {isPureVeg && (
                     <View style={styles.pureVegBadge}>
