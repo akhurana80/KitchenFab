@@ -227,7 +227,7 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
        JOIN   restaurants r ON r.id = mi.restaurant_id
        WHERE  mi.restaurant_id = $1
          ${includeAll ? "" : "AND mi.is_available = true"}
-       ORDER  BY mi.created_at DESC`,
+       ORDER  BY mi.created_at ASC, mi.id ASC`,
       [req.params.restaurantId]
     );
     res.json(await attachCustomization(result.rows as Array<{ id: string }>));

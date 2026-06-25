@@ -23,17 +23,6 @@ function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
 
-// Category-appropriate emoji for items without a photo (avoids one generic icon).
-function itemEmoji(it: MenuItem): string {
-  const s = `${it.cuisine_type ?? ''} ${it.menu_item_name ?? ''}`.toLowerCase();
-  if (s.includes('pizza')) return '🍕';
-  if (s.includes('burger') || s.includes('whopper')) return '🍔';
-  if (s.includes('fries')) return '🍟';
-  if (s.includes('cola') || s.includes('pepsi') || s.includes('coke') || s.includes('drink') || s.includes('beverage')) return '🥤';
-  if (s.includes('dessert') || s.includes('cake') || s.includes('sweet')) return '🍰';
-  if (s.includes('bread') || s.includes('garlic')) return '🥖';
-  return '🍽️';
-}
 
 type Section = { title: string; data: MenuItem[]; count: number; collapsed: boolean };
 type SortMode = 'recommended' | 'price_asc' | 'price_desc';
@@ -209,6 +198,9 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
 
   // Pure-veg badge is derived from the menu (no extra data needed).
   const isPureVeg = useMemo(() => items.length > 0 && items.every(i => i.is_veg === true), [items]);
+
+  // Restaurant address rides on every menu row; show it in the header.
+  const restaurantAddress = items[0]?.restaurant_address ?? null;
 
   // Which order types this restaurant offers. Flags ride on every menu row;
   // undefined is treated as supported for backward compatibility.
@@ -393,6 +385,16 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
           <FadeSlideIn>
+            {/* Restaurant name + address on top (Zomato-style) */}
+            <View style={styles.restTitleBlock}>
+              {restaurantName ? <Text style={styles.restName}>{restaurantName}</Text> : null}
+              {restaurantAddress ? (
+                <View style={styles.restAddressRow}>
+                  <Ionicons name="location-outline" size={13} color={colors.textSub} style={{ marginTop: 1 }} />
+                  <Text style={styles.restAddressText} numberOfLines={2}>{restaurantAddress}</Text>
+                </View>
+              ) : null}
+            </View>
             {hasMeta && (
               <View style={styles.restHeader}>
                 <View style={styles.restMetaRow}>
@@ -461,7 +463,9 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                   <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
                 </View>
 
-                <FoodImage uri={item.photo_url} size={52} borderRadius={radius.md} emoji={itemEmoji(item)} emojiSize={24} />
+                {/* Consistent plate/cutlery placeholder when the dish has no photo
+                    (avoids guessed emojis that don't match the actual dish). */}
+                <FoodImage uri={item.photo_url} size={52} borderRadius={radius.md} emoji="🍽️" emojiSize={24} />
 
                 <View style={styles.itemInfo}>
                   <Text style={styles.itemName}>{item.menu_item_name}</Text>
@@ -764,6 +768,10 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontSize: 14, color: colors.text, paddingVertical: 4 },
 
+  restTitleBlock: { marginBottom: spacing.sm, gap: 3 },
+  restName: { fontSize: 20, fontWeight: fontWeights.heavy, color: colors.text, letterSpacing: letterSpacing.snug },
+  restAddressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  restAddressText: { flex: 1, ...typography.sm, color: colors.textSub, lineHeight: 18 },
   restHeader: { marginBottom: spacing.md, gap: 4 },
   restMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   ratingPill: {

@@ -44,10 +44,15 @@ async function mkRestaurant({ name, owner, address, cuisine, lat, lng, phone }) 
 }
 
 async function mkItem(restaurantId, { name, price, veg = true, cuisine, section }) {
+  // The printed menu section IS the customer-facing category: it drives the
+  // collapsible groups in OG (grouped by cuisine_type) and keeps starters →
+  // mains → breads order via insertion/created_at. description is left null so
+  // the menu card shows no redundant subtitle (the section is the group header).
+  const category = section ?? cuisine ?? null;
   const r = await client.query(
     `insert into menu_items (restaurant_id, name, description, price_paise, is_veg, cuisine_type, is_available, dietary)
      values ($1,$2,$3,$4,$5,$6,true,$7) returning id`,
-    [restaurantId, name, section ?? null, price, veg, cuisine ?? null, veg ? ['veg'] : ['non_veg']]);
+    [restaurantId, name, null, price, veg, category, veg ? ['veg'] : ['non_veg']]);
   return r.rows[0].id;
 }
 async function mkVariant(itemId, name, price, isDefault, sort) {
