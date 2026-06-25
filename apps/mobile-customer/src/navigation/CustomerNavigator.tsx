@@ -35,8 +35,9 @@ function HomeStackNavigator() {
     <HomeStack.Navigator screenOptions={stackScreenOptions}>
       <HomeStack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
       <HomeStack.Screen name="DineIn" component={DineInScreen} options={{ headerShown: false }} />
+      {/* No header title — the restaurant name + address are shown in the screen body. */}
       <HomeStack.Screen name="RestaurantDetail" component={RestaurantDetailScreen}
-        options={({ route }) => ({ title: route.params.restaurantName })} />
+        options={{ title: '' }} />
       <HomeStack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Checkout' }} />
       <HomeStack.Screen name="QuickDineInTable" component={QuickDineInTableScreen} options={{ title: 'Set Table', headerShown: false }} />
     </HomeStack.Navigator>
