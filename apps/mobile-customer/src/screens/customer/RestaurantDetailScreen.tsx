@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {
   ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, Text, TextInput, View,
@@ -7,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart, OrderMode, OrderTypeAvailability, cartLineUnitPaise } from '../../context/CartContext';
-import { useFavorites } from '../../context/FavoritesContext';
 import { CartBar } from '../../components/CartBar';
 import { ItemCustomizationSheet } from '../../components/ItemCustomizationSheet';
 import PickupInfoModal from '../../components/PickupInfoModal';
@@ -49,30 +48,6 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const distanceKmNum = toFiniteNumber(restaurantDistanceKm);
   const isDineInEdit = !!editOrderId;
   const { token } = useAuth();
-  const { isFavorite, toggleFavorite } = useFavorites();
-  const isFav = isFavorite(restaurantId);
-
-  // Heart in the header — toggles this restaurant in the customer's favourites.
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerRight: () => (
-        <Pressable
-          hitSlop={10}
-          style={{ paddingHorizontal: 4 }}
-          onPress={() => {
-            selectionTap();
-            toggleFavorite({ id: restaurantId, name: restaurantName }).catch(() =>
-              showToast({ message: "Couldn't update favourites", type: 'error' })
-            );
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={isFav ? 'Remove from favourites' : 'Add to favourites'}
-        >
-          <Ionicons name={isFav ? 'heart' : 'heart-outline'} size={22} color={isFav ? '#FF3B5C' : colors.text} />
-        </Pressable>
-      ),
-    });
-  }, [navigation, isFav, restaurantId, restaurantName, toggleFavorite]);
   const {
     addItem, removeItem, getQty, items: cartItems, totalPaise,
     orderMode, setOrderMode, setRestaurantSupports,
