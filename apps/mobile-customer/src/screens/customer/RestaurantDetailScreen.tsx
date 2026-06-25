@@ -177,6 +177,30 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   // Restaurant address rides on every menu row; show it in the header.
   const restaurantAddress = items[0]?.restaurant_address ?? null;
 
+  // Distinct menu categories (in menu order) used to cycle the search placeholder
+  // — e.g. Search "Tandoor Ke Sholay" … then Search "Paneer Corner" …
+  const categories = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const it of items) {
+      const c = it.cuisine_type?.trim();
+      if (c && !seen.has(c)) { seen.add(c); out.push(c); }
+    }
+    return out;
+  }, [items]);
+
+  const [placeholderIdx, setPlaceholderIdx] = useState(0);
+  useEffect(() => {
+    // Only animate while the field is empty (placeholder isn't visible otherwise).
+    if (categories.length === 0 || query.length > 0) return;
+    const id = setInterval(() => setPlaceholderIdx(i => i + 1), 1800);
+    return () => clearInterval(id);
+  }, [categories.length, query.length]);
+
+  const searchPlaceholder = categories.length > 0
+    ? `Search "${categories[placeholderIdx % categories.length]}"`
+    : `Search in ${restaurantName ?? 'menu'}`;
+
   // Which order types this restaurant offers. Flags ride on every menu row;
   // undefined is treated as supported for backward compatibility.
   const availability: OrderTypeAvailability = useMemo(() => {
@@ -301,7 +325,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
             style={styles.searchInput}
             value={query}
             onChangeText={setQuery}
-            placeholder={`Search in ${restaurantName ?? 'menu'}`}
+            placeholder={searchPlaceholder}
             placeholderTextColor={colors.textMuted}
             returnKeyType="search"
           />
