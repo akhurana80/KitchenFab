@@ -16,6 +16,7 @@ import {
   View,
 } from "react-native";
 import * as Notifications from "expo-notifications";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { useOperation } from "../../utils";
@@ -289,6 +290,7 @@ function statusColorHistory(status: string): string {
 const ACTION_STATUSES = ["pending", "created", "on_the_way", "table_requested", "dine_in_arrived"];
 
 export function RestaurantOrdersScreen() {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
@@ -817,7 +819,7 @@ export function RestaurantOrdersScreen() {
 
   if (restaurant === undefined || (loading && !refreshing && orders.length === 0)) {
     return (
-      <View style={[styles.container, { padding: 16, paddingTop: 24 }]}>
+      <View style={[styles.container, { padding: 16, paddingTop: insets.top + 24 }]}>
         {Array.from({ length: 5 }).map((_, i) => <RestaurantOrderSkeleton key={i} />)}
       </View>
     );
@@ -924,7 +926,7 @@ export function RestaurantOrdersScreen() {
     {activeTab === "history" ? (
       <FlatList
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
         ListHeaderComponent={sharedHeader}
         data={historyFiltered}
@@ -988,7 +990,7 @@ export function RestaurantOrdersScreen() {
     ) : viewMode === "board" ? (
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       >
         {sharedHeader}
@@ -1016,7 +1018,7 @@ export function RestaurantOrdersScreen() {
     ) : (
     <FlatList
       style={styles.container}
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       ListHeaderComponent={sharedHeader}
       data={[

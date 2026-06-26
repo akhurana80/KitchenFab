@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { AvatarPicker } from "../../components/AvatarPicker";
@@ -69,6 +70,7 @@ function FieldError({ msg }: { msg?: string }) {
 }
 
 export function RestaurantProfileScreen() {
+  const insets = useSafeAreaInsets();
   const { token, logout } = useAuth();
   const { loading, run } = useOperation();
 
@@ -169,7 +171,7 @@ export function RestaurantProfileScreen() {
 
   if (restaurant === null) {
     return (
-      <ScrollView style={styles.container} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>Register Restaurant</Text>
         <Text style={styles.subheading}>Fill in your details to start receiving orders</Text>
 
@@ -274,7 +276,7 @@ export function RestaurantProfileScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}>
       <FadeSlideIn index={0}>
         <Card style={styles.profileCard}>
           <View style={styles.profileCardTop}>

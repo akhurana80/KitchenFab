@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { formatCurrency, useOperation } from "../../utils";
@@ -76,6 +77,7 @@ function SheetContainer({ onClose, children }: { onClose: () => void; children: 
 }
 
 export function RestaurantMenuScreen() {
+  const insets = useSafeAreaInsets();
   const { token } = useAuth();
   const { loading, run } = useOperation();
 
@@ -411,7 +413,7 @@ export function RestaurantMenuScreen() {
 
       <ScrollView
         style={styles.container}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={RED} />}
       >
         {loading && !refreshing && menuItems.length === 0 && (
