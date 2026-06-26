@@ -449,7 +449,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
             value={query}
             onChangeText={onSearch}
             placeholder="Search restaurants or dishes…"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={colors.goldEnd}
           />
           {query.length > 0 && (
             <Pressable onPress={() => onSearch('')} hitSlop={8}>
@@ -1046,7 +1046,7 @@ const styles = StyleSheet.create({
   searchInput: {
     flex: 1,
     paddingVertical: spacing.md,
-    fontSize: 15,
+    fontSize: 13,
     color: colors.text,
   },
 
