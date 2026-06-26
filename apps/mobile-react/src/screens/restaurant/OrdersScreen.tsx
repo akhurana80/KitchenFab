@@ -15,9 +15,37 @@ import {
   Vibration,
   View,
 } from "react-native";
+import * as Notifications from "expo-notifications";
 import { api } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { useOperation } from "../../utils";
+
+// Show new-order alerts even while the app is foregrounded. Works with LOCAL
+// notifications, which (unlike remote push tokens) function in Expo Go on iOS —
+// so manual testers get a new-order banner + sound for EVERY restaurant.
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
+});
+
+async function notifyNewOrder(restaurantName?: string) {
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "New order received 🛎️",
+        body: `${restaurantName ?? "Your restaurant"} has a new order — tap to view.`,
+        sound: true,
+      },
+      trigger: null, // present immediately
+    });
+  } catch {
+    /* local notifications unavailable (e.g. Android Expo Go) — vibration still fires */
+  }
+}
 import { RestaurantOrderSkeleton } from "../../components/Skeleton";
 import { Toast } from "../../components/Toast";
 import { OrderDetailSheet } from "../../components/OrderDetailSheet";
@@ -308,6 +336,20 @@ export function RestaurantOrdersScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
+  // Ask for notification permission once (AuthContext skips this in Expo Go).
+  // Local notifications need it to display the new-order banner.
+  useEffect(() => {
+    Notifications.requestPermissionsAsync().catch(() => {});
+    if (Platform.OS === "android") {
+      Notifications.setNotificationChannelAsync("orders", {
+        name: "New Orders",
+        importance: Notifications.AndroidImportance.MAX,
+        sound: "default",
+        vibrationPattern: [0, 250, 250, 250],
+      }).catch(() => {});
+    }
+  }, []);
+
   useEffect(() => {
     if (activeTab === "history" && restaurant?.id && historyOrders.length === 0) {
       void loadHistory(restaurant.id, 1, true);
@@ -336,6 +378,7 @@ export function RestaurantOrdersScreen() {
       if (hasNew) {
         Vibration.vibrate([0, 200, 100, 200]);
         haptics.heavy();
+        void notifyNewOrder(restaurant?.name);
       }
     }
     prevActionIdsRef.current = actionIds;
