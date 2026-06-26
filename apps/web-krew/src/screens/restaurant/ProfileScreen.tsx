@@ -496,6 +496,9 @@ export default function ProfileScreen() {
           <h1 className="text-xl font-black text-text tracking-tight leading-tight">
             {restaurant.name}
           </h1>
+          {restaurant.address && (
+            <p className="text-xs text-sub mt-1 max-w-xs mx-auto">📍 {restaurant.address}</p>
+          )}
         </div>
         {/* Status badges */}
         <div className="flex items-center gap-2 flex-wrap justify-center">

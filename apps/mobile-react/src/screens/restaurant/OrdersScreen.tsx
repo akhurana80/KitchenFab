@@ -62,7 +62,7 @@ const TEXT = colors.text;
 const TEXT2 = colors.sub;
 const TEXT3 = colors.faint;
 
-type Restaurant = { id: string; name: string; approval_status: string; onboarding_status: string };
+type Restaurant = { id: string; name: string; address?: string | null; approval_status: string; onboarding_status: string };
 type Order = {
   id: string;
   status: string;
@@ -840,7 +840,9 @@ export function RestaurantOrdersScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.restaurantName}>{restaurant.name}</Text>
-          <Text style={styles.headerSub}>Pull down to refresh</Text>
+          {restaurant.address
+            ? <Text style={styles.headerSub} numberOfLines={2}>📍 {restaurant.address}</Text>
+            : <Text style={styles.headerSub}>Pull down to refresh</Text>}
         </View>
         {needsAction.length > 0 && activeTab !== "history" && (
           <View style={styles.pendingBadge}>

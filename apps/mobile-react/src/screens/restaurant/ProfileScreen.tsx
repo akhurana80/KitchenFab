@@ -22,7 +22,8 @@ const GREEN = colors.success;
 const TEXT2 = colors.sub;
 
 type Restaurant = {
-  id: string; name: string; approval_status: string; onboarding_status: string; is_active?: boolean;
+  id: string; name: string; address?: string | null; contact_phone?: string | null;
+  approval_status: string; onboarding_status: string; is_active?: boolean;
   supports_delivery?: boolean; supports_pickup?: boolean; supports_dine_in?: boolean; supports_quick_dine_in?: boolean;
 };
 type Earnings = { orders: string; gross_paise: string; estimated_payout_paise: string };
@@ -284,7 +285,12 @@ export function RestaurantProfileScreen() {
               accentColor={RED}
               onChangeUrl={setAvatarUrl}
             />
-            <Text style={styles.restaurantName} numberOfLines={2}>{restaurant.name}</Text>
+            <View style={styles.profileNameCol}>
+              <Text style={styles.restaurantName} numberOfLines={2}>{restaurant.name}</Text>
+              {restaurant.address ? (
+                <Text style={styles.restaurantAddr} numberOfLines={3}>📍 {restaurant.address}</Text>
+              ) : null}
+            </View>
           </View>
           <View style={styles.badgeRow}>
             <Badge status={restaurant.approval_status} dot size="md" />
@@ -432,7 +438,9 @@ const styles = StyleSheet.create({
   hint: { color: colors.faint, fontSize: 11, marginBottom: 10, marginTop: 2 },
   profileCard: { padding: 20, marginBottom: 20 },
   profileCardTop: { flexDirection: "row", alignItems: "center" },
-  restaurantName: { ...t.title, flex: 1, marginLeft: 14 },
+  profileNameCol: { flex: 1, marginLeft: 14 },
+  restaurantName: { ...t.title },
+  restaurantAddr: { color: TEXT2, fontSize: 12.5, lineHeight: 17, marginTop: 4 },
   badgeRow: { flexDirection: "row", gap: 8, marginTop: 12 },
   openToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   openToggleLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
