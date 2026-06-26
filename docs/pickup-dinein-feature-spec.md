@@ -12,20 +12,21 @@ Kitchen introduces two order modes that no Indian food aggregator currently offe
 
 | Step | Action | Payment |
 |---|---|---|
-| 1 | Checkout → select Pickup at Counter | — |
-| 2 | Order placed | 25% deposit charged in-app |
+| 1 | Checkout → select Pickup at Counter → place order | No payment (status: created) |
+| 2 | Restaurant accepts the order | 25% deposit charged in-app (status: accepted) |
 | 3 | Customer taps "I'm on my way" (10 min from restaurant) | No charge — kitchen starts |
 | 4 | Restaurant gets push notification → starts preparation | — |
-| 5 | Customer arrives → taps "I have arrived" | Remaining 75% charged in-app |
+| 5 | Customer arrives → taps "I have arrived" | Remaining 75% charged; status: picked_up |
 | 6 | Restaurant hands over food | Done |
 | **No-show** | Customer doesn't arrive within 45 min of "I'm on my way" | 25% deposit fully forfeited |
 
 ### Key Rules
 - No delivery fee for pickup orders
-- 25% deposit at order placement secures the order; remaining 75% paid at the counter
+- Order is placed with no charge; the **25% deposit is taken only after the restaurant accepts** — a reject never charges the customer (mirrors dine-in)
+- Remaining 75% paid at the counter on arrival
 - Kitchen starts prep only on "I'm on my way" notification — food is hot on arrival
 - 45-min no-show window protects the restaurant from wasted prep
-- Remaining 75% charged when customer taps "I have arrived"
+- `picked_up` is the terminal status for pickup (no separate "delivered")
 
 ---
 

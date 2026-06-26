@@ -410,7 +410,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             {isPickup && (
               <>
                 <View style={styles.divider} />
-                <PricingRow label="Pay now (25% deposit)" value={depositPaise} note="Secures your order" />
+                <PricingRow label="Deposit (25%)" value={depositPaise} note="Charged after restaurant confirms" />
                 <PricingRow label="Remaining (75%)" value={grandTotal - depositPaise} note="Paid at the counter" />
               </>
             )}

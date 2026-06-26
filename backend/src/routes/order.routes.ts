@@ -828,7 +828,17 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
       const custId = result.rows[0].customer_id;
       const ordId = routeParam(req.params.id);
       const isPickup = result.rows[0].order_type === "pickup";
-      if (body.status === "preparing") {
+      if (body.status === "accepted" && isPickup) {
+        // Pickup deposit (25%) is due once the restaurant confirms it can fulfill
+        // the order — not at placement — so a reject never charges the customer.
+        const depositPaise = pickupDeposit(Number(result.rows[0].total_paise));
+        sendPushToUser(
+          custId,
+          "Order accepted ✅",
+          `Your pickup is confirmed. 25% deposit (₹${Math.round(depositPaise / 100)}) applies; pay the remaining 75% at the counter.`,
+          { orderId: ordId, type: "pickup_deposit_due" }
+        ).catch(() => {});
+      } else if (body.status === "preparing") {
         sendPushToUser(custId, "Being Prepared 👨‍🍳", "The restaurant has started preparing your order.", { orderId: ordId, type: "order_preparing" }).catch(() => {});
       } else if (body.status === "ready") {
         const title = isPickup ? "Ready for Pickup! 🛍️" : "Order Ready! 🎉";
