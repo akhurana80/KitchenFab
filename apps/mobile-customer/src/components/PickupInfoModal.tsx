@@ -18,21 +18,21 @@ const STEPS = [
     number: '1',
     icon: '🛒',
     title: 'Place your order',
-    sub: 'No payment now. Kitchen waits for your signal — food is never pre-made.',
+    sub: 'Pay a small 25% deposit to secure it. Kitchen waits for your signal — food is never pre-made.',
     color: colors.accentIndigo,
   },
   {
     number: '2',
     icon: '🚶',
     title: "Tap \"I'm on my way\"",
-    sub: 'When you\'re ~10 minutes away. 50% charged now, kitchen starts cooking fresh.',
+    sub: 'When you\'re ~10 minutes away. Kitchen starts cooking fresh — no charge at this step.',
     color: colors.primary,
   },
   {
     number: '3',
     icon: '📍',
     title: 'Tap "I have arrived"',
-    sub: 'At the counter. Remaining 50% charged. Collect your hot, fresh food instantly.',
+    sub: 'At the counter. Pay the remaining 75%. Collect your hot, fresh food instantly.',
     color: colors.success,
   },
 ];
@@ -41,7 +41,7 @@ const BENEFITS = [
   { icon: 'bicycle-outline' as const, label: 'No delivery fee' },
   { icon: 'flame-outline' as const, label: 'Always fresh' },
   { icon: 'time-outline' as const, label: 'Skip the wait' },
-  { icon: 'shield-checkmark-outline' as const, label: '50% upfront' },
+  { icon: 'shield-checkmark-outline' as const, label: '25% deposit' },
 ];
 
 export default function PickupInfoModal({ visible, onConfirm, onDismiss, deliverySaving = 3900 }: Props) {

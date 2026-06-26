@@ -58,6 +58,11 @@ function itemUnitPricePaise(item: OrderItemInput) {
   return item.pricePaise + item.modifiers.reduce((sum, modifier) => sum + modifier.pricePaise, 0);
 }
 
+// Pickup: 25% deposit is taken at order placement; the remaining 75% is paid at
+// the counter on arrival. (Dine-in still uses a separate 50/50 split.)
+const PICKUP_DEPOSIT_RATE = 0.25;
+const pickupDeposit = (totalPaise: number) => Math.round(totalPaise * PICKUP_DEPOSIT_RATE);
+
 async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery"): Promise<PricingBreakdown | { error: string }> {
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
   const taxPaise = Math.round(subtotalPaise * 0.05);
@@ -865,7 +870,9 @@ orderRoutes.post("/:id/on-my-way", requireRole("customer"), async (req, res, nex
         return { statusCode: 409, body: { error: msg } };
       }
 
-      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      // Deposit (25%) was already taken at placement; "on my way" just starts the
+      // kitchen. depositPaise/remainingPaise are returned for display only.
+      const depositPaise = pickupDeposit(Number(order.total_paise));
       const remainingPaise = Number(order.total_paise) - depositPaise;
 
       await client.query(
@@ -920,7 +927,8 @@ orderRoutes.post("/:id/arrived", requireRole("customer"), async (req, res, next)
         return { statusCode: 409, body: { error: "Please tap 'I\\'m on my way' first" } };
       }
 
-      const depositPaise = Math.round(Number(order.total_paise) / 2);
+      // 75% remaining is collected on arrival (25% deposit was paid at placement).
+      const depositPaise = pickupDeposit(Number(order.total_paise));
       const remainingPaise = Number(order.total_paise) - depositPaise;
 
       await client.query(

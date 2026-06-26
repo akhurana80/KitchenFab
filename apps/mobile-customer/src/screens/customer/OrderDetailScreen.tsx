@@ -140,9 +140,11 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   }, [load]);
 
   async function handleOnMyWay() {
+    // Deposit (25%) was already paid at checkout, so this step just tells the
+    // kitchen to start cooking — no payment here.
     Alert.alert(
       "I'm On My Way",
-      "This notifies the restaurant to start preparing. Pay your 50% deposit by cash at the counter, or online now.",
+      "We'll tell the restaurant to start preparing your order now. You'll pay the remaining 75% at the counter.",
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -151,16 +153,8 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
             successFeedback();
             setPickupLoading(true);
             try {
-              const result = await api.pickupOnMyWay(orderId);
-              showToast({ message: 'Restaurant notified — they will start preparing.', type: 'success' });
-              // 50% deposit — cash at the counter, or pay online now. (Online needs a gateway;
-              // cash keeps pickup working in the cash pilot.)
-              Alert.alert('Confirm Pickup', `Pay your ₹${Math.round(result.depositPaise / 100)} deposit by cash at the counter, or online now:`, [
-                { text: 'Pay Cash at Counter', onPress: () => { showToast({ message: `You're all set — pay cash when you collect your order.`, type: 'info' }); load(); } },
-                { text: 'PhonePe', onPress: () => initiatePickupPayment('phonepe', result.depositPaise, orderId) },
-                { text: 'Paytm', onPress: () => initiatePickupPayment('paytm', result.depositPaise, orderId) },
-                { text: 'Razorpay', onPress: () => initiatePickupPayment('razorpay', result.depositPaise, orderId) },
-              ]);
+              await api.pickupOnMyWay(orderId);
+              showToast({ message: 'Restaurant notified — they are preparing your order.', type: 'success' });
               load();
             } catch (e) {
               showToast({ message: e instanceof Error ? e.message : 'Could not notify restaurant', type: 'error' });
@@ -175,7 +169,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
 
   async function handleArrived() {
     if (!order) return;
-    const remainingPaise = Math.ceil(order.total_paise / 2);
+    const remainingPaise = order.total_paise - Math.round(order.total_paise * 0.25);
     Alert.alert(
       'I Have Arrived',
       `Show your order ID at the counter. Pay the remaining ₹${Math.round(remainingPaise / 100)} — choose your method:`,

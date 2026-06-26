@@ -95,7 +95,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const taxPaise = Math.round(totalPaise * 0.05);
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
-  const depositPaise = isDineIn ? Math.round(grandTotal / 2) : 0;
+  // Dine-in: 50% deposit. Pickup: 25% deposit now, remaining 75% at the counter.
+  const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(grandTotal * 0.25) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
   const dateSlots = useMemo(() => {
@@ -404,6 +405,13 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
                 <View style={styles.divider} />
                 <PricingRow label="Deposit now (50%)" value={depositPaise} note="Paid after restaurant confirms" />
                 <PricingRow label="Remaining (50%)" value={grandTotal - depositPaise} note="Paid when bill is sent" />
+              </>
+            )}
+            {isPickup && (
+              <>
+                <View style={styles.divider} />
+                <PricingRow label="Pay now (25% deposit)" value={depositPaise} note="Secures your order" />
+                <PricingRow label="Remaining (75%)" value={grandTotal - depositPaise} note="Paid at the counter" />
               </>
             )}
           </Card>
