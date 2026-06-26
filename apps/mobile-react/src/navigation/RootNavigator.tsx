@@ -5,6 +5,7 @@ import { AuthNavigator } from "./AuthNavigator";
 import { DriverNavigator } from "./DriverNavigator";
 import { RestaurantNavigator } from "./RestaurantNavigator";
 import { AdminNavigator } from "./AdminNavigator";
+import { FleetNavigator } from "./FleetNavigator";
 
 export function RootNavigator() {
   const { token, role, isLoading } = useAuth();
@@ -24,9 +25,10 @@ export function RootNavigator() {
       return <DriverNavigator />;
     case "restaurant":
       return <RestaurantNavigator />;
+    case "delivery_admin":
+      return <FleetNavigator />;
     case "admin":
     case "super_admin":
-    case "delivery_admin":
       return <AdminNavigator />;
     default:
       return <AuthNavigator />;

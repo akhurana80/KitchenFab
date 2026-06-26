@@ -33,6 +33,11 @@ export type AdminTabParamList = {
   AdminProfile: undefined;
 };
 
+export type FleetTabParamList = {
+  Fleet: undefined;
+  FleetProfile: undefined;
+};
+
 export type AuthStackScreenProps<T extends keyof AuthStackParamList> =
   NativeStackScreenProps<AuthStackParamList, T>;
 
