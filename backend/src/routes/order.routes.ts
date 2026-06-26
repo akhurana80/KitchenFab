@@ -409,8 +409,15 @@ orderRoutes.post("/auto-cancel", requireRole("admin", "super_admin"), async (_re
   }
 });
 
-orderRoutes.get("/available", requireRole("driver", "admin", "super_admin", "delivery_admin"), async (_req, res, next) => {
+orderRoutes.get("/available", requireRole("driver", "admin", "super_admin", "delivery_admin"), async (req, res, next) => {
   try {
+    // A restaurant-owned driver only sees that restaurant's orders (Model 1).
+    // Unaffiliated drivers/admins (owner_restaurant_id null) see all.
+    const me = await query<{ owner_restaurant_id: string | null }>(
+      "select owner_restaurant_id from users where id = $1",
+      [req.user!.id]
+    );
+    const ownRestaurantId = me.rows[0]?.owner_restaurant_id ?? null;
     const result = await query(
       `select o.id, o.status, o.total_paise, o.delivery_address, o.delivery_lat, o.delivery_lng,
               r.name as restaurant_name, r.address as restaurant_address, r.lat as restaurant_lat, r.lng as restaurant_lng
@@ -418,8 +425,10 @@ orderRoutes.get("/available", requireRole("driver", "admin", "super_admin", "del
        left join restaurants r on r.id = o.restaurant_id
        where o.driver_id is null
          and o.status in ('accepted', 'ready')
+         and ($1::uuid is null or o.restaurant_id = $1)
        order by o.created_at asc
-       limit 25`
+       limit 25`,
+      [ownRestaurantId]
     );
     res.json(result.rows);
   } catch (error) {

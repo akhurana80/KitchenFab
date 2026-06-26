@@ -89,6 +89,9 @@ alter table restaurants add column if not exists supports_pickup boolean not nul
 alter table restaurants add column if not exists supports_dine_in boolean not null default true;
 alter table restaurants add column if not exists supports_quick_dine_in boolean not null default true;
 alter table restaurants add column if not exists updated_at timestamptz not null default now();
+alter table restaurants add column if not exists delivery_provider text not null default 'own_fleet';
+-- A driver belongs to at most one restaurant (its owner). NULL = unaffiliated.
+alter table users add column if not exists owner_restaurant_id uuid references restaurants(id) on delete set null;
 
 create table if not exists menu_items (
   id uuid primary key default uuid_generate_v4(),
@@ -262,6 +265,9 @@ alter table driver_onboarding add column if not exists admin_note text;
 alter table driver_onboarding add column if not exists approved_by uuid references users(id);
 alter table driver_onboarding add column if not exists approved_at timestamptz;
 alter table driver_onboarding add column if not exists updated_at timestamptz not null default now();
+-- Dual-gate approval for restaurant-owned drivers: owner vouch + platform KYC.
+alter table driver_onboarding add column if not exists owner_approved boolean not null default false;
+alter table driver_onboarding add column if not exists owner_approved_at timestamptz;
 
 create table if not exists driver_referrals (
   id uuid primary key default uuid_generate_v4(),

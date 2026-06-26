@@ -4,6 +4,7 @@ import LoginScreen from './screens/auth/LoginScreen';
 import RestaurantLayout from './screens/restaurant/RestaurantLayout';
 import RestaurantOrdersScreen from './screens/restaurant/OrdersScreen';
 import RestaurantMenuScreen from './screens/restaurant/MenuScreen';
+import RestaurantDriversScreen from './screens/restaurant/DriversScreen';
 import RestaurantProfileScreen from './screens/restaurant/ProfileScreen';
 import DriverLayout from './screens/driver/DriverLayout';
 import DriverOrdersScreen from './screens/driver/OrdersScreen';
@@ -67,6 +68,7 @@ export default function App() {
           <Route index element={<Navigate to="orders" replace />} />
           <Route path="orders"  element={<RestaurantOrdersScreen />} />
           <Route path="menu"    element={<RestaurantMenuScreen />} />
+          <Route path="drivers" element={<RestaurantDriversScreen />} />
           <Route path="profile" element={<RestaurantProfileScreen />} />
         </Route>
 

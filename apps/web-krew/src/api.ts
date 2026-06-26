@@ -41,6 +41,19 @@ export class ApiClient {
   myRestaurants(token: string) {
     return this.get<Restaurant[]>('/api/v1/restaurants/mine', { token });
   }
+  // ── Restaurant-owned drivers (Model 1) ──
+  myDrivers(token: string) {
+    return this.get<Array<{ id: string; name: string | null; phone: string | null; kyc_status: string; owner_approved: boolean; active: boolean }>>('/api/v1/restaurants/mine/drivers', { token });
+  }
+  addDriver(token: string, phone: string, name: string) {
+    return this.post<{ id: string; alreadyAdded?: boolean }>('/api/v1/restaurants/mine/drivers', { phone, name }, { token });
+  }
+  approveDriver(token: string, driverId: string, approved: boolean) {
+    return this.patch<{ ownerApproved: boolean }>(`/api/v1/restaurants/mine/drivers/${driverId}/approve`, { approved }, { token });
+  }
+  removeDriver(token: string, driverId: string) {
+    return this.del<{ removed: boolean }>(`/api/v1/restaurants/mine/drivers/${driverId}`, { token });
+  }
   toggleRestaurantActive(token: string, isActive: boolean) {
     return this.patch<{ isActive: boolean }>('/api/v1/restaurants/mine/active', { isActive }, { token });
   }

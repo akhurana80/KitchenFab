@@ -291,6 +291,21 @@ export class ApiClient {
     }>("/api/v1/restaurants/mine/order-types", input, { token });
   }
 
+  // ── Restaurant-owned drivers (Model 1) ──
+  async myDrivers(token: string) {
+    return this.get<Array<{ id: string; name: string | null; phone: string | null; kyc_status: string; owner_approved: boolean; active: boolean }>>(
+      "/api/v1/restaurants/mine/drivers", { token });
+  }
+  async addDriver(token: string, phone: string, name: string) {
+    return this.post<{ id: string; alreadyAdded?: boolean }>("/api/v1/restaurants/mine/drivers", { phone, name }, { token });
+  }
+  async approveDriver(token: string, driverId: string, approved: boolean) {
+    return this.patch<{ ownerApproved: boolean }>(`/api/v1/restaurants/mine/drivers/${driverId}/approve`, { approved }, { token });
+  }
+  async removeDriver(token: string, driverId: string) {
+    return this.del(`/api/v1/restaurants/mine/drivers/${driverId}`, { token });
+  }
+
   async getRestaurantMenu(token: string, restaurantId: string) {
     return this.get<Array<{ id: string; name: string; description: string | null; price_paise: number; is_veg: boolean | null; is_available: boolean; cuisine_type?: string | null; photo_url?: string | null }>>(
       `/api/v1/restaurants/${restaurantId}/menu?all=true`,

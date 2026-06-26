@@ -208,6 +208,12 @@ export default function OrdersScreen() {
       const isNew = [...currentActionIds].some(id => !prevActionIds.current.has(id));
       if (isNew && prevActionIds.current.size > 0) {
         try { navigator.vibrate?.([200, 100, 200]); } catch {}
+        // Browser notification (parity with the mobile app's local notification).
+        try {
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            new Notification('New order received 🛎️', { body: 'A new order needs your attention — open Orders.' });
+          }
+        } catch {}
       }
       prevActionIds.current = currentActionIds;
     } catch (e) {
@@ -222,6 +228,15 @@ export default function OrdersScreen() {
     if (!restaurantId) return;
     fetchOrders(false);
   }, [restaurantId, fetchOrders]);
+
+  // Ask for browser-notification permission so new-order alerts can show.
+  useEffect(() => {
+    try {
+      if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+        void Notification.requestPermission();
+      }
+    } catch { /* unsupported */ }
+  }, []);
 
   // ── Auto-poll every 15s ──────────────────────────────────────────────────────
   useEffect(() => {

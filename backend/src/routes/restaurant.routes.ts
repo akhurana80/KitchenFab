@@ -487,6 +487,97 @@ restaurantRoutes.get("/mine", async (req, res, next) => {
   }
 });
 
+// ── Restaurant-owned drivers (Model 1) ──────────────────────────────────────
+// A driver becomes active only when BOTH gates pass: the owner vouches
+// (owner_approved) AND the platform verifies Aadhaar KYC (approval_status).
+async function ownerRestaurantId(userId: string): Promise<string | null> {
+  const r = await query<{ id: string }>(
+    "select id from restaurants where owner_id = $1 order by is_active desc, updated_at desc limit 1",
+    [userId]
+  );
+  return r.rows[0]?.id ?? null;
+}
+
+restaurantRoutes.get("/mine/drivers", async (req, res, next) => {
+  try {
+    const restId = await ownerRestaurantId(req.user!.id);
+    if (!restId) return res.json([]);
+    const result = await query(
+      `select u.id, u.name, u.phone,
+              coalesce(d.approval_status, 'not_started') as kyc_status,
+              coalesce(d.owner_approved, false)          as owner_approved,
+              (coalesce(d.owner_approved, false) and d.approval_status = 'approved') as active
+         from users u
+         left join driver_onboarding d on d.user_id = u.id
+        where u.owner_restaurant_id = $1 and u.role = 'driver'
+        order by u.created_at desc`,
+      [restId]
+    );
+    res.json(result.rows);
+  } catch (error) { next(error); }
+});
+
+restaurantRoutes.post("/mine/drivers", async (req, res, next) => {
+  try {
+    const body = z.object({
+      phone: z.string().trim().min(8).max(15),
+      name: z.string().trim().min(1).max(80),
+    }).parse(req.body);
+    const restId = await ownerRestaurantId(req.user!.id);
+    if (!restId) return res.status(404).json({ error: "No restaurant found for this owner" });
+
+    const existing = await query<{ id: string; role: string; owner_restaurant_id: string | null }>(
+      "select id, role, owner_restaurant_id from users where phone = $1 order by created_at desc limit 1",
+      [body.phone]
+    );
+    const u = existing.rows[0];
+    if (u) {
+      if (u.owner_restaurant_id === restId) return res.status(200).json({ id: u.id, alreadyAdded: true });
+      if (u.owner_restaurant_id) return res.status(409).json({ error: "This number is already a driver for another restaurant" });
+      if (u.role !== "driver") return res.status(409).json({ error: "This number is already registered to a non-driver account" });
+      await query("update users set owner_restaurant_id = $1, name = coalesce(name, $2) where id = $3", [restId, body.name, u.id]);
+      return res.status(200).json({ id: u.id });
+    }
+    const ins = await query<{ id: string }>(
+      "insert into users (phone, name, role, owner_restaurant_id) values ($1, $2, 'driver', $3) returning id",
+      [body.phone, body.name, restId]
+    );
+    res.status(201).json({ id: ins.rows[0].id });
+  } catch (error) { next(error); }
+});
+
+// Owner's half of the dual gate — vouch for (or revoke) their rider.
+restaurantRoutes.patch("/mine/drivers/:driverId/approve", async (req, res, next) => {
+  try {
+    const { approved } = z.object({ approved: z.boolean() }).parse(req.body);
+    const restId = await ownerRestaurantId(req.user!.id);
+    if (!restId) return res.status(404).json({ error: "No restaurant found" });
+    const own = await query("select id from users where id = $1 and owner_restaurant_id = $2 and role = 'driver'", [req.params.driverId, restId]);
+    if (!own.rows[0]) return res.status(404).json({ error: "Driver not found in your fleet" });
+    await query(
+      `insert into driver_onboarding (user_id, full_name, owner_approved, owner_approved_at)
+       values ($1, coalesce((select name from users where id = $1), 'Driver'), $2, case when $2 then now() else null end)
+       on conflict (user_id) do update
+         set owner_approved = $2, owner_approved_at = case when $2 then now() else null end, updated_at = now()`,
+      [req.params.driverId, approved]
+    );
+    res.json({ ownerApproved: approved });
+  } catch (error) { next(error); }
+});
+
+restaurantRoutes.delete("/mine/drivers/:driverId", async (req, res, next) => {
+  try {
+    const restId = await ownerRestaurantId(req.user!.id);
+    if (!restId) return res.status(404).json({ error: "No restaurant found" });
+    const result = await query(
+      "update users set owner_restaurant_id = null where id = $1 and owner_restaurant_id = $2 and role = 'driver' returning id",
+      [req.params.driverId, restId]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "Driver not found in your fleet" });
+    res.json({ removed: true });
+  } catch (error) { next(error); }
+});
+
 restaurantRoutes.patch("/mine/active", async (req, res, next) => {
   try {
     const { isActive } = z.object({ isActive: z.boolean() }).parse(req.body);
