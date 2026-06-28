@@ -37,6 +37,11 @@ app.use(cors({
     const isLocalhost = /^https?:\/\/localhost(:\d+)?$/.test(origin);
     if (isLocalhost && config.nodeEnv !== "production") return callback(null, true);
     if (config.corsOrigins.includes(origin)) return callback(null, true);
+    // Pilot tunnels: KREW Web is served from an ephemeral cloudflare/ngrok URL
+    // that calls the tunnelled backend cross-origin. Allow those tunnel domains
+    // outside production so the web app works without re-listing each URL.
+    const isPilotTunnel = /^https:\/\/[a-z0-9-]+\.(trycloudflare\.com|ngrok-free\.dev|ngrok\.io|ngrok\.app)$/.test(origin);
+    if (isPilotTunnel && config.nodeEnv !== "production") return callback(null, true);
     return callback(new Error("CORS origin is not allowed"));
   }
 }));
