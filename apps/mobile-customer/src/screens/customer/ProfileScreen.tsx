@@ -70,6 +70,8 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
     SecureStore.getItemAsync(PHOTO_KEY).then(uri => { if (uri) setPhotoUri(uri); }).catch(() => {});
   }, []);
 
+  // Sync local fields only when the SERVER values actually change — not on every
+  // profile object-reference change (which would wipe text mid-typing).
   useEffect(() => {
     if (profile) {
       setFirstName(profile.first_name ?? '');
@@ -77,7 +79,8 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
       setAddress(profile.default_address ?? '');
       setDob(isoToDMY(profile.date_of_birth ?? ''));
     }
-  }, [profile]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.first_name, profile?.last_name, profile?.default_address, profile?.date_of_birth]);
 
   function focusProps(field: string) {
     return {
@@ -164,7 +167,7 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" keyboardDismissMode="none">
 
         {/* Profile header */}
         <FadeSlideIn>
