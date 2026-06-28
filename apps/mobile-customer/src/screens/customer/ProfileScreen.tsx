@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
@@ -70,17 +70,18 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
     SecureStore.getItemAsync(PHOTO_KEY).then(uri => { if (uri) setPhotoUri(uri); }).catch(() => {});
   }, []);
 
-  // Sync local fields only when the SERVER values actually change — not on every
-  // profile object-reference change (which would wipe text mid-typing).
+  // Seed the form from the profile ONCE (when it first loads). Never re-sync on
+  // later re-renders, so focus/typing is never interrupted (keyboard stays up).
+  const seededRef = useRef(false);
   useEffect(() => {
-    if (profile) {
+    if (profile && !seededRef.current) {
+      seededRef.current = true;
       setFirstName(profile.first_name ?? '');
       setLastName(profile.last_name ?? '');
       setAddress(profile.default_address ?? '');
       setDob(isoToDMY(profile.date_of_birth ?? ''));
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.first_name, profile?.last_name, profile?.default_address, profile?.date_of_birth]);
+  }, [profile]);
 
   function focusProps(field: string) {
     return {
