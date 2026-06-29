@@ -56,7 +56,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const [dob, setDob] = useState(isoToDMY(profile?.date_of_birth ?? ''));
   const [savingProfile, setSavingProfile] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [focusedField, setFocusedField] = useState<string | null>(null);
 
   const [category, setCategory] = useState<SupportCategory>('general');
   const [subject, setSubject] = useState('');
@@ -83,15 +82,10 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
     }
   }, [profile]);
 
-  function focusProps(field: string) {
-    return {
-      onFocus: () => setFocusedField(field),
-      onBlur: () => setFocusedField(f => (f === field ? null : f)),
-    };
-  }
-
-  function wrapStyle(field: string, ...extra: object[]) {
-    return [styles.inputWrap, ...extra, focusedField === field && styles.inputWrapFocused];
+  // No focus-driven state: re-rendering during the focus event drops the
+  // keyboard. Keep the wrapper style static.
+  function wrapStyle(_field: string, ...extra: object[]) {
+    return [styles.inputWrap, ...extra];
   }
 
   async function pickPhoto() {
@@ -213,7 +207,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
                   placeholder="First name"
                   placeholderTextColor={colors.textMuted}
                   autoCapitalize="words"
-                  {...focusProps('firstName')}
                 />
                 {firstName.length > 0 && (
                   <Pressable onPress={() => setFirstName('')} style={styles.clearBtn} hitSlop={8}>
@@ -232,7 +225,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
                   placeholder="Last name"
                   placeholderTextColor={colors.textMuted}
                   autoCapitalize="words"
-                  {...focusProps('lastName')}
                 />
                 {lastName.length > 0 && (
                   <Pressable onPress={() => setLastName('')} style={styles.clearBtn} hitSlop={8}>
@@ -259,7 +251,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
               placeholderTextColor={colors.textMuted}
               keyboardType="numbers-and-punctuation"
               maxLength={10}
-              {...focusProps('dob')}
             />
             {dob.length > 0 && (
               <Pressable onPress={() => setDob('')} style={styles.clearBtn} hitSlop={8}>
@@ -279,7 +270,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
               multiline
               numberOfLines={3}
               textAlignVertical="top"
-              {...focusProps('address')}
             />
             {address.length > 0 && (
               <Pressable onPress={() => setAddress('')} style={styles.clearBtnTop} hitSlop={8}>
@@ -357,7 +347,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
               onChangeText={setSubject}
               placeholder="Brief description of your issue"
               placeholderTextColor={colors.textMuted}
-              {...focusProps('subject')}
             />
             {subject.length > 0 && (
               <Pressable onPress={() => setSubject('')} style={styles.clearBtn} hitSlop={8}>
@@ -376,7 +365,6 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
               multiline
               numberOfLines={5}
               textAlignVertical="top"
-              {...focusProps('message')}
             />
             {message.length > 0 && (
               <Pressable onPress={() => setMessage('')} style={styles.clearBtnTop} hitSlop={8}>
