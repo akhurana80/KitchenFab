@@ -15,6 +15,8 @@ import { errorFeedback, successFeedback } from '../../utils/haptics';
 export default function LoginScreen() {
   const { login } = useAuth();
   const [phone, setPhone] = useState('');
+  const [mode, setMode] = useState<'phone' | 'email'>('phone');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp' | 'name'>('phone');
   const [loading, setLoading] = useState(false);
@@ -27,6 +29,9 @@ export default function LoginScreen() {
 
   const phoneClean = phone.trim().replace(/\s/g, '');
   const phoneValid = phoneClean.length === 10;
+  const emailClean = email.trim().toLowerCase();
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean);
+  const canSend = mode === 'phone' ? phoneValid : emailValid;
 
   useEffect(() => {
     if (resendIn <= 0) {
@@ -43,14 +48,14 @@ export default function LoginScreen() {
   }, [resendIn > 0]);
 
   async function sendOtp() {
-    if (!phoneValid) {
+    if (!canSend) {
       errorFeedback();
-      showToast({ message: 'Enter a valid 10-digit number', type: 'error' });
+      showToast({ message: mode === 'phone' ? 'Enter a valid 10-digit number' : 'Enter a valid email', type: 'error' });
       return;
     }
     setLoading(true);
     try {
-      const res = await api.requestOtp(phoneClean);
+      const res = mode === 'phone' ? await api.requestOtp(phoneClean) : await api.requestOtpEmail(emailClean);
       if (res.devCode) setDevCode(res.devCode);
       setStep('otp');
       setResendIn(60);
@@ -71,12 +76,28 @@ export default function LoginScreen() {
     }
     setLoading(true);
     try {
-      const res = await api.verifyOtp(phoneClean, otp.trim());
+      const res = mode === 'phone'
+        ? await api.verifyOtp(phoneClean, otp.trim())
+        : await api.verifyOtpEmail(emailClean, otp.trim());
       successFeedback();
       await login(res.token);
     } catch (e) {
       errorFeedback();
       showToast({ message: e instanceof Error ? e.message : 'Invalid OTP', type: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function continueAsGuest() {
+    setLoading(true);
+    try {
+      const res = await api.guestLogin({});
+      successFeedback();
+      await login(res.token);
+    } catch (e) {
+      errorFeedback();
+      showToast({ message: e instanceof Error ? e.message : 'Could not continue as guest', type: 'error' });
     } finally {
       setLoading(false);
     }
@@ -135,7 +156,7 @@ export default function LoginScreen() {
                 {step === 'phone'
                   ? 'Enter your phone number to continue'
                   : step === 'otp'
-                    ? `Code sent to +91 ${phone}`
+                    ? `Code sent to ${mode === 'email' ? emailClean : '+91 ' + phone}`
                     : 'So restaurants know who to serve 👋'}
               </Text>
 
@@ -164,23 +185,55 @@ export default function LoginScreen() {
                 </>
               ) : step === 'phone' ? (
                 <>
-                  <View style={styles.phoneRow}>
-                    <View style={styles.countryCode}>
-                      <Text style={styles.countryCodeText}>🇮🇳 +91</Text>
-                    </View>
-                    <TextInput
-                      style={styles.phoneInput}
-                      value={phone}
-                      onChangeText={setPhone}
-                      placeholder="98765 43210"
-                      placeholderTextColor={colors.textMuted}
-                      keyboardType="phone-pad"
-                      autoFocus
-                      maxLength={10}
-                    />
+                  <View style={styles.modeRow}>
+                    <PressableScale style={[styles.modeChip, mode === 'phone' && styles.modeChipActive]} onPress={() => setMode('phone')}>
+                      <Text style={[styles.modeChipText, mode === 'phone' && styles.modeChipTextActive]}>Phone</Text>
+                    </PressableScale>
+                    <PressableScale style={[styles.modeChip, mode === 'email' && styles.modeChipActive]} onPress={() => setMode('email')}>
+                      <Text style={[styles.modeChipText, mode === 'email' && styles.modeChipTextActive]}>Email</Text>
+                    </PressableScale>
                   </View>
-                  {phone.length > 0 && !phoneValid && (
-                    <Text style={styles.validationHint}>Enter a 10-digit number</Text>
+
+                  {mode === 'phone' ? (
+                    <>
+                      <View style={styles.phoneRow}>
+                        <View style={styles.countryCode}>
+                          <Text style={styles.countryCodeText}>🇮🇳 +91</Text>
+                        </View>
+                        <TextInput
+                          style={styles.phoneInput}
+                          value={phone}
+                          onChangeText={setPhone}
+                          placeholder="98765 43210"
+                          placeholderTextColor={colors.textMuted}
+                          keyboardType="phone-pad"
+                          autoFocus
+                          maxLength={10}
+                        />
+                      </View>
+                      {phone.length > 0 && !phoneValid && (
+                        <Text style={styles.validationHint}>Enter a 10-digit number</Text>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <TextInput
+                        style={styles.nameInput}
+                        value={email}
+                        onChangeText={setEmail}
+                        placeholder="you@example.com"
+                        placeholderTextColor={colors.textMuted}
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoFocus
+                        returnKeyType="done"
+                        onSubmitEditing={sendOtp}
+                      />
+                      {email.length > 0 && !emailValid && (
+                        <Text style={styles.validationHint}>Enter a valid email</Text>
+                      )}
+                    </>
                   )}
                   <Button
                     label="Send OTP"
@@ -188,9 +241,12 @@ export default function LoginScreen() {
                     size="lg"
                     fullWidth
                     loading={loading}
-                    disabled={!phoneValid || loading}
+                    disabled={!canSend || loading}
                     onPress={sendOtp}
                   />
+                  <PressableScale onPress={continueAsGuest} disabled={loading} style={styles.guestBtn}>
+                    <Text style={styles.guestText}>Continue as guest →</Text>
+                  </PressableScale>
                   <Text style={styles.consentText}>
                     By continuing, you agree to our{' '}
                     <Text style={styles.consentLink} onPress={() => setLegalSection('terms')}>Terms of Service</Text>
@@ -289,6 +345,13 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 22, fontWeight: fontWeights.heavy, color: colors.text, letterSpacing: letterSpacing.snug },
   cardSub: { ...typography.sm, color: colors.textSub, marginTop: -spacing.sm },
 
+  modeRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.sm },
+  modeChip: { flex: 1, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, alignItems: 'center' },
+  modeChipActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
+  modeChipText: { fontSize: 13, fontWeight: '700', color: colors.textSub },
+  modeChipTextActive: { color: colors.primary },
+  guestBtn: { alignItems: 'center', paddingVertical: spacing.sm },
+  guestText: { fontSize: 14, fontWeight: '700', color: colors.textSub },
   phoneRow: { flexDirection: 'row', gap: spacing.sm },
   countryCode: {
     backgroundColor: colors.card,

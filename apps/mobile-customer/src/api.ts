@@ -62,6 +62,19 @@ class ApiClient {
       '/api/v1/auth/otp/verify', { phone, code, role: 'customer' }
     );
   }
+  requestOtpEmail(email: string) {
+    return this.post<{ sent: boolean; devCode?: string }>('/api/v1/auth/otp/request', { email });
+  }
+  verifyOtpEmail(email: string, code: string) {
+    return this.post<{ token: string; user: { id: string; role: string; name?: string | null; first_name?: string | null } }>(
+      '/api/v1/auth/otp/verify', { email, code, role: 'customer' }
+    );
+  }
+  guestLogin(body: { name?: string; phone?: string }) {
+    return this.post<{ token: string; user: { id: string; role: string; is_guest?: boolean }; guest: boolean }>(
+      '/api/v1/auth/guest', body
+    );
+  }
 
   // Restaurants & menu
   searchRestaurants(params: {
@@ -216,7 +229,7 @@ class ApiClient {
   getProfile() {
     return this.get<UserProfile>('/api/v1/auth/profile');
   }
-  updateProfile(body: Partial<Pick<UserProfile, 'first_name' | 'last_name' | 'default_address' | 'date_of_birth'>>) {
+  updateProfile(body: Partial<Pick<UserProfile, 'first_name' | 'last_name' | 'default_address' | 'alternate_address' | 'date_of_birth' | 'email' | 'dietary_pref' | 'veg_only_restaurants' | 'veg_days'>>) {
     return this.patch<UserProfile>('/api/v1/auth/profile', body);
   }
 
@@ -302,6 +315,7 @@ export type MenuItem = OrderTypeSupport & {
   price_paise: number;
   photo_url?: string;
   is_veg?: boolean;
+  is_pure_veg?: boolean;
   cuisine_type?: string;
   rating?: number;
   restaurant_id: string;
@@ -322,6 +336,7 @@ export type TrendingRestaurant = OrderTypeSupport & {
   photo_url?: string;
   distance_km?: number;
   predicted_eta_minutes: number;
+  is_pure_veg?: boolean;
 };
 
 export type Offer = {
@@ -436,6 +451,10 @@ export type UserProfile = {
   first_name?: string;
   last_name?: string;
   default_address?: string;
+  alternate_address?: string;
+  dietary_pref?: 'all' | 'veg' | 'non_veg';
+  veg_only_restaurants?: boolean;
+  veg_days?: number[] | null;
   date_of_birth?: string;
   referral_code?: string;
 };

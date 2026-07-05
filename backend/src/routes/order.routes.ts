@@ -7,6 +7,7 @@ import { awardLoyaltyPoints } from "../services/loyalty.service";
 import { query, transaction } from "../db";
 import { emitOrderUpdate } from "../realtime";
 import { sendPushToUser } from "../services/push.service";
+import { sendInvoiceEmail } from "../services/invoice.service";
 
 export const orderRoutes = Router();
 
@@ -187,6 +188,35 @@ async function repriceItems(client: PoolClient, items: OrderItemInput[]): Promis
 }
 
 orderRoutes.use(requireAuth);
+
+// Email the invoice for an order. Customer (owner), the restaurant owner, or an
+// admin may trigger it. Invoices also auto-send on delivery/pickup completion.
+orderRoutes.post("/:id/invoice", async (req, res, next) => {
+  try {
+    const own = await query<{ customer_id: string; restaurant_id: string }>(
+      `select customer_id, restaurant_id from orders where id = $1`,
+      [routeParam(req.params.id)]
+    );
+    const order = own.rows[0];
+    if (!order) return res.status(404).json({ error: "Order not found" });
+    const role = req.user!.role;
+    const isOwnerCustomer = order.customer_id === req.user!.id;
+    const isAdmin = role === "admin" || role === "super_admin";
+    const isRestaurant = role === "restaurant" && (await query(
+      "select 1 from restaurants where id = $1 and owner_id = $2", [order.restaurant_id, req.user!.id]
+    )).rows.length > 0;
+    if (!isOwnerCustomer && !isAdmin && !isRestaurant) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    const result = await sendInvoiceEmail(routeParam(req.params.id));
+    if (!result.sent && result.reason === "no_customer_email") {
+      return res.status(400).json({ error: "No email on file for this order's customer. Add an email in Profile first." });
+    }
+    res.json(result);
+  } catch (error) {
+    next(error);
+  }
+});
 
 orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) => {
   try {
@@ -831,6 +861,7 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
       const pts = Math.floor(Number(result.rows[0].total_paise) / 1000);
       if (pts > 0) awardLoyaltyPoints(result.rows[0].customer_id, pts, "order", routeParam(req.params.id), "Delivery completed").catch(() => {});
       checkAndAwardFirstOrderReferral(result.rows[0].customer_id).catch(() => {});
+      sendInvoiceEmail(routeParam(req.params.id)).catch(() => {});
     }
 
     if (result.rows[0]?.customer_id) {
@@ -977,6 +1008,7 @@ orderRoutes.post("/:id/arrived", requireRole("customer"), async (req, res, next)
       const pickupPts = Math.floor(Number(order.total_paise) / 1000);
       if (pickupPts > 0) awardLoyaltyPoints(order.customer_id, pickupPts, "order", order.id, "Pickup collected").catch(() => {});
       checkAndAwardFirstOrderReferral(order.customer_id).catch(() => {});
+      sendInvoiceEmail(order.id).catch(() => {});
       return { statusCode: 200, body: { status: "picked_up", remainingPaise, orderId: order.id } };
     });
 

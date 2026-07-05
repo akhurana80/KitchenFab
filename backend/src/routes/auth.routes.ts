@@ -2,15 +2,53 @@ import { Router } from "express";
 import { z } from "zod";
 import { query } from "../db";
 import { signToken, signRefreshToken, verifyRefreshToken, UserRole, requireAuth } from "../auth";
-import { createOtp, verifyOtp } from "../services/otp.service";
+import { createOtp, verifyOtp, createEmailOtp, verifyEmailOtp } from "../services/otp.service";
+import { isEmail } from "../services/email.service";
 import { verifyGoogleIdToken } from "../services/google-auth.service";
 
 export const authRoutes = Router();
 
+// OTP request — destination is a phone OR an email.
 authRoutes.post("/otp/request", async (req, res, next) => {
   try {
-    const body = z.object({ phone: z.string().min(8) }).parse(req.body);
-    res.json(await createOtp(body.phone));
+    const body = z.object({
+      phone: z.string().min(8).optional(),
+      email: z.string().email().optional(),
+    }).refine(b => b.phone || b.email, { message: "phone or email is required" }).parse(req.body);
+
+    if (body.email && isEmail(body.email)) {
+      res.json(await createEmailOtp(body.email.trim().toLowerCase()));
+    } else {
+      res.json(await createOtp(body.phone!));
+    }
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Guest session — no verification. Always creates a NEW guest customer record
+// (never attaches to an existing real account, so it can't be used to bypass
+// OTP). Optional name/phone are stored as contact info for the restaurant/driver.
+authRoutes.post("/guest", async (req, res, next) => {
+  try {
+    const body = z.object({
+      name:  z.string().max(80).optional(),
+      phone: z.string().min(8).max(15).optional(),
+    }).parse(req.body);
+    const created = await query<{ id: string; role: UserRole; name: string | null; phone: string | null }>(
+      `insert into users (name, phone, role, is_guest)
+       values ($1, $2, 'customer', true)
+       returning id, role, name, phone`,
+      [body.name?.trim() || "Guest", body.phone?.trim() || null]
+    );
+    const user = created.rows[0];
+    const authUser = { id: user.id, role: user.role };
+    res.json({
+      token: signToken(authUser),
+      refreshToken: signRefreshToken(authUser),
+      user: { ...user, is_guest: true },
+      guest: true,
+    });
   } catch (error) {
     next(error);
   }
@@ -19,17 +57,19 @@ authRoutes.post("/otp/request", async (req, res, next) => {
 authRoutes.post("/otp/verify", async (req, res, next) => {
   try {
     const body = z.object({
-      phone: z.string().min(8),
+      phone: z.string().min(8).optional(),
+      email: z.string().email().optional(),
       code: z.string().length(6),
       role: z.enum(["customer", "driver", "restaurant", "admin", "super_admin", "delivery_admin"]).default("customer")
-    }).parse(req.body);
+    }).refine(b => b.phone || b.email, { message: "phone or email is required" }).parse(req.body);
 
-    const valid = await verifyOtp(body.phone, body.code);
+    const email = body.email ? body.email.trim().toLowerCase() : undefined;
+    const valid = email ? await verifyEmailOtp(email, body.code) : await verifyOtp(body.phone!, body.code);
     if (!valid) {
       return res.status(401).json({ error: "Invalid OTP" });
     }
 
-    const user = await upsertUser({ phone: body.phone, role: body.role });
+    const user = await upsertUser(email ? { email, role: body.role } : { phone: body.phone!, role: body.role });
     const authUser = { id: user.id, role: user.role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser), user });
   } catch (error) {
@@ -71,7 +111,8 @@ authRoutes.post("/refresh", async (req, res, next) => {
 authRoutes.get("/profile", requireAuth, async (req: any, res, next) => {
   try {
     const result = await query(
-      `select id, phone, email, name, first_name, last_name, default_address,
+      `select id, phone, email, name, first_name, last_name, default_address, alternate_address,
+              dietary_pref, veg_only_restaurants, veg_days,
               date_of_birth, referral_code, avatar_url
        from users where id = $1`,
       [req.user.id]
@@ -86,22 +127,36 @@ authRoutes.patch("/profile", requireAuth, async (req: any, res, next) => {
     const body = z.object({
       first_name:  z.string().max(50).optional(),
       last_name:   z.string().max(50).optional(),
-      default_address: z.string().max(300).optional(),
+      email:       z.string().email().max(200).optional(),
+      default_address:   z.string().max(300).optional(),
+      alternate_address: z.string().max(300).optional(),
+      dietary_pref: z.enum(["all", "veg", "non_veg"]).optional(),
+      veg_only_restaurants: z.boolean().optional(),
+      veg_days: z.array(z.number().int().min(0).max(6)).max(7).optional().nullable(),
       date_of_birth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
       avatar_url:  z.string().url().max(2000).optional().nullable(),
     }).parse(req.body);
     const result = await query(
       `update users set
-         first_name      = coalesce($2, first_name),
-         last_name       = coalesce($3, last_name),
-         default_address = coalesce($4, default_address),
-         date_of_birth   = coalesce($5::date, date_of_birth),
-         avatar_url      = case when $6::text is not null then $6 else avatar_url end,
-         updated_at      = now()
+         first_name        = coalesce($2, first_name),
+         last_name         = coalesce($3, last_name),
+         default_address   = coalesce($4, default_address),
+         date_of_birth     = coalesce($5::date, date_of_birth),
+         avatar_url        = case when $6::text is not null then $6 else avatar_url end,
+         email             = coalesce($7, email),
+         alternate_address = coalesce($8, alternate_address),
+         dietary_pref      = coalesce($9, dietary_pref),
+         veg_only_restaurants = coalesce($10, veg_only_restaurants),
+         veg_days          = case when $11::boolean then $12::int[] else veg_days end,
+         updated_at        = now()
        where id = $1
-       returning id, phone, email, name, first_name, last_name, default_address, date_of_birth, referral_code, avatar_url`,
+       returning id, phone, email, name, first_name, last_name, default_address, alternate_address,
+                 dietary_pref, veg_only_restaurants, veg_days, date_of_birth, referral_code, avatar_url`,
       [req.user.id, body.first_name ?? null, body.last_name ?? null, body.default_address ?? null,
-       body.date_of_birth ?? null, body.avatar_url ?? null]
+       body.date_of_birth ?? null, body.avatar_url ?? null, body.email?.trim().toLowerCase() ?? null,
+       body.alternate_address ?? null, body.dietary_pref ?? null,
+       body.veg_only_restaurants ?? null,
+       body.veg_days !== undefined, body.veg_days ?? null]
     );
     res.json(result.rows[0]);
   } catch (error) { next(error); }

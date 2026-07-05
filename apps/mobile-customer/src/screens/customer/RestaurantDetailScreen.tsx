@@ -6,6 +6,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { api, MenuItem } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { isVegModeActive } from '../../utils/vegMode';
 import { useCart, OrderMode, OrderTypeAvailability, cartLineUnitPaise } from '../../context/CartContext';
 import { CartBar } from '../../components/CartBar';
 import { ItemCustomizationSheet } from '../../components/ItemCustomizationSheet';
@@ -48,7 +49,8 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const ratingNum = toFiniteNumber(restaurantRating);
   const distanceKmNum = toFiniteNumber(restaurantDistanceKm);
   const isDineInEdit = !!editOrderId;
-  const { token } = useAuth();
+  const { token, profile } = useAuth();
+  const vegModeActive = isVegModeActive(profile);
   const {
     addItem, removeItem, getQty, items: cartItems, totalPaise,
     orderMode, setOrderMode, setRestaurantSupports,
@@ -132,8 +134,11 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
 
   const filteredItems = useMemo(() => {
     let list = items;
-    if (vegFilter === 'veg')          list = list.filter(i => i.is_veg === true);
-    else if (vegFilter === 'non_veg') list = list.filter(i => i.is_veg === false);
+    // Veg Mode (profile) hides non-veg items everywhere; otherwise honour the
+    // per-screen veg filter chip.
+    const effectiveVeg = vegModeActive ? 'veg' : vegFilter;
+    if (effectiveVeg === 'veg')          list = list.filter(i => i.is_veg === true);
+    else if (effectiveVeg === 'non_veg') list = list.filter(i => i.is_veg === false);
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter(i =>
@@ -141,7 +146,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         (i.description ?? '').toLowerCase().includes(q));
     }
     return list;
-  }, [items, vegFilter, query]);
+  }, [items, vegFilter, query, vegModeActive]);
 
   const sections: Section[] = useMemo(() => {
     const map = new Map<string, MenuItem[]>();

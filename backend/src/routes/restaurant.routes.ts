@@ -66,6 +66,9 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
               mi.is_veg,
               coalesce(mi.cuisine_type, r.cuisine_type) as cuisine_type,
               mi.rating,
+              (select bool_and(coalesce(m2.is_veg, true))
+                 from menu_items m2
+                where m2.restaurant_id = r.id and m2.is_available = true) as is_pure_veg,
               r.id as restaurant_id,
               r.name as restaurant_name,
               r.address as restaurant_address,
@@ -163,6 +166,9 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
               coalesce(rs.delivered_orders, 0)::integer as delivered_orders,
               coalesce(rs.active_orders, 0)::integer as active_orders,
               round(coalesce(ms.avg_menu_rating, 0), 2) as rating,
+              (select bool_and(coalesce(m2.is_veg, true))
+                 from menu_items m2
+                where m2.restaurant_id = r.id and m2.is_available = true) as is_pure_veg,
               ms.starting_price_paise,
               ms.photo_url,
               case

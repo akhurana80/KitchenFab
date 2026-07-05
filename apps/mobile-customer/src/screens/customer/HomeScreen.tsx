@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { api, Offer, TrendingRestaurant, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
+import { isVegModeActive, vegOnlyRestaurantsActive } from '../../utils/vegMode';
 import { useCart } from '../../context/CartContext';
 import { useFavorites } from '../../context/FavoritesContext';
 import { OfferBannerSkeleton, RestaurantCardSkeleton } from '../../components/Skeleton';
@@ -160,9 +161,13 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
           style: filters.style || undefined,
           toppings: filters.toppings.length ? filters.toppings.join(',') : undefined,
         });
+        const vegMode = isVegModeActive(profile);
+        const pureVeg = vegOnlyRestaurantsActive(profile);
         const seen = new Set<string>();
         const restaurants: TrendingRestaurant[] = [];
         for (const item of items) {
+          if (vegMode && item.is_veg === false) continue;      // hide non-veg dishes
+          if (pureVeg && !item.is_pure_veg) continue;           // pure-veg restaurants only
           if (!seen.has(item.restaurant_id)) {
             seen.add(item.restaurant_id);
             restaurants.push({
@@ -174,6 +179,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
               distance_km: item.distance_km,
               starting_price_paise: item.price_paise,
               predicted_eta_minutes: 0,
+              is_pure_veg: item.is_pure_veg,
             });
           }
         }
@@ -184,14 +190,16 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   }, [query, lat, lng, filters, filterCount]);
 
   const filtered = useMemo(() => {
-    const base = favoritesOnly
+    let base = favoritesOnly
       ? favorites
       : (query.trim() || filterCount > 0) ? searchResults : trending;
+    // Pure-veg-only Veg Mode hides non-pure-veg restaurants from discovery.
+    if (vegOnlyRestaurantsActive(profile)) base = base.filter(r => r.is_pure_veg !== false);
     if (!selectedCuisine) return base;
     return base.filter(r =>
       r.cuisine_type?.toLowerCase().includes(selectedCuisine.toLowerCase()) ?? false
     );
-  }, [favoritesOnly, favorites, trending, searchResults, query, selectedCuisine, filterCount]);
+  }, [favoritesOnly, favorites, trending, searchResults, query, selectedCuisine, filterCount, profile]);
 
   // Microzone summary — only when we have real device coords
   const zone = useMemo(() => {

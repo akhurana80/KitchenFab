@@ -67,6 +67,12 @@ export const config = {
   },
   mobilePaymentReturnUrl: process.env.MOBILE_PAYMENT_RETURN_URL ?? "amberkitchen://payment-callback",
   fcmServiceAccountJson: process.env.FCM_SERVICE_ACCOUNT_JSON ?? "{}",
+  // Transactional email (OTP + invoices). Resend by default; an empty API key
+  // falls back to dev mode (log + return the code, don't actually send).
+  email: {
+    resendApiKey: process.env.RESEND_API_KEY ?? "",
+    from: process.env.EMAIL_FROM ?? "KitchenFab <onboarding@resend.dev>",
+  },
   azure: {
     communicationConnectionString: process.env.AZURE_COMMUNICATION_CONNECTION_STRING ?? "",
     smsFrom: process.env.AZURE_SMS_FROM ?? "",

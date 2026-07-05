@@ -33,8 +33,14 @@ create table if not exists users (
 alter table users add column if not exists first_name text;
 alter table users add column if not exists last_name text;
 alter table users add column if not exists default_address text;
+alter table users add column if not exists alternate_address text;
+alter table users add column if not exists is_guest boolean not null default false;
+-- Veg Mode preference
+alter table users add column if not exists dietary_pref text not null default 'all';
+alter table users add column if not exists veg_only_restaurants boolean not null default false;
+alter table users add column if not exists veg_days integer[];
 
-create unique index if not exists users_identity_uidx on users ((coalesce(phone, '')), (coalesce(email, '')));
+create unique index if not exists users_identity_uidx on users ((coalesce(phone, '')), (coalesce(email, ''))) where is_guest = false;
 create unique index if not exists users_google_uidx on users (google_id) where google_id is not null;
 
 create table if not exists otp_codes (
@@ -48,6 +54,9 @@ create table if not exists otp_codes (
 
 -- OTP lockout: verifyOtp() reads/increments an attempt counter (5-try cap).
 alter table otp_codes add column if not exists attempts integer not null default 0;
+-- Email-based OTP: destination can be a phone OR an email.
+alter table otp_codes add column if not exists email text;
+alter table otp_codes alter column phone drop not null;
 
 create table if not exists restaurants (
   id uuid primary key default uuid_generate_v4(),

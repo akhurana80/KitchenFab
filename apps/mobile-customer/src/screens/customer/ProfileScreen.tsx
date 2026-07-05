@@ -52,7 +52,13 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
 
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
+  const [email, setEmail] = useState(profile?.email ?? '');
   const [address, setAddress] = useState(profile?.default_address ?? '');
+  const [altAddress, setAltAddress] = useState(profile?.alternate_address ?? '');
+  const [dietaryPref, setDietaryPref] = useState<'all' | 'veg' | 'non_veg'>(profile?.dietary_pref ?? 'all');
+  const [vegOnlyRestaurants, setVegOnlyRestaurants] = useState(profile?.veg_only_restaurants ?? false);
+  const [vegDaysMode, setVegDaysMode] = useState<'all' | 'select'>(profile?.veg_days?.length ? 'select' : 'all');
+  const [vegDays, setVegDays] = useState<number[]>(profile?.veg_days ?? []);
   const [dob, setDob] = useState(isoToDMY(profile?.date_of_birth ?? ''));
   const [savingProfile, setSavingProfile] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
@@ -77,7 +83,13 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
       seededRef.current = true;
       setFirstName(profile.first_name ?? '');
       setLastName(profile.last_name ?? '');
+      setEmail(profile.email ?? '');
       setAddress(profile.default_address ?? '');
+      setAltAddress(profile.alternate_address ?? '');
+      setDietaryPref(profile.dietary_pref ?? 'all');
+      setVegOnlyRestaurants(profile.veg_only_restaurants ?? false);
+      setVegDaysMode(profile.veg_days?.length ? 'select' : 'all');
+      setVegDays(profile.veg_days ?? []);
       setDob(isoToDMY(profile.date_of_birth ?? ''));
     }
   }, [profile]);
@@ -125,10 +137,21 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   async function saveProfile() {
     setSavingProfile(true);
     try {
+      const cleanEmail = email.trim().toLowerCase();
+      if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        showToast({ message: 'Enter a valid email address', type: 'error' });
+        setSavingProfile(false);
+        return;
+      }
       await api.updateProfile({
         first_name: firstName.trim() || undefined,
         last_name: lastName.trim() || undefined,
+        email: cleanEmail || undefined,
         default_address: address.trim() || undefined,
+        alternate_address: altAddress.trim() || undefined,
+        dietary_pref: dietaryPref,
+        veg_only_restaurants: vegOnlyRestaurants,
+        veg_days: dietaryPref === 'veg' && vegDaysMode === 'select' && vegDays.length ? vegDays : null,
         date_of_birth: dmyToIso(dob.trim()) || undefined,
       });
       await refreshProfile();
@@ -241,6 +264,25 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
             <Ionicons name="lock-closed-outline" size={14} color={colors.textMuted} />
           </View>
 
+          <Text style={styles.inputLabel}>Email</Text>
+          <View style={wrapStyle('email')}>
+            <TextInput
+              style={styles.inputInner}
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com (for invoices)"
+              placeholderTextColor={colors.textMuted}
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {email.length > 0 && (
+              <Pressable onPress={() => setEmail('')} style={styles.clearBtn} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              </Pressable>
+            )}
+          </View>
+
           <Text style={styles.inputLabel}>Date of Birth</Text>
           <View style={wrapStyle('dob')}>
             <TextInput
@@ -277,6 +319,88 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
               </Pressable>
             )}
           </View>
+
+          <Text style={styles.inputLabel}>Alternate Address</Text>
+          <View style={wrapStyle('altAddress', styles.inputWrapMultiline)}>
+            <TextInput
+              style={[styles.inputInner, styles.inputInnerMultiline]}
+              value={altAddress}
+              onChangeText={setAltAddress}
+              placeholder="e.g. Work / another address (optional)"
+              placeholderTextColor={colors.textMuted}
+              multiline
+              numberOfLines={3}
+              textAlignVertical="top"
+            />
+            {altAddress.length > 0 && (
+              <Pressable onPress={() => setAltAddress('')} style={styles.clearBtnTop} hitSlop={8}>
+                <Ionicons name="close-circle" size={16} color={colors.textMuted} />
+              </Pressable>
+            )}
+          </View>
+
+          <Text style={styles.inputLabel}>Food Preference</Text>
+          <View style={styles.dietRow}>
+            {([['all', 'All'], ['veg', 'Veg only'], ['non_veg', 'Non-veg only']] as const).map(([key, label]) => (
+              <PressableScale
+                key={key}
+                style={[styles.dietChip, dietaryPref === key && styles.dietChipActive]}
+                onPress={() => setDietaryPref(key)}
+              >
+                {key !== 'all' && (
+                  <View style={[styles.dietDot, { borderColor: key === 'veg' ? colors.success : colors.error }]}>
+                    <View style={[styles.dietDotInner, { backgroundColor: key === 'veg' ? colors.success : colors.error }]} />
+                  </View>
+                )}
+                <Text style={[styles.dietChipText, dietaryPref === key && styles.dietChipTextActive]}>{label}</Text>
+              </PressableScale>
+            ))}
+          </View>
+          <Text style={styles.dietHint}>
+            {dietaryPref === 'veg' ? 'Non-veg items are hidden across menus.'
+              : dietaryPref === 'non_veg' ? 'Only non-veg items are shown across menus.'
+              : 'All items are shown.'}
+          </Text>
+
+          {dietaryPref === 'veg' && (
+            <View style={styles.vegModeBox}>
+              <Text style={styles.vegModeTitle}>See veg dishes from</Text>
+              {([[false, 'All restaurants'], [true, 'Pure Veg restaurants only']] as const).map(([val, label]) => (
+                <Pressable key={label} style={styles.radioLine} onPress={() => setVegOnlyRestaurants(val)}>
+                  <Text style={styles.radioLabel}>{label}</Text>
+                  <View style={[styles.radioOuter, vegOnlyRestaurants === val && styles.radioOuterOn]}>
+                    {vegOnlyRestaurants === val && <View style={styles.radioInner} />}
+                  </View>
+                </Pressable>
+              ))}
+
+              <Text style={[styles.vegModeTitle, { marginTop: spacing.md }]}>Veg Mode days</Text>
+              {([['all', 'All days'], ['select', 'Select days of the week']] as const).map(([val, label]) => (
+                <Pressable key={val} style={styles.radioLine} onPress={() => setVegDaysMode(val)}>
+                  <Text style={styles.radioLabel}>{label}</Text>
+                  <View style={[styles.radioOuter, vegDaysMode === val && styles.radioOuterOn]}>
+                    {vegDaysMode === val && <View style={styles.radioInner} />}
+                  </View>
+                </Pressable>
+              ))}
+              {vegDaysMode === 'select' && (
+                <View style={styles.dayRow}>
+                  {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => {
+                    const on = vegDays.includes(i);
+                    return (
+                      <PressableScale
+                        key={i}
+                        style={[styles.dayChip, on && styles.dayChipActive]}
+                        onPress={() => { selectionTap(); setVegDays(p => (p.includes(i) ? p.filter(x => x !== i) : [...p, i])); }}
+                      >
+                        <Text style={[styles.dayChipText, on && styles.dayChipTextActive]}>{d}</Text>
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          )}
 
           <Button
             label="Save Profile"
@@ -495,6 +619,30 @@ const styles = StyleSheet.create({
   clearBtn: { paddingRight: spacing.sm },
   clearBtnTop: { paddingRight: spacing.sm, paddingTop: spacing.md },
   saveBtn: { marginTop: spacing.xs },
+  dietRow: { flexDirection: 'row', gap: spacing.sm, marginTop: 2 },
+  dietChip: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    paddingVertical: 10, borderRadius: radius.md, borderWidth: 1,
+    borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  dietChipActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded ?? colors.surface },
+  dietChipText: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.textSub },
+  dietChipTextActive: { color: colors.primary },
+  dietDot: { width: 13, height: 13, borderRadius: 3, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  dietDotInner: { width: 6, height: 6, borderRadius: 3 },
+  dietHint: { fontSize: 11.5, color: colors.textMuted, marginTop: 6, marginBottom: 2 },
+  vegModeBox: { marginTop: spacing.md, backgroundColor: colors.surface, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: spacing.md },
+  vegModeTitle: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.text, marginBottom: 4 },
+  radioLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  radioLabel: { fontSize: 14, color: colors.text },
+  radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.textMuted, alignItems: 'center', justifyContent: 'center' },
+  radioOuterOn: { borderColor: colors.success },
+  radioInner: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.success },
+  dayRow: { flexDirection: 'row', gap: 8, marginTop: 12, flexWrap: 'wrap' },
+  dayChip: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  dayChipActive: { backgroundColor: colors.success, borderColor: colors.success },
+  dayChipText: { fontSize: 13, fontWeight: fontWeights.bold, color: colors.textSub },
+  dayChipTextActive: { color: colors.onPrimary },
 
   actionsCard: {
     borderRadius: radius.xl,

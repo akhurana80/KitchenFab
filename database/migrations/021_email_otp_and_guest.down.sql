@@ -1,0 +1,3 @@
+ALTER TABLE users DROP COLUMN IF EXISTS is_guest;
+DROP INDEX IF EXISTS otp_codes_email_idx;
+ALTER TABLE otp_codes DROP COLUMN IF EXISTS email;
