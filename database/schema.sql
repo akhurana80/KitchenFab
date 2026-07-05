@@ -99,6 +99,7 @@ alter table restaurants add column if not exists supports_dine_in boolean not nu
 alter table restaurants add column if not exists supports_quick_dine_in boolean not null default true;
 alter table restaurants add column if not exists updated_at timestamptz not null default now();
 alter table restaurants add column if not exists delivery_provider text not null default 'own_fleet';
+alter table restaurants add column if not exists packaging_charge_paise integer not null default 0;
 -- A driver belongs to at most one restaurant (its owner). NULL = unaffiliated.
 alter table users add column if not exists owner_restaurant_id uuid references restaurants(id) on delete set null;
 
@@ -164,6 +165,9 @@ alter table orders add column if not exists order_type text not null default 'de
 alter table orders add column if not exists on_the_way_at timestamptz;
 alter table orders add column if not exists on_the_way_expires_at timestamptz;
 alter table orders add column if not exists notes text;
+alter table orders add column if not exists tip_paise integer not null default 0;
+alter table orders add column if not exists packaging_paise integer not null default 0;
+alter table orders add column if not exists delivery_instructions text;
 alter table orders alter column delivery_address drop not null;
 alter table orders alter column delivery_lat drop not null;
 alter table orders alter column delivery_lng drop not null;

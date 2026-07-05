@@ -182,9 +182,28 @@ export function OrderDetailSheet({ orderId, hint, onClose }: Props) {
                 </FadeSlideIn>
               )}
 
+              {/* Delivery instructions for the rider */}
+              {order.delivery_instructions && order.delivery_instructions.trim().length > 0 && (
+                <FadeSlideIn index={1} stagger={50}>
+                  <View style={styles.section}>
+                    <SectionLabel line>Rider Instructions</SectionLabel>
+                    <View style={styles.notesCard}>
+                      <Text style={styles.notesIcon}>🛵</Text>
+                      <Text style={styles.notesText}>{order.delivery_instructions.trim()}</Text>
+                    </View>
+                  </View>
+                </FadeSlideIn>
+              )}
+
               {/* Total */}
               <FadeSlideIn index={2} stagger={50}>
                 <View style={styles.totalRow}>
+                  {order.tip_paise != null && order.tip_paise > 0 && (
+                    <View style={styles.totalSubRow}>
+                      <Text style={[styles.totalSubLabel, { color: GREEN }]}>🎉 Tip for rider</Text>
+                      <Text style={[styles.totalSubValue, { color: GREEN }]}>{formatCurrency(order.tip_paise)}</Text>
+                    </View>
+                  )}
                   {order.discount_paise && order.discount_paise > 0 ? (
                     <>
                       <View style={styles.totalSubRow}>

@@ -225,6 +225,7 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
               r.id            AS restaurant_id,
               r.name          AS restaurant_name,
               r.address       AS restaurant_address,
+              r.packaging_charge_paise,
               r.supports_delivery,
               r.supports_pickup,
               r.supports_dine_in,

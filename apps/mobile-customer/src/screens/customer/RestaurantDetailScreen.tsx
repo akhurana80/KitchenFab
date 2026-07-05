@@ -53,7 +53,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const vegModeActive = isVegModeActive(profile);
   const {
     addItem, removeItem, getQty, items: cartItems, totalPaise,
-    orderMode, setOrderMode, setRestaurantSupports,
+    orderMode, setOrderMode, setRestaurantSupports, setPackagingPaise,
   } = useCart();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -180,6 +180,14 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   // Pure-veg badge is derived from the menu (no extra data needed).
   const isPureVeg = useMemo(() => items.length > 0 && items.every(i => i.is_veg === true), [items]);
 
+  // Bestsellers rail: top-rated dishes (respects the active veg filter / search).
+  const bestsellers = useMemo(() => {
+    return [...filteredItems]
+      .filter(i => i.rating != null && Number(i.rating) >= 4.3)
+      .sort((a, b) => Number(b.rating) - Number(a.rating))
+      .slice(0, 8);
+  }, [filteredItems]);
+
   // Restaurant address rides on every menu row; show it in the header.
   const restaurantAddress = items[0]?.restaurant_address ?? null;
 
@@ -243,6 +251,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   useEffect(() => {
     if (isDineInEdit || items.length === 0) return;
     setRestaurantSupports(availability);
+    setPackagingPaise(items[0]?.packaging_charge_paise ?? 0);
     if (canOrderOnline && !availableCartModes.some(m => m.mode === orderMode)) {
       setOrderMode(availableCartModes[0].mode);
     }
@@ -456,6 +465,41 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                 </View>
               </View>
             )}
+            {bestsellers.length >= 3 && query.length === 0 && (
+              <View style={styles.bestsellerBlock}>
+                <View style={styles.bestsellerHeaderRow}>
+                  <Ionicons name="flame" size={15} color={colors.primary} />
+                  <Text style={styles.bestsellerHeading}>Recommended</Text>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.bestsellerRail}
+                >
+                  {bestsellers.map(item => {
+                    const qty = getQty(item.menu_item_id);
+                    return (
+                      <View key={item.menu_item_id} style={styles.bestsellerCard}>
+                        <FoodImage uri={item.photo_url} size={124} borderRadius={radius.md} emoji="🍽️" emojiSize={40} />
+                        <View style={[styles.vegDot, styles.bestsellerVegDot, { borderColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]}>
+                          <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
+                        </View>
+                        <Text style={styles.bestsellerName} numberOfLines={2}>{item.menu_item_name}</Text>
+                        <View style={styles.bestsellerFooter}>
+                          <Text style={styles.bestsellerPrice}>{formatCurrency(item.price_paise)}</Text>
+                          {item.rating != null && (
+                            <Text style={styles.bestsellerRating}>★ {Number(item.rating).toFixed(1)}</Text>
+                          )}
+                        </View>
+                        <PressableScale style={styles.bestsellerAddBtn} scaleTo={0.92} haptic onPress={() => handleAdd(item)}>
+                          <Text style={styles.addBtnText}>{qty > 0 ? `ADD · ${qty}` : 'ADD +'}</Text>
+                        </PressableScale>
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
           </FadeSlideIn>
         }
         ListEmptyComponent={
@@ -667,6 +711,27 @@ const styles = StyleSheet.create({
     color: colors.primary,
     textTransform: 'uppercase',
     letterSpacing: letterSpacing.widest,
+  },
+
+  bestsellerBlock: { marginTop: spacing.md, marginBottom: spacing.xs },
+  bestsellerHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: spacing.md, marginBottom: spacing.sm },
+  bestsellerHeading: {
+    fontSize: 13, fontWeight: fontWeights.heavy, color: colors.text,
+    textTransform: 'uppercase', letterSpacing: letterSpacing.wide,
+  },
+  bestsellerRail: { paddingHorizontal: spacing.md, gap: spacing.sm },
+  bestsellerCard: {
+    width: 138, backgroundColor: colors.surface, borderRadius: radius.md,
+    borderWidth: 1, borderColor: colors.border, padding: spacing.sm, gap: 6,
+  },
+  bestsellerVegDot: { position: 'absolute', top: spacing.sm + 4, left: spacing.sm + 4, backgroundColor: colors.surface },
+  bestsellerName: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.text, minHeight: 34 },
+  bestsellerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bestsellerPrice: { fontSize: 14, fontWeight: fontWeights.heavy, color: colors.primary },
+  bestsellerRating: { fontSize: 12, fontWeight: fontWeights.bold, color: colors.star },
+  bestsellerAddBtn: {
+    borderWidth: 1, borderColor: colors.primary, borderRadius: radius.sm,
+    paddingVertical: 6, alignItems: 'center', marginTop: 2,
   },
 
   menuItem: {

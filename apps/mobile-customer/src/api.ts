@@ -140,6 +140,8 @@ class ApiClient {
     deliveryLng?: number;
     items?: Array<{ name: string; quantity: number; pricePaise: number; modifiers?: Array<{ name: string; pricePaise: number }>; menuItemId?: string; variantId?: string; optionIds?: string[] }>;
     notes?: string;
+    tipPaise?: number;
+    deliveryInstructions?: string;
     couponCode?: string; idempotencyKey?: string;
   }) {
     const headers: Record<string, string> = {};
@@ -316,6 +318,7 @@ export type MenuItem = OrderTypeSupport & {
   photo_url?: string;
   is_veg?: boolean;
   is_pure_veg?: boolean;
+  packaging_charge_paise?: number;
   cuisine_type?: string;
   rating?: number;
   restaurant_id: string;

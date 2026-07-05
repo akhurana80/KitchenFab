@@ -49,6 +49,8 @@ type CartState = {
   setOrderMode: (mode: OrderMode) => void;
   restaurantSupports: OrderTypeAvailability | null;
   setRestaurantSupports: (support: OrderTypeAvailability | null) => void;
+  packagingPaise: number;
+  setPackagingPaise: (paise: number) => void;
   addItem: (item: Omit<CartLine, 'quantity' | 'lineKey'>) => void;
   addCustomLine: (line: Omit<CartLine, 'quantity' | 'lineKey'> & { modifiers?: CartModifier[] }) => void;
   removeItem: (key: string) => void;
@@ -65,6 +67,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [appliedCoupon, setAppliedCoupon] = useState('');
   const [orderMode, setOrderMode] = useState<OrderMode>('delivery');
   const [restaurantSupports, setRestaurantSupports] = useState<OrderTypeAvailability | null>(null);
+  const [packagingPaise, setPackagingPaise] = useState(0);
   const [hydrated, setHydrated] = useState(false);
 
   // Always-current ref so addItem never has a stale closure
@@ -149,6 +152,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       totalItems, totalPaise, appliedCoupon,
       orderMode, setOrderMode,
       restaurantSupports, setRestaurantSupports,
+      packagingPaise, setPackagingPaise,
       addItem, addCustomLine, removeItem, getQty,
       applyCouponCode, clearCouponCode, clear,
     }}>

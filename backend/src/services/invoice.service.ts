@@ -14,6 +14,8 @@ type InvoiceData = {
   tax_paise: number;
   platform_fee_paise: number;
   delivery_fee_paise: number;
+  packaging_paise: number;
+  tip_paise: number;
   discount_paise: number;
   total_paise: number;
   coupon_code: string | null;
@@ -29,6 +31,7 @@ async function loadInvoice(orderId: string): Promise<InvoiceData | null> {
   const o = await query<InvoiceData>(
     `select o.id, o.created_at, o.order_type, o.status,
             o.subtotal_paise, o.tax_paise, o.platform_fee_paise, o.delivery_fee_paise,
+            o.packaging_paise, o.tip_paise,
             o.discount_paise, o.total_paise, o.coupon_code, o.delivery_address,
             r.name as restaurant_name, r.address as restaurant_address,
             coalesce(c.name, nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), '')) as customer_name,
@@ -83,7 +86,9 @@ export function buildInvoiceHtml(d: InvoiceData): string {
       ${line("Subtotal", d.subtotal_paise)}
       ${line("GST (5%)", d.tax_paise)}
       ${line("Delivery fee", d.delivery_fee_paise)}
+      ${line("Packaging charge", d.packaging_paise)}
       ${line("Platform fee", d.platform_fee_paise)}
+      ${line("Tip", d.tip_paise)}
       ${d.discount_paise ? line(`Discount${d.coupon_code ? ` (${esc(d.coupon_code)})` : ""}`, d.discount_paise, { neg: true }) : ""}
       <tr><td colspan="2" style="border-top:2px solid #1a1a1a;padding-top:4px"></td></tr>
       ${line("Total", d.total_paise, { strong: true })}

@@ -25,6 +25,8 @@ const DELIVERY_FEE = 3900;         // ₹39 — waived on orders ≥ ₹499 (mat
 const FREE_DELIVERY_THRESHOLD = 49900;
 const PLATFORM_FEE = 900;          // ₹9 — applied on orders ≥ ₹199 (matches backend)
 const PLATFORM_FEE_THRESHOLD = 19900;
+const TIP_PRESETS = [0, 1000, 2000, 3000];   // No tip / ₹10 / ₹20 / ₹30
+const DELIVERY_INSTRUCTION_PRESETS = ['Leave at door', 'Avoid ringing bell', 'Contactless delivery', 'Call on arrival'];
 
 const PAYMENT_METHODS: { key: PaymentMethod; label: string; icon: string; sub: string }[] = [
   { key: 'cod',      label: 'Cash on Delivery', icon: '💵', sub: 'Pay when order arrives'      },
@@ -41,7 +43,7 @@ const DINEIN_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' &&
 const QUICKDINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
-  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports } = useCart();
+  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports, packagingPaise } = useCart();
   const { profile } = useAuth();
   const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
   const resumePollRef = useRef<(() => void) | null>(null);
@@ -91,10 +93,15 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     return () => clearTimeout(t);
   }, [confirmation, navigation]);
 
+  // Tip (delivery only) + delivery instructions to the rider.
+  const [tipPaise, setTipPaise] = useState(0);
+  const [deliveryInstructions, setDeliveryInstructions] = useState('');
+  const packagingCharge = (isPickup || (!isDineIn && !isQuickDineIn)) && totalPaise > 0 ? packagingPaise : 0;
+  const tipCharge = (!isPickup && !isDineIn && !isQuickDineIn) ? tipPaise : 0;
   const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
   const taxPaise = Math.round(totalPaise * 0.05);
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
-  const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee;
+  const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee + packagingCharge + tipCharge;
   // Dine-in: 50% deposit. Pickup: 25% deposit now, remaining 75% at the counter.
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(grandTotal * 0.25) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
@@ -188,6 +195,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         } : {}),
         items: items.map(l => ({ name: l.name, quantity: l.quantity, pricePaise: l.pricePaise, modifiers: l.modifiers, menuItemId: l.menuItemId, variantId: l.variantId, optionIds: l.optionIds })),
         notes: notes.trim() || undefined,
+        tipPaise: tipCharge > 0 ? tipCharge : undefined,
+        deliveryInstructions: (!isPickup && !isDineIn && !isQuickDineIn && deliveryInstructions.trim()) ? deliveryInstructions.trim() : undefined,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
@@ -389,6 +398,8 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <PricingRow label="Delivery fee" value={deliveryFee} free={deliveryFee === 0 && totalPaise > 0} />
             <PricingRow label="GST (5%)" value={taxPaise} />
             {platformFee > 0 && <PricingRow label="Platform fee" value={platformFee} />}
+            {packagingCharge > 0 && <PricingRow label="Packaging charge" value={packagingCharge} />}
+            {tipCharge > 0 && <PricingRow label="Tip for rider" value={tipCharge} />}
             {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
             <View style={styles.divider} />
             <PricingRow label="Total" value={grandTotal} bold />
@@ -432,6 +443,63 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
                 numberOfLines={3}
                 textAlignVertical="top"
               />
+            </Card>
+          </FadeSlideIn>
+        )}
+
+        {/* Delivery instructions to rider (delivery only) */}
+        {!isPickup && !isDineIn && !isQuickDineIn && (
+          <FadeSlideIn delay={200}>
+            <Card elevation="sm" style={styles.cardGap}>
+              <Text style={styles.sectionLabel}>Delivery Instructions</Text>
+              <View style={styles.chipRow}>
+                {DELIVERY_INSTRUCTION_PRESETS.map(preset => {
+                  const active = deliveryInstructions.trim() === preset;
+                  return (
+                    <Pressable
+                      key={preset}
+                      onPress={() => { selectionTap(); setDeliveryInstructions(active ? '' : preset); }}
+                      style={[styles.choiceChip, active && styles.choiceChipActive]}
+                    >
+                      <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>{preset}</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <TextInput
+                style={[styles.input, { minHeight: 44, marginTop: 8 }]}
+                value={deliveryInstructions}
+                onChangeText={setDeliveryInstructions}
+                placeholder="Add a note for the rider (gate code, landmark…)"
+                placeholderTextColor={colors.textMuted}
+                maxLength={300}
+              />
+            </Card>
+          </FadeSlideIn>
+        )}
+
+        {/* Tip the rider (delivery only) */}
+        {!isPickup && !isDineIn && !isQuickDineIn && (
+          <FadeSlideIn delay={220}>
+            <Card elevation="sm" style={styles.cardGap}>
+              <Text style={styles.sectionLabel}>Tip your rider</Text>
+              <Text style={styles.tipHint}>100% of your tip goes to the delivery partner.</Text>
+              <View style={styles.chipRow}>
+                {TIP_PRESETS.map(amt => {
+                  const active = tipPaise === amt;
+                  return (
+                    <Pressable
+                      key={amt}
+                      onPress={() => { selectionTap(); setTipPaise(active ? 0 : amt); }}
+                      style={[styles.choiceChip, active && styles.choiceChipActive]}
+                    >
+                      <Text style={[styles.choiceChipText, active && styles.choiceChipTextActive]}>
+                        {amt === 0 ? 'No tip' : formatCurrency(amt)}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
             </Card>
           </FadeSlideIn>
         )}
@@ -711,6 +779,16 @@ const styles = StyleSheet.create({
     fontSize: 12, fontWeight: fontWeights.bold, color: colors.textSub,
     textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
   },
+
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
+  choiceChip: {
+    paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.full,
+    borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface,
+  },
+  choiceChipActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
+  choiceChipText: { color: colors.textSub, fontSize: 13, fontWeight: fontWeights.semibold },
+  choiceChipTextActive: { color: colors.primary },
+  tipHint: { ...typography.xs, color: colors.textMuted, marginTop: 2 },
 
   cartLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   vegDot: { width: 14, height: 14, borderRadius: 3, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },

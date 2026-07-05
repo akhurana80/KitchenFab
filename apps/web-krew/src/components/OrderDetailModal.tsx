@@ -129,6 +129,22 @@ export default function OrderDetailModal({ orderId, onClose }: { orderId: string
               </div>
             )}
 
+            {/* Delivery instructions for the rider */}
+            {order.delivery_instructions && order.delivery_instructions.trim().length > 0 && (
+              <div className="rounded-xl p-3 border border-info/40 bg-info/10">
+                <p className="text-xs text-info font-semibold uppercase tracking-wider mb-1">🛵 Rider instructions</p>
+                <p className="text-sm text-text font-medium whitespace-pre-wrap">{order.delivery_instructions.trim()}</p>
+              </div>
+            )}
+
+            {/* Tip for the rider */}
+            {order.tip_paise != null && order.tip_paise > 0 && (
+              <div className="rounded-xl p-3 border border-success/40 bg-success/10 flex items-center justify-between">
+                <p className="text-xs text-success font-semibold uppercase tracking-wider">🎉 Tip for rider</p>
+                <p className="text-sm text-success font-bold">{fmt(order.tip_paise)}</p>
+              </div>
+            )}
+
             {/* Customer */}
             {(order.customer_name || order.customer_phone) && (
               <div className="bg-card rounded-xl p-3 space-y-1">

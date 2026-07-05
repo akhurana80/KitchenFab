@@ -43,6 +43,8 @@ type PricingBreakdown = {
   taxPaise: number;
   platformFeePaise: number;
   deliveryFeePaise: number;
+  packagingPaise: number;
+  tipPaise: number;
   discountPaise: number;
   totalPaise: number;
   couponCode: string | null;
@@ -64,7 +66,9 @@ function itemUnitPricePaise(item: OrderItemInput) {
 const PICKUP_DEPOSIT_RATE = 0.25;
 const pickupDeposit = (totalPaise: number) => Math.round(totalPaise * PICKUP_DEPOSIT_RATE);
 
-async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery"): Promise<PricingBreakdown | { error: string }> {
+async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery", extras: { packagingPaise?: number; tipPaise?: number } = {}): Promise<PricingBreakdown | { error: string }> {
+  const packagingPaise = Math.max(0, extras.packagingPaise ?? 0);
+  const tipPaise = Math.max(0, extras.tipPaise ?? 0);
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
   const taxPaise = Math.round(subtotalPaise * 0.05);
   const platformFeePaise = subtotalPaise >= 19900 ? 900 : 0;
@@ -94,13 +98,15 @@ async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCod
       : Math.round(subtotalPaise * Number(activeOffer.discount_value) / 100);
   }
 
-  const totalBeforeDiscount = subtotalPaise + taxPaise + platformFeePaise + deliveryFeePaise;
+  const totalBeforeDiscount = subtotalPaise + taxPaise + platformFeePaise + deliveryFeePaise + packagingPaise + tipPaise;
   discountPaise = Math.min(discountPaise, totalBeforeDiscount);
   return {
     subtotalPaise,
     taxPaise,
     platformFeePaise,
     deliveryFeePaise,
+    packagingPaise,
+    tipPaise,
     discountPaise,
     totalPaise: totalBeforeDiscount - discountPaise,
     couponCode: normalizedCoupon
@@ -230,6 +236,8 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       deliveryLng: z.number().optional(),
       couponCode: z.string().trim().min(2).max(32).optional(),
       notes: z.string().trim().max(500).optional(),
+      tipPaise: z.number().int().min(0).max(100000).optional(),
+      deliveryInstructions: z.string().trim().max(300).optional(),
       items: z.array(orderItemInput).default([])
     }).parse(req.body);
 
@@ -254,13 +262,17 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       dine_in: "supports_dine_in",
       quick_dine_in: "supports_quick_dine_in"
     }[body.orderType];
-    const capability = await query<{ supported: boolean }>(
-      `select ${orderTypeColumn} as supported from restaurants where id = $1`,
+    const capability = await query<{ supported: boolean; packaging_charge_paise: number }>(
+      `select ${orderTypeColumn} as supported, packaging_charge_paise from restaurants where id = $1`,
       [body.restaurantId]
     );
     if (!capability.rows[0]) {
       return res.status(404).json({ error: "Restaurant not found" });
     }
+    // Packaging applies to delivery/pickup; rider tip only to delivery.
+    const packagingPaise = (body.orderType === "delivery" || body.orderType === "pickup")
+      ? Number(capability.rows[0].packaging_charge_paise ?? 0) : 0;
+    const tipPaise = body.orderType === "delivery" ? (body.tipPaise ?? 0) : 0;
     if (!capability.rows[0].supported) {
       return res.status(400).json({ error: "This restaurant does not offer this order type" });
     }
@@ -292,7 +304,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
         return { statusCode: 400, body: { error: repriced.error } };
       }
       const orderItems = repriced.items;
-      const pricing = await priceOrder(client, orderItems, body.couponCode, body.orderType);
+      const pricing = await priceOrder(client, orderItems, body.couponCode, body.orderType, { packagingPaise, tipPaise });
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -301,9 +313,12 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
            customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
            tax_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
-           party_size, scheduled_at, notes, auto_cancel_at, estimated_delivery_at
+           party_size, scheduled_at, notes,
+           tip_paise, packaging_paise, delivery_instructions,
+           auto_cancel_at, estimated_delivery_at
          )
          values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+           $18, $19, $20,
            now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
@@ -324,6 +339,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           body.partySize ?? null,
           body.scheduledAt ?? null,
           body.notes ?? null,
+          tipPaise,
+          packagingPaise,
+          body.deliveryInstructions ?? null,
         ]
       );
 
