@@ -180,11 +180,18 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   // Pure-veg badge is derived from the menu (no extra data needed).
   const isPureVeg = useMemo(() => items.length > 0 && items.every(i => i.is_veg === true), [items]);
 
-  // Bestsellers rail: top-rated dishes (respects the active veg filter / search).
+  // Bestsellers rail: ranked by how often each dish has actually been ordered,
+  // with rating as a tiebreaker/fallback while order history is still thin.
   const bestsellers = useMemo(() => {
-    return [...filteredItems]
-      .filter(i => i.rating != null && Number(i.rating) >= 4.3)
-      .sort((a, b) => Number(b.rating) - Number(a.rating))
+    const candidates = filteredItems.filter(
+      i => (i.order_count ?? 0) > 0 || (i.rating != null && Number(i.rating) >= 4.3)
+    );
+    return [...candidates]
+      .sort((a, b) => {
+        const byOrders = (b.order_count ?? 0) - (a.order_count ?? 0);
+        if (byOrders !== 0) return byOrders;
+        return Number(b.rating ?? 0) - Number(a.rating ?? 0);
+      })
       .slice(0, 8);
   }, [filteredItems]);
 
@@ -484,6 +491,11 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                         <View style={[styles.vegDot, styles.bestsellerVegDot, { borderColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]}>
                           <View style={[styles.vegInner, { backgroundColor: item.is_veg === true ? colors.success : item.is_veg === false ? colors.error : colors.textMuted }]} />
                         </View>
+                        {(item.order_count ?? 0) >= 5 && (
+                          <View style={styles.bestsellerTag}>
+                            <Text style={styles.bestsellerTagText}>🔥 Bestseller</Text>
+                          </View>
+                        )}
                         <Text style={styles.bestsellerName} numberOfLines={2}>{item.menu_item_name}</Text>
                         <View style={styles.bestsellerFooter}>
                           <Text style={styles.bestsellerPrice}>{formatCurrency(item.price_paise)}</Text>
@@ -725,6 +737,11 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: colors.border, padding: spacing.sm, gap: 6,
   },
   bestsellerVegDot: { position: 'absolute', top: spacing.sm + 4, left: spacing.sm + 4, backgroundColor: colors.surface },
+  bestsellerTag: {
+    position: 'absolute', top: spacing.sm + 4, right: spacing.sm + 4,
+    backgroundColor: colors.primary, borderRadius: radius.sm, paddingHorizontal: 6, paddingVertical: 2,
+  },
+  bestsellerTagText: { fontSize: 9, fontWeight: fontWeights.heavy, color: colors.onPrimary },
   bestsellerName: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.text, minHeight: 34 },
   bestsellerFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bestsellerPrice: { fontSize: 14, fontWeight: fontWeights.heavy, color: colors.primary },

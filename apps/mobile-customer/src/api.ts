@@ -321,6 +321,7 @@ export type MenuItem = OrderTypeSupport & {
   packaging_charge_paise?: number;
   cuisine_type?: string;
   rating?: number;
+  order_count?: number;
   restaurant_id: string;
   restaurant_name: string;
   restaurant_address: string;

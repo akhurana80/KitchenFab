@@ -116,9 +116,9 @@ async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCod
 async function insertOrderItems(client: PoolClient, orderId: string, items: OrderItemInput[]) {
   for (const item of items) {
     await client.query(
-      `insert into order_items (order_id, name, quantity, price_paise, modifiers)
-       values ($1, $2, $3, $4, $5::jsonb)`,
-      [orderId, item.name, item.quantity, item.pricePaise, JSON.stringify(item.modifiers)]
+      `insert into order_items (order_id, name, quantity, price_paise, modifiers, menu_item_id)
+       values ($1, $2, $3, $4, $5::jsonb, $6)`,
+      [orderId, item.name, item.quantity, item.pricePaise, JSON.stringify(item.modifiers), item.menuItemId ?? null]
     );
   }
 }

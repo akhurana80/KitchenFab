@@ -222,6 +222,11 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
               mi.style,
               mi.toppings,
               mi.is_combo,
+              (SELECT coalesce(sum(oi.quantity), 0)
+                 FROM order_items oi
+                 JOIN orders o ON o.id = oi.order_id
+                WHERE oi.menu_item_id = mi.id
+                  AND o.status <> 'cancelled') AS order_count,
               r.id            AS restaurant_id,
               r.name          AS restaurant_name,
               r.address       AS restaurant_address,

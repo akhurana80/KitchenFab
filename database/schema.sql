@@ -182,6 +182,8 @@ create table if not exists order_items (
 );
 
 alter table order_items add column if not exists modifiers jsonb not null default '[]'::jsonb;
+alter table order_items add column if not exists menu_item_id uuid references menu_items(id) on delete set null;
+create index if not exists order_items_menu_item_id_idx on order_items(menu_item_id);
 
 create table if not exists order_status_history (
   id uuid primary key default uuid_generate_v4(),
