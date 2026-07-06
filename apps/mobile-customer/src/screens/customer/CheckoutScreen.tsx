@@ -99,8 +99,10 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const packagingCharge = (isPickup || (!isDineIn && !isQuickDineIn)) && totalPaise > 0 ? packagingPaise : 0;
   const tipCharge = (!isPickup && !isDineIn && !isQuickDineIn) ? tipPaise : 0;
   const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
-  const taxPaise = Math.round(totalPaise * 0.05);
   const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
+  // Mirrors the server's GST bifurcation: 5% on items + packaging (restaurant
+  // supply), 18% on platform + delivery fees (platform services). Tip untaxed.
+  const taxPaise = Math.round((totalPaise + packagingCharge) * 0.05) + Math.round((platformFee + deliveryFee) * 0.18);
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee + packagingCharge + tipCharge;
   // Dine-in: 50% deposit. Pickup: 25% deposit now, remaining 75% at the counter.
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(grandTotal * 0.25) : 0;
@@ -396,7 +398,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             <Text style={styles.sectionLabel}>Bill Details</Text>
             <PricingRow label="Subtotal" value={totalPaise} />
             <PricingRow label="Delivery fee" value={deliveryFee} free={deliveryFee === 0 && totalPaise > 0} />
-            <PricingRow label="GST (5%)" value={taxPaise} />
+            <PricingRow label="GST (govt. taxes)" value={taxPaise} />
             {platformFee > 0 && <PricingRow label="Platform fee" value={platformFee} />}
             {packagingCharge > 0 && <PricingRow label="Packaging charge" value={packagingCharge} />}
             {tipCharge > 0 && <PricingRow label="Tip for rider" value={tipCharge} />}

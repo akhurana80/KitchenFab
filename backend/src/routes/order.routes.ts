@@ -41,6 +41,10 @@ type OrderItemInput = z.infer<typeof orderItemInput>;
 type PricingBreakdown = {
   subtotalPaise: number;
   taxPaise: number;
+  /** 5% GST on items + packaging (restaurant supply, remitted by platform under 9(5)). */
+  gstFoodPaise: number;
+  /** 18% GST on platform + delivery fees (the platform's own services). */
+  gstServicesPaise: number;
   platformFeePaise: number;
   deliveryFeePaise: number;
   packagingPaise: number;
@@ -70,9 +74,15 @@ async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCod
   const packagingPaise = Math.max(0, extras.packagingPaise ?? 0);
   const tipPaise = Math.max(0, extras.tipPaise ?? 0);
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
-  const taxPaise = Math.round(subtotalPaise * 0.05);
   const platformFeePaise = subtotalPaise >= 19900 ? 900 : 0;
   const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in" || orderType === "quick_dine_in") ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
+  // GST bifurcation (verified against Zomato bills): 5% on the restaurant's
+  // supply (items + packaging — composite supply, remitted by the platform
+  // under Section 9(5)); 18% on the platform's own services (platform fee +
+  // delivery fee). Tips are a pass-through to the rider — no GST.
+  const gstFoodPaise = Math.round((subtotalPaise + packagingPaise) * 0.05);
+  const gstServicesPaise = Math.round((platformFeePaise + deliveryFeePaise) * 0.18);
+  const taxPaise = gstFoodPaise + gstServicesPaise;
   const normalizedCoupon = couponCode?.trim().toUpperCase() || null;
   let discountPaise = 0;
 
@@ -103,6 +113,8 @@ async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCod
   return {
     subtotalPaise,
     taxPaise,
+    gstFoodPaise,
+    gstServicesPaise,
     platformFeePaise,
     deliveryFeePaise,
     packagingPaise,
