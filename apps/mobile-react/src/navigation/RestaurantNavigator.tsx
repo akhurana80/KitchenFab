@@ -4,6 +4,7 @@ import { RestaurantTabParamList } from "./types";
 import { RestaurantOrdersScreen } from "../screens/restaurant/OrdersScreen";
 import { RestaurantMenuScreen } from "../screens/restaurant/MenuScreen";
 import { RestaurantDriversScreen } from "../screens/restaurant/DriversScreen";
+import { RestaurantFinanceScreen } from "../screens/restaurant/FinanceScreen";
 import { RestaurantProfileScreen } from "../screens/restaurant/ProfileScreen";
 import { api } from "../api";
 import { useAuth } from "../context/AuthContext";
@@ -34,6 +35,7 @@ export function RestaurantNavigator() {
       <Tab.Screen name="RestaurantOrders" component={RestaurantOrdersScreen} options={{ title: "Orders" }} />
       <Tab.Screen name="RestaurantMenu" component={RestaurantMenuScreen} options={{ title: "Menu" }} />
       <Tab.Screen name="RestaurantDrivers" component={RestaurantDriversScreen} options={{ title: "Drivers" }} />
+      <Tab.Screen name="RestaurantFinance" component={RestaurantFinanceScreen} options={{ title: "Finance" }} />
       <Tab.Screen name="RestaurantProfile" component={RestaurantProfileScreen} options={{ title: "Profile" }} />
     </Tab.Navigator>
   );

@@ -1,7 +1,7 @@
 import { config } from './config';
 import type {
   AdminDashboard, DriverOnboardingApplication, DriverOrder,
-  OrderSummary, PaymentProvider, Restaurant, RestaurantOrder,
+  OrderSummary, PaymentProvider, PayoutCycle, Restaurant, RestaurantInvoice, RestaurantOrder,
   MenuItem, Role, WalletSummary,
 } from './types';
 
@@ -86,6 +86,24 @@ export class ApiClient {
   }
   restaurantEarnings(token: string, restaurantId: string) {
     return this.get<{ orders: string; gross_paise: string; estimated_payout_paise: string }>(`/api/v1/restaurants/${restaurantId}/earnings`, { token });
+  }
+  restaurantFinancePayouts(token: string, restaurantId: string) {
+    return this.get<{
+      commissionRate: number;
+      convenienceFeePaise: number;
+      currentCycle: PayoutCycle;
+      pastCycles: PayoutCycle[];
+    }>(`/api/v1/restaurants/${restaurantId}/finance/payouts`, { token });
+  }
+  restaurantFinanceInvoices(token: string, restaurantId: string) {
+    return this.get<{ invoices: RestaurantInvoice[] }>(`/api/v1/restaurants/${restaurantId}/finance/invoices`, { token });
+  }
+  /** Direct-download URLs (opened in a new tab; auth rides as ?token=). */
+  financeReportUrl(token: string, restaurantId: string, cycleStart: string) {
+    return `${this.baseUrl}/api/v1/restaurants/${restaurantId}/finance/payouts/report?start=${cycleStart}&token=${encodeURIComponent(token)}`;
+  }
+  financeInvoiceUrl(token: string, restaurantId: string, period: string) {
+    return `${this.baseUrl}/api/v1/restaurants/${restaurantId}/finance/invoices/${period}/download?token=${encodeURIComponent(token)}`;
   }
   getOrder(token: string, orderId: string) {
     return this.get<OrderSummary>(`/api/v1/orders/${orderId}`, { token });

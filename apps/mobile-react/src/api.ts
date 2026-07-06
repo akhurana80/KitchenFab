@@ -7,6 +7,8 @@ import {
   DriverOrder,
   OrderSummary,
   PaymentProvider,
+  PayoutCycle,
+  RestaurantInvoice,
   RestaurantSearchResult,
   Role,
   TrendingRestaurant,
@@ -410,6 +412,19 @@ export class ApiClient {
 
   async restaurantEarnings(token: string, restaurantId: string) {
     return this.get<{ orders: string; gross_paise: string; estimated_payout_paise: string }>(`/api/v1/restaurants/${restaurantId}/earnings`, { token });
+  }
+
+  async restaurantFinancePayouts(token: string, restaurantId: string) {
+    return this.get<{
+      commissionRate: number;
+      convenienceFeePaise: number;
+      currentCycle: PayoutCycle;
+      pastCycles: PayoutCycle[];
+    }>(`/api/v1/restaurants/${restaurantId}/finance/payouts`, { token });
+  }
+
+  async restaurantFinanceInvoices(token: string, restaurantId: string) {
+    return this.get<{ invoices: RestaurantInvoice[] }>(`/api/v1/restaurants/${restaurantId}/finance/invoices`, { token });
   }
 
   async adminDashboard(token: string) {

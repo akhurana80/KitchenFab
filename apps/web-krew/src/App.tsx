@@ -5,6 +5,7 @@ import RestaurantLayout from './screens/restaurant/RestaurantLayout';
 import RestaurantOrdersScreen from './screens/restaurant/OrdersScreen';
 import RestaurantMenuScreen from './screens/restaurant/MenuScreen';
 import RestaurantDriversScreen from './screens/restaurant/DriversScreen';
+import RestaurantFinanceScreen from './screens/restaurant/FinanceScreen';
 import RestaurantProfileScreen from './screens/restaurant/ProfileScreen';
 import DriverLayout from './screens/driver/DriverLayout';
 import DriverOrdersScreen from './screens/driver/OrdersScreen';
@@ -69,6 +70,7 @@ export default function App() {
           <Route path="orders"  element={<RestaurantOrdersScreen />} />
           <Route path="menu"    element={<RestaurantMenuScreen />} />
           <Route path="drivers" element={<RestaurantDriversScreen />} />
+          <Route path="finance" element={<RestaurantFinanceScreen />} />
           <Route path="profile" element={<RestaurantProfileScreen />} />
         </Route>
 

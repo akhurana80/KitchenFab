@@ -80,6 +80,36 @@ export type DriverOrder = {
   restaurant_lng: string | null;
 };
 
+export type PayoutCycle = {
+  cycleStart: string;
+  cycleEnd: string;
+  payoutDate: string;
+  label: string;
+  orders: number;
+  grossPaise: number;
+  itemsPaise: number;
+  packagingPaise: number;
+  commissionPaise: number;
+  convenienceFeePaise: number;
+  gstOnChargesPaise: number;
+  netPayoutPaise: number;
+  status: 'current' | 'processing' | 'paid';
+};
+
+export type RestaurantInvoice = {
+  invoiceNo: string;
+  period: string;
+  periodStart: string;
+  periodEnd: string;
+  orders: number;
+  commissionPaise: number;
+  convenienceFeePaise: number;
+  taxablePaise: number;
+  sgstPaise: number;
+  cgstPaise: number;
+  totalPaise: number;
+};
+
 export type DriverOnboardingApplication = {
   id: string;
   full_name: string;

@@ -23,6 +23,7 @@ export type RestaurantTabParamList = {
   RestaurantOrders: undefined;
   RestaurantMenu: undefined;
   RestaurantDrivers: undefined;
+  RestaurantFinance: undefined;
   RestaurantProfile: undefined;
 };
 

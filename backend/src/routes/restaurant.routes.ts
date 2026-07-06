@@ -1,12 +1,17 @@
-import { Router } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import { z } from "zod";
-import { requireAuth, requireRole } from "../auth";
+import jwt from "jsonwebtoken";
+import { requireAuth, requireRole, AuthUser } from "../auth";
 import { config } from "../config";
 import { query } from "../db";
 import { emitOrderUpdate } from "../realtime";
 import { searchDelhiNcrRestaurants } from "../services/google-places.service";
 import { sendPushToUser } from "../services/push.service";
 import { attachCustomization } from "../services/menu-customization.service";
+import {
+  getFinanceConfig, getPayoutCycles, getCycleOrders, getMonthlyInvoices,
+  getMonthlyInvoice, renderInvoiceHtml, renderCycleCsv, weekStart, FinanceConfig,
+} from "../services/restaurant-finance.service";
 
 export const restaurantRoutes = Router();
 
@@ -243,6 +248,101 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
       [req.params.restaurantId]
     );
     res.json(await attachCustomization(result.rows as Array<{ id: string }>));
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ── Restaurant finance: weekly payouts + monthly tax invoices ────────────────
+// Registered BEFORE the router-level guard because the report/invoice download
+// endpoints are opened directly in a browser, which cannot set an Authorization
+// header — they accept the JWT as a ?token= query param instead.
+
+function financeAuth(req: Request, res: Response, next: NextFunction) {
+  const header = req.header("authorization");
+  const token = header?.startsWith("Bearer ") ? header.slice(7)
+    : typeof req.query.token === "string" ? req.query.token : undefined;
+  if (!token) return res.status(401).json({ error: "Missing token" });
+  try {
+    req.user = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] }) as AuthUser;
+  } catch {
+    return res.status(401).json({ error: "Invalid token" });
+  }
+  if (!["restaurant", "admin", "super_admin"].includes(req.user.role)) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  return next();
+}
+
+/** Load finance config and enforce that the caller owns the restaurant (admins bypass). */
+async function financeConfigFor(req: Request, res: Response): Promise<FinanceConfig | null> {
+  const cfg = await getFinanceConfig(String(req.params.restaurantId));
+  if (!cfg) {
+    res.status(404).json({ error: "Restaurant not found" });
+    return null;
+  }
+  const isAdmin = ["admin", "super_admin"].includes(req.user!.role);
+  if (!isAdmin && cfg.owner_id !== req.user!.id) {
+    res.status(403).json({ error: "Not your restaurant" });
+    return null;
+  }
+  return cfg;
+}
+
+restaurantRoutes.get("/:restaurantId/finance/payouts", financeAuth, async (req, res, next) => {
+  try {
+    const cfg = await financeConfigFor(req, res);
+    if (!cfg) return;
+    const { currentCycle, pastCycles } = await getPayoutCycles(cfg);
+    res.json({
+      commissionRate: Number(cfg.commission_rate),
+      convenienceFeePaise: Number(cfg.convenience_fee_paise),
+      currentCycle,
+      pastCycles,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+restaurantRoutes.get("/:restaurantId/finance/payouts/report", financeAuth, async (req, res, next) => {
+  try {
+    const cfg = await financeConfigFor(req, res);
+    if (!cfg) return;
+    const start = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).parse(req.query.start);
+    const cycleStart = weekStart(start);
+    const { currentCycle, pastCycles } = await getPayoutCycles(cfg);
+    const cycle = [currentCycle, ...pastCycles].find(c => c.cycleStart === cycleStart);
+    if (!cycle) return res.status(404).json({ error: "No orders in this cycle" });
+    const orders = await getCycleOrders(cfg, cycleStart);
+    const csv = renderCycleCsv(cfg, cycle, orders);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="payout-report-${cycleStart}.csv"`);
+    res.send(csv);
+  } catch (error) {
+    next(error);
+  }
+});
+
+restaurantRoutes.get("/:restaurantId/finance/invoices", financeAuth, async (req, res, next) => {
+  try {
+    const cfg = await financeConfigFor(req, res);
+    if (!cfg) return;
+    res.json({ invoices: await getMonthlyInvoices(cfg) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+restaurantRoutes.get("/:restaurantId/finance/invoices/:period/download", financeAuth, async (req, res, next) => {
+  try {
+    const cfg = await financeConfigFor(req, res);
+    if (!cfg) return;
+    const period = z.string().regex(/^\d{4}-\d{2}$/).parse(req.params.period);
+    const invoice = await getMonthlyInvoice(cfg, period);
+    if (!invoice) return res.status(404).json({ error: "No invoice for this period" });
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.send(renderInvoiceHtml(cfg, invoice));
   } catch (error) {
     next(error);
   }

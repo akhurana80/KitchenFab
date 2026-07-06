@@ -30,6 +30,36 @@ export type OrderSummary = {
   history: Array<{ status: string; note: string | null; created_at: string }>;
 };
 
+export type PayoutCycle = {
+  cycleStart: string;
+  cycleEnd: string;
+  payoutDate: string;
+  label: string;
+  orders: number;
+  grossPaise: number;
+  itemsPaise: number;
+  packagingPaise: number;
+  commissionPaise: number;
+  convenienceFeePaise: number;
+  gstOnChargesPaise: number;
+  netPayoutPaise: number;
+  status: 'current' | 'processing' | 'paid';
+};
+
+export type RestaurantInvoice = {
+  invoiceNo: string;
+  period: string;
+  periodStart: string;
+  periodEnd: string;
+  orders: number;
+  commissionPaise: number;
+  convenienceFeePaise: number;
+  taxablePaise: number;
+  sgstPaise: number;
+  cgstPaise: number;
+  totalPaise: number;
+};
+
 export type DriverOrder = {
   id: string;
   status: string;
