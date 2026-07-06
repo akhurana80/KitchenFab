@@ -398,6 +398,9 @@ export type OrderDetail = OrderSummary & {
   driver_name?: string;
   subtotal_paise?: number;
   tax_paise?: number;
+  /** GST split: 5% on items+packaging / 18% on platform+delivery fees. */
+  gst_food_paise?: number;
+  gst_services_paise?: number;
   delivery_fee_paise?: number;
   platform_fee_paise?: number;
   discount_paise?: number;

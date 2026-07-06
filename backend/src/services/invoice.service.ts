@@ -12,6 +12,8 @@ type InvoiceData = {
   status: string;
   subtotal_paise: number;
   tax_paise: number;
+  gst_food_paise: number;
+  gst_services_paise: number;
   platform_fee_paise: number;
   delivery_fee_paise: number;
   packaging_paise: number;
@@ -30,7 +32,8 @@ type InvoiceData = {
 async function loadInvoice(orderId: string): Promise<InvoiceData | null> {
   const o = await query<InvoiceData>(
     `select o.id, o.created_at, o.order_type, o.status,
-            o.subtotal_paise, o.tax_paise, o.platform_fee_paise, o.delivery_fee_paise,
+            o.subtotal_paise, o.tax_paise, o.gst_food_paise, o.gst_services_paise,
+            o.platform_fee_paise, o.delivery_fee_paise,
             o.packaging_paise, o.tip_paise,
             o.discount_paise, o.total_paise, o.coupon_code, o.delivery_address,
             r.name as restaurant_name, r.address as restaurant_address,
@@ -84,7 +87,9 @@ export function buildInvoiceHtml(d: InvoiceData): string {
     <table style="width:100%;border-collapse:collapse">${rows}</table>
     <table style="width:100%;border-collapse:collapse;margin-top:12px">
       ${line("Subtotal", d.subtotal_paise)}
-      ${line("GST (5%)", d.tax_paise)}
+      ${(d.gst_food_paise || d.gst_services_paise)
+        ? line("GST 5% (food & packaging)", d.gst_food_paise) + line("GST 18% (platform & delivery)", d.gst_services_paise)
+        : line("GST (govt. taxes)", d.tax_paise)}
       ${line("Delivery fee", d.delivery_fee_paise)}
       ${line("Packaging charge", d.packaging_paise)}
       ${line("Platform fee", d.platform_fee_paise)}

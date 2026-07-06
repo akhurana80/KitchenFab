@@ -323,14 +323,14 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       const order = await client.query<{ id: string; estimated_delivery_at: string }>(
         `insert into orders (
            customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
-           tax_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
+           tax_paise, gst_food_paise, gst_services_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
            party_size, scheduled_at, notes,
            tip_paise, packaging_paise, delivery_instructions,
            auto_cancel_at, estimated_delivery_at
          )
          values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-           $18, $19, $20,
+           $18, $19, $20, $21, $22,
            now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
@@ -341,6 +341,8 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           pricing.totalPaise,
           pricing.subtotalPaise,
           pricing.taxPaise,
+          pricing.gstFoodPaise,
+          pricing.gstServicesPaise,
           pricing.platformFeePaise,
           pricing.deliveryFeePaise,
           pricing.discountPaise,
@@ -617,11 +619,11 @@ orderRoutes.post("/:id/reorder", requireRole("customer", "admin", "super_admin")
       const order = await client.query<{ id: string; estimated_delivery_at: string }>(
         `insert into orders (
            customer_id, restaurant_id, status, total_paise, subtotal_paise,
-           tax_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
+           tax_paise, gst_food_paise, gst_services_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
            auto_cancel_at, estimated_delivery_at
          )
-         values ($1, $2, 'created', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, now() + interval '10 minutes', now() + interval '45 minutes')
+         values ($1, $2, 'created', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
           req.user!.id,
@@ -629,6 +631,8 @@ orderRoutes.post("/:id/reorder", requireRole("customer", "admin", "super_admin")
           pricing.totalPaise,
           pricing.subtotalPaise,
           pricing.taxPaise,
+          pricing.gstFoodPaise,
+          pricing.gstServicesPaise,
           pricing.platformFeePaise,
           pricing.deliveryFeePaise,
           pricing.discountPaise,
@@ -696,12 +700,14 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
              total_paise = coalesce($4, total_paise),
              subtotal_paise = coalesce($5, subtotal_paise),
              tax_paise = coalesce($6, tax_paise),
-             platform_fee_paise = coalesce($7, platform_fee_paise),
-             delivery_fee_paise = coalesce($8, delivery_fee_paise),
-             discount_paise = coalesce($9, discount_paise),
-             coupon_code = coalesce($10, coupon_code),
+             gst_food_paise = coalesce($7, gst_food_paise),
+             gst_services_paise = coalesce($8, gst_services_paise),
+             platform_fee_paise = coalesce($9, platform_fee_paise),
+             delivery_fee_paise = coalesce($10, delivery_fee_paise),
+             discount_paise = coalesce($11, discount_paise),
+             coupon_code = coalesce($12, coupon_code),
              updated_at = now()
-         where id = $11
+         where id = $13
          returning *`,
         [
           body.deliveryAddress ?? null,
@@ -710,6 +716,8 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
           pricing && !("error" in pricing) ? pricing.totalPaise : null,
           pricing && !("error" in pricing) ? pricing.subtotalPaise : null,
           pricing && !("error" in pricing) ? pricing.taxPaise : null,
+          pricing && !("error" in pricing) ? pricing.gstFoodPaise : null,
+          pricing && !("error" in pricing) ? pricing.gstServicesPaise : null,
           pricing && !("error" in pricing) ? pricing.platformFeePaise : null,
           pricing && !("error" in pricing) ? pricing.deliveryFeePaise : null,
           pricing && !("error" in pricing) ? pricing.discountPaise : null,
@@ -1274,9 +1282,11 @@ orderRoutes.post("/:id/select-food", requireRole("customer"), async (req, res, n
       await client.query(
         `update orders set
            total_paise = $1, subtotal_paise = $2, tax_paise = $3,
-           platform_fee_paise = $4, delivery_fee_paise = $5, updated_at = now()
-         where id = $6`,
+           gst_food_paise = $4, gst_services_paise = $5,
+           platform_fee_paise = $6, delivery_fee_paise = $7, updated_at = now()
+         where id = $8`,
         [pricing.totalPaise, pricing.subtotalPaise, pricing.taxPaise,
+         pricing.gstFoodPaise, pricing.gstServicesPaise,
          pricing.platformFeePaise, pricing.deliveryFeePaise, order.id]
       );
 
