@@ -234,6 +234,11 @@ export async function getMonthlyInvoice(cfg: FinanceConfig, month: string): Prom
 const rupees = (paise: number) =>
   (paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Restaurant-controlled fields (name/address/contact/GSTIN) are set at
+// onboarding, so escape them before embedding in the invoice HTML.
+const esc = (s: string) =>
+  String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c] as string));
+
 export function renderInvoiceHtml(cfg: FinanceConfig, inv: RestaurantInvoice): string {
   const monthLabel = new Date(Date.UTC(Number(inv.period.slice(0, 4)), Number(inv.period.slice(5, 7)) - 1, 1))
     .toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -279,11 +284,11 @@ export function renderInvoiceHtml(cfg: FinanceConfig, inv: RestaurantInvoice): s
 
   <div class="sect">Merchant Details</div>
   <div class="grid">
-    <div><b>Trade Name:</b> ${cfg.name}</div>
+    <div><b>Trade Name:</b> ${esc(cfg.name)}</div>
     <div><b>Restaurant ID:</b> ${cfg.id.slice(0, 8).toUpperCase()}</div>
-    <div><b>Entity Name:</b> ${cfg.contact_name ?? cfg.name}</div>
-    <div><b>GSTIN:</b> ${cfg.gst_number ?? "—"}</div>
-    <div style="grid-column: 1 / -1"><b>Address:</b> ${cfg.address}</div>
+    <div><b>Entity Name:</b> ${esc(cfg.contact_name ?? cfg.name)}</div>
+    <div><b>GSTIN:</b> ${esc(cfg.gst_number ?? "—")}</div>
+    <div style="grid-column: 1 / -1"><b>Address:</b> ${esc(cfg.address)}</div>
   </div>
 
   <div class="sect">Service Details — Period: ${fmtDate(inv.periodStart)} to ${fmtDate(inv.periodEnd)} (${monthLabel}, ${inv.orders} orders)</div>

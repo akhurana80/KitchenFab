@@ -874,6 +874,7 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
            updated_at = now()
        where id = $5
          and ($6::text <> 'driver' or driver_id = $7)
+         and ($6::text <> 'restaurant' or restaurant_id in (select id from restaurants where owner_id = $7))
        returning *`,
       [
         body.status,
@@ -887,7 +888,7 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
     );
 
     if (!result.rows[0]) {
-      return res.status(404).json({ error: "Order not found or not assigned to this delivery partner" });
+      return res.status(404).json({ error: "Order not found, or not assigned to you" });
     }
 
     emitOrderUpdate(routeParam(req.params.id), result.rows[0]);

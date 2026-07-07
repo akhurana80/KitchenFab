@@ -266,7 +266,11 @@ walletRoutes.patch("/payouts/:id/approval", requireRole("admin", "super_admin"),
       }
 
       if (body.status === "paid" && row.status !== "paid") {
-        await client.query(
+        // Deduct only if the balance still covers it. Guard on rowCount — if the
+        // balance is insufficient the UPDATE matches 0 rows, and we must NOT mark
+        // the payout paid or post a ledger entry (prevents double-pay across
+        // concurrently-approved requests / stale balances).
+        const deducted = await client.query(
           `update wallet_accounts
            set balance_paise = balance_paise - $2,
                total_payouts_paise = total_payouts_paise + $2,
@@ -274,6 +278,9 @@ walletRoutes.patch("/payouts/:id/approval", requireRole("admin", "super_admin"),
            where user_id = $1 and balance_paise >= $2`,
           [row.user_id, row.amount_paise]
         );
+        if (deducted.rowCount !== 1) {
+          return { insufficient: true } as const;
+        }
         await client.query(
           `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
            values ($1, 'payout', $2, 'payout', $3, 'posted')`,
@@ -297,6 +304,9 @@ walletRoutes.patch("/payouts/:id/approval", requireRole("admin", "super_admin"),
 
     if (!result) {
       return res.status(404).json({ error: "Payout not found" });
+    }
+    if ("insufficient" in result) {
+      return res.status(409).json({ error: "Insufficient wallet balance to pay this payout" });
     }
     res.json(result);
   } catch (error) {
