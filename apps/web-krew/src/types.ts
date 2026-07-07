@@ -57,6 +57,7 @@ export type RestaurantInvoice = {
   taxablePaise: number;
   sgstPaise: number;
   cgstPaise: number;
+  roundOffPaise: number;
   totalPaise: number;
 };
 

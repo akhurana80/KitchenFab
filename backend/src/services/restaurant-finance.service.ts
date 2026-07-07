@@ -175,6 +175,8 @@ export type RestaurantInvoice = {
   taxablePaise: number;
   sgstPaise: number;
   cgstPaise: number;
+  /** Adjustment (±) applied so the final invoice value is a whole rupee. */
+  roundOffPaise: number;
   totalPaise: number;
 };
 
@@ -184,6 +186,11 @@ function buildInvoice(cfg: FinanceConfig, month: string, orders: number, itemsPa
   const taxablePaise = commissionPaise + convenienceFeePaise;
   const sgstPaise = Math.round(taxablePaise * 0.09);
   const cgstPaise = Math.round(taxablePaise * 0.09);
+  // Round the FINAL invoice value to the nearest whole rupee (Sec 170 CGST),
+  // not each line — carry the difference as an explicit round-off adjustment.
+  const rawTotalPaise = taxablePaise + sgstPaise + cgstPaise;
+  const totalPaise = Math.round(rawTotalPaise / 100) * 100;
+  const roundOffPaise = totalPaise - rawTotalPaise;
   const periodStart = `${month}-01`;
   const [y, m] = month.split("-").map(Number);
   const periodEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); // last day of month
@@ -191,7 +198,7 @@ function buildInvoice(cfg: FinanceConfig, month: string, orders: number, itemsPa
     invoiceNo: `KF-${month.replace("-", "")}-${cfg.id.slice(0, 8).toUpperCase()}`,
     period: month, periodStart, periodEnd, orders,
     commissionPaise, convenienceFeePaise, taxablePaise, sgstPaise, cgstPaise,
-    totalPaise: taxablePaise + sgstPaise + cgstPaise,
+    roundOffPaise, totalPaise,
   };
 }
 
@@ -299,6 +306,7 @@ export function renderInvoiceHtml(cfg: FinanceConfig, inv: RestaurantInvoice): s
     <tr><td></td><td style="text-align:right">Taxable Amount</td><td class="num">${rupees(inv.taxablePaise)}</td></tr>
     <tr><td></td><td style="text-align:right">SGST @ 9.00%</td><td class="num">${rupees(inv.sgstPaise)}</td></tr>
     <tr><td></td><td style="text-align:right">CGST @ 9.00%</td><td class="num">${rupees(inv.cgstPaise)}</td></tr>
+    ${inv.roundOffPaise !== 0 ? `<tr><td></td><td style="text-align:right">Round off</td><td class="num">${inv.roundOffPaise < 0 ? "−" : "+"}${rupees(Math.abs(inv.roundOffPaise))}</td></tr>` : ""}
     <tr class="total"><td></td><td style="text-align:right">Total Amount</td><td class="num">${rupees(inv.totalPaise)}</td></tr>
   </table>
 
