@@ -197,8 +197,11 @@ async function upsertUser(input: {
     return result.rows[0];
   }
 
-  // New self-registered users can only be customer or driver — staff roles are assigned by admins
-  const safeRole: UserRole = ["customer", "driver"].includes(input.role) ? input.role : "customer";
+  // Self-registerable roles: customer, driver, and restaurant. A new restaurant
+  // is created 'pending' and stays invisible until a super-admin approves it, so
+  // this is safe. Elevated staff roles (admin / super_admin / delivery_admin)
+  // are never self-assigned — they fall back to customer and must be granted.
+  const safeRole: UserRole = ["customer", "driver", "restaurant"].includes(input.role) ? input.role : "customer";
 
   const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role }>(
     `insert into users (phone, email, name, google_id, role, referral_code)
