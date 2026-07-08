@@ -1,7 +1,7 @@
 import SidebarLayout, { type NavSection } from '../../components/SidebarLayout';
 import { useAuth } from '../../context/AuthContext';
 import {
-  LayoutDashboard, Users, Receipt, Store, User, Settings, MapPin,
+  LayoutDashboard, Users, Receipt, Store, User, Settings, MapPin, FileText,
 } from '../../components/icons';
 
 // ─── Nav items ────────────────────────────────────────────────────────────────
@@ -11,6 +11,7 @@ const ADMIN_TABS = [
   { to: '/admin/users',       icon: Users,           label: 'Users'       },
   { to: '/admin/orders',      icon: Receipt,         label: 'Orders'      },
   { to: '/admin/restaurants', icon: Store,           label: 'Restaurants' },
+  { to: '/admin/reports',     icon: FileText,        label: 'Reports'     },
   { to: '/admin/profile',     icon: User,            label: 'Profile'     },
 ];
 

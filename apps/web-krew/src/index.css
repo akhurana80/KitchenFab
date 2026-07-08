@@ -172,10 +172,13 @@
 
 /* ── Print: table QR sheet ──────────────────────────────────────────────────
    Hide all app chrome and print only the QR grid, one clean card per cell. */
+.print-only { display: none; }
+
 @media print {
   body { background: #fff !important; }
   /* Hide everything except the QR print target and its ancestors */
   .no-print { display: none !important; }
+  .print-only { display: block !important; }
   nav, aside, header, .sidebar { display: none !important; }
 
   #table-qr-print {

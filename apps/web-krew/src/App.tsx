@@ -17,6 +17,7 @@ import AdminDashboardScreen from './screens/admin/DashboardScreen';
 import AdminUsersScreen from './screens/admin/UsersScreen';
 import AdminOrdersScreen from './screens/admin/OrdersScreen';
 import AdminRestaurantsScreen from './screens/admin/RestaurantsScreen';
+import AdminReportsScreen from './screens/admin/ReportsScreen';
 import AdminProfileScreen from './screens/admin/ProfileScreen';
 import OperationsScreen from './screens/admin/OperationsScreen';
 import FleetScreen from './screens/delivery-admin/FleetScreen';
@@ -90,6 +91,7 @@ export default function App() {
           <Route path="users"       element={<AdminUsersScreen />} />
           <Route path="orders"      element={<AdminOrdersScreen />} />
           <Route path="restaurants" element={<AdminRestaurantsScreen />} />
+          <Route path="reports"     element={<AdminReportsScreen />} />
           <Route path="operations"  element={<OperationsScreen />} />
           <Route path="fleet"       element={<FleetScreen />} />
           <Route path="profile"     element={<AdminProfileScreen />} />

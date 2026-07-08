@@ -228,6 +228,32 @@ export class ApiClient {
   paymentReports(token: string) {
     return this.get<Array<{ provider: string; status: string; transactions: number; amount_paise: number }>>('/api/v1/admin/payment-reports', { token });
   }
+
+  // ── Admin GST & finance reports ──
+  report<T = unknown>(token: string, name: string, params: Record<string, string | undefined> = {}) {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
+    const suffix = qs.toString() ? `?${qs}` : '';
+    return this.get<T>(`/api/v1/reports/${name}${suffix}`, { token });
+  }
+  /** Download a report as CSV via Bearer auth (token never in the URL). */
+  async downloadReportCsv(token: string, name: string, params: Record<string, string | undefined>, filename: string) {
+    const qs = new URLSearchParams({ format: 'csv' });
+    for (const [k, v] of Object.entries(params)) if (v) qs.set(k, v);
+    const r = await fetch(`${this.baseUrl}/api/v1/reports/${name}?${qs}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error(`Download failed (${r.status})`);
+    const blob = await r.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `${filename}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+  recordCashDeposit(token: string, driverId: string, amountPaise: number, note?: string) {
+    return this.post('/api/v1/reports/cash-deposits', { driverId, amountPaise, note }, { token });
+  }
   driverOnboardingApplications(token: string) { return this.get<DriverOnboardingApplication[]>('/api/v1/driver-onboarding/admin/applications', { token }); }
   updateDriverApplicationApproval(token: string, id: string, status: 'approved' | 'rejected' | 'pending', note?: string) {
     return this.patch<DriverOnboardingApplication>(`/api/v1/driver-onboarding/admin/applications/${id}/approval`, { status, note }, { token });
