@@ -101,6 +101,9 @@ alter table restaurants add column if not exists updated_at timestamptz not null
 alter table restaurants add column if not exists delivery_provider text not null default 'own_fleet';
 alter table restaurants add column if not exists commission_rate numeric(5,2) not null default 15.00;
 alter table restaurants add column if not exists convenience_fee_paise integer not null default 700;
+alter table restaurants add column if not exists bank_name text;
+alter table restaurants add column if not exists ifsc_code text;
+alter table restaurants add column if not exists bank_account_number text;
 alter table restaurants add column if not exists packaging_charge_paise integer not null default 0;
 -- A driver belongs to at most one restaurant (its owner). NULL = unaffiliated.
 alter table users add column if not exists owner_restaurant_id uuid references restaurants(id) on delete set null;

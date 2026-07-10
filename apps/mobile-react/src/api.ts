@@ -266,13 +266,35 @@ export class ApiClient {
     fssaiLicense?: string;
     gstNumber?: string;
     bankAccountLast4?: string;
+    bankName?: string;
+    ifscCode?: string;
+    bankAccountNumber?: string;
   }) {
     return this.post("/api/v1/restaurants/onboarding", input, { token });
+  }
+
+  async updateRestaurantProfile(token: string, input: {
+    name?: string;
+    address?: string;
+    contactName?: string;
+    contactPhone?: string;
+    cuisineType?: string;
+    fssaiLicense?: string | null;
+    gstNumber?: string | null;
+    bankName?: string | null;
+    ifscCode?: string | null;
+    bankAccountNumber?: string | null;
+  }) {
+    return this.patch("/api/v1/restaurants/mine/profile", input, { token });
   }
 
   async myRestaurants(token: string) {
     return this.get<Array<{
       id: string; name: string; address: string | null; contact_phone: string | null;
+      contact_name: string | null; cuisine_type: string | null;
+      fssai_license: string | null; gst_number: string | null;
+      bank_name: string | null; ifsc_code: string | null;
+      bank_account_number: string | null; bank_account_last4: string | null;
       approval_status: string; onboarding_status: string; is_active: boolean;
       supports_delivery: boolean; supports_pickup: boolean; supports_dine_in: boolean; supports_quick_dine_in: boolean;
     }>>("/api/v1/restaurants/mine", { token });

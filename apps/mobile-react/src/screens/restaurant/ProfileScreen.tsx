@@ -24,6 +24,10 @@ const TEXT2 = colors.sub;
 
 type Restaurant = {
   id: string; name: string; address?: string | null; contact_phone?: string | null;
+  contact_name?: string | null; cuisine_type?: string | null;
+  fssai_license?: string | null; gst_number?: string | null;
+  bank_name?: string | null; ifsc_code?: string | null;
+  bank_account_number?: string | null; bank_account_last4?: string | null;
   approval_status: string; onboarding_status: string; is_active?: boolean;
   supports_delivery?: boolean; supports_pickup?: boolean; supports_dine_in?: boolean; supports_quick_dine_in?: boolean;
 };
@@ -42,12 +46,12 @@ function alphaNum(v: string) { return v.replace(/[^a-zA-Z0-9]/g, "").toUpperCase
 
 type FieldErrors = {
   name?: string; address?: string; phone?: string;
-  fssai?: string; gst?: string; bank?: string;
+  fssai?: string; gst?: string; bank?: string; ifsc?: string;
 };
 
 function validate(fields: {
   restaurantName: string; restaurantAddress: string; contactPhone: string;
-  fssaiLicense: string; gstNumber: string; bankAccountLast4: string;
+  fssaiLicense: string; gstNumber: string; bankAccountNumber: string; ifscCode: string;
 }): FieldErrors {
   const errors: FieldErrors = {};
   if (!fields.restaurantName.trim()) errors.name = "Restaurant name is required";
@@ -59,8 +63,10 @@ function validate(fields: {
     errors.fssai = "FSSAI license must be 14 digits";
   if (fields.gstNumber.trim() && fields.gstNumber.trim().length !== 15)
     errors.gst = "GST number must be 15 characters";
-  if (fields.bankAccountLast4.trim() && fields.bankAccountLast4.trim().length !== 4)
-    errors.bank = "Enter exactly 4 digits";
+  if (fields.bankAccountNumber.trim() && !/^\d{9,18}$/.test(fields.bankAccountNumber.trim()))
+    errors.bank = "Account number must be 9-18 digits";
+  if (fields.ifscCode.trim() && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(fields.ifscCode.trim()))
+    errors.ifsc = "Enter a valid IFSC (e.g. HDFC0001234)";
   return errors;
 }
 
@@ -92,9 +98,12 @@ export function RestaurantProfileScreen() {
   const [cuisineType, setCuisineType] = useState("");
   const [fssaiLicense, setFssaiLicense] = useState("");
   const [gstNumber, setGstNumber] = useState("");
-  const [bankAccountLast4, setBankAccountLast4] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [ifscCode, setIfscCode] = useState("");
+  const [bankAccountNumber, setBankAccountNumber] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitted, setSubmitted] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     const [profile, restaurants] = await Promise.all([
@@ -120,12 +129,16 @@ export function RestaurantProfileScreen() {
 
   function revalidate(overrides: Partial<typeof errors> = {}) {
     if (!submitted) return;
-    setErrors(validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountLast4, ...overrides }));
+    setErrors(validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountNumber, ifscCode, ...overrides }));
+  }
+
+  function currentFields() {
+    return { restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountNumber, ifscCode };
   }
 
   async function handleOnboard() {
     setSubmitted(true);
-    const errs = validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountLast4 });
+    const errs = validate(currentFields());
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
 
@@ -138,9 +151,52 @@ export function RestaurantProfileScreen() {
         cuisineType: cuisineType.trim() || "Multi-cuisine",
         fssaiLicense: fssaiLicense.trim() || undefined,
         gstNumber: gstNumber.trim() || undefined,
-        bankAccountLast4: bankAccountLast4.trim() || undefined,
+        bankName: bankName.trim() || undefined,
+        ifscCode: ifscCode.trim() || undefined,
+        bankAccountNumber: bankAccountNumber.trim() || undefined,
       });
       haptics.success();
+      await load();
+    });
+  }
+
+  /** Pre-fill the form with the saved profile and switch to edit mode. */
+  function openEdit() {
+    if (!restaurant) return;
+    setRestaurantName(restaurant.name ?? "");
+    setRestaurantAddress(restaurant.address ?? "");
+    setContactPhone(digitsOnly(restaurant.contact_phone ?? ""));
+    setCuisineType(restaurant.cuisine_type ?? "");
+    setFssaiLicense(restaurant.fssai_license ?? "");
+    setGstNumber(restaurant.gst_number ?? "");
+    setBankName(restaurant.bank_name ?? "");
+    setIfscCode(restaurant.ifsc_code ?? "");
+    setBankAccountNumber(restaurant.bank_account_number ?? "");
+    setErrors({});
+    setSubmitted(false);
+    setEditing(true);
+  }
+
+  async function handleSaveProfile() {
+    setSubmitted(true);
+    const errs = validate(currentFields());
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    await run("Saving profile", async () => {
+      await api.updateRestaurantProfile(token, {
+        name: restaurantName.trim(),
+        address: restaurantAddress.trim(),
+        contactPhone: digitsOnly(contactPhone),
+        cuisineType: cuisineType.trim() || "Multi-cuisine",
+        fssaiLicense: fssaiLicense.trim() || null,
+        gstNumber: gstNumber.trim() || null,
+        bankName: bankName.trim() || null,
+        ifscCode: ifscCode.trim() || null,
+        bankAccountNumber: bankAccountNumber.trim() || null,
+      });
+      haptics.success();
+      setEditing(false);
       await load();
     });
   }
@@ -169,11 +225,11 @@ export function RestaurantProfileScreen() {
     return <View style={styles.centered}><ActivityIndicator color={RED} size="large" /></View>;
   }
 
-  if (restaurant === null) {
+  if (restaurant === null || editing) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: insets.top + 8 }]} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>Register Restaurant</Text>
-        <Text style={styles.subheading}>Fill in your details to start receiving orders</Text>
+        <Text style={styles.heading}>{editing ? "Edit Restaurant Profile" : "Register Restaurant"}</Text>
+        <Text style={styles.subheading}>{editing ? "Update your business and bank details" : "Fill in your details to start receiving orders"}</Text>
 
         <Field
           label="Restaurant Name *"
@@ -201,7 +257,7 @@ export function RestaurantProfileScreen() {
             onChangeText={v => {
               const d = digitsOnly(v);
               setContactPhone(d);
-              if (submitted) setErrors(e => ({ ...e, phone: validate({ restaurantName, restaurantAddress, contactPhone: d, fssaiLicense, gstNumber, bankAccountLast4 }).phone }));
+              if (submitted) setErrors(e => ({ ...e, phone: validate({ ...currentFields(), contactPhone: d }).phone }));
             }}
             placeholder="9999000002"
             placeholderTextColor={colors.muted}
@@ -225,7 +281,7 @@ export function RestaurantProfileScreen() {
           onChangeText={v => {
             const d = digitsOnly(v);
             setFssaiLicense(d);
-            if (submitted) setErrors(e => ({ ...e, fssai: validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense: d, gstNumber, bankAccountLast4 }).fssai }));
+            if (submitted) setErrors(e => ({ ...e, fssai: validate({ ...currentFields(), fssaiLicense: d }).fssai }));
           }}
           placeholder="12345678901234"
           keyboardType="number-pad"
@@ -239,7 +295,7 @@ export function RestaurantProfileScreen() {
           onChangeText={v => {
             const an = alphaNum(v);
             setGstNumber(an);
-            if (submitted) setErrors(e => ({ ...e, gst: validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber: an, bankAccountLast4 }).gst }));
+            if (submitted) setErrors(e => ({ ...e, gst: validate({ ...currentFields(), gstNumber: an }).gst }));
           }}
           placeholder="22AAAAA0000A1Z5"
           autoCapitalize="characters"
@@ -248,29 +304,54 @@ export function RestaurantProfileScreen() {
           hint={gstNumber.length > 0 ? `${gstNumber.length}/15` : undefined}
         />
         <Field
-          label="Bank Account Last 4 (optional)"
-          value={bankAccountLast4}
+          label="Bank Name (optional)"
+          value={bankName}
+          onChangeText={setBankName}
+          placeholder="e.g. HDFC Bank"
+          maxLength={80}
+        />
+        <Field
+          label="IFSC Code (optional)"
+          value={ifscCode}
+          onChangeText={v => {
+            const an = alphaNum(v);
+            setIfscCode(an);
+            if (submitted) setErrors(e => ({ ...e, ifsc: validate({ ...currentFields(), ifscCode: an }).ifsc }));
+          }}
+          placeholder="HDFC0001234"
+          autoCapitalize="characters"
+          maxLength={11}
+          error={errors.ifsc}
+          hint={ifscCode.length > 0 ? `${ifscCode.length}/11` : undefined}
+        />
+        <Field
+          label="Bank Account Number (optional)"
+          value={bankAccountNumber}
           onChangeText={v => {
             const d = digitsOnly(v);
-            setBankAccountLast4(d);
-            if (submitted) setErrors(e => ({ ...e, bank: validate({ restaurantName, restaurantAddress, contactPhone, fssaiLicense, gstNumber, bankAccountLast4: d }).bank }));
+            setBankAccountNumber(d);
+            if (submitted) setErrors(e => ({ ...e, bank: validate({ ...currentFields(), bankAccountNumber: d }).bank }));
           }}
-          placeholder="XXXX"
+          placeholder="9-18 digit account number"
           keyboardType="number-pad"
-          maxLength={4}
+          maxLength={18}
           error={errors.bank}
         />
 
         <Button
-          title="Submit for Approval"
+          title={editing ? "Save Changes" : "Submit for Approval"}
           accent={RED}
           haptic="medium"
-          onPress={handleOnboard}
+          onPress={editing ? handleSaveProfile : handleOnboard}
           style={{ marginTop: 8 }}
           containerStyle={{ marginBottom: 12 }}
         />
 
-        <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
+        {editing ? (
+          <Button title="Cancel" variant="secondary" onPress={() => { setEditing(false); setErrors({}); }} />
+        ) : (
+          <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
+        )}
       </ScrollView>
     );
   }
@@ -332,8 +413,28 @@ export function RestaurantProfileScreen() {
         </Card>
       </FadeSlideIn>
 
+      <FadeSlideIn index={2}>
+        <SectionLabel line>Business Details</SectionLabel>
+        <Card unpadded style={styles.detailsCard}>
+          <DetailRow label="Contact" value={restaurant.contact_phone ? `+91 ${restaurant.contact_phone}` : null} />
+          <DetailRow label="Cuisine" value={restaurant.cuisine_type} />
+          <DetailRow label="FSSAI License" value={restaurant.fssai_license} />
+          <DetailRow label="GST Number" value={restaurant.gst_number} />
+          <DetailRow label="Bank Name" value={restaurant.bank_name} />
+          <DetailRow label="IFSC Code" value={restaurant.ifsc_code} />
+          <DetailRow
+            label="Account Number"
+            value={restaurant.bank_account_last4 ? `•••• ${restaurant.bank_account_last4}` : null}
+            last
+          />
+          <View style={styles.detailsEditWrap}>
+            <Button title="✏️  Edit Details" variant="secondary" size="sm" onPress={openEdit} />
+          </View>
+        </Card>
+      </FadeSlideIn>
+
       {earnings && (
-        <FadeSlideIn index={2}>
+        <FadeSlideIn index={3}>
           <SectionLabel line>Earnings</SectionLabel>
           <StatRow style={{ marginBottom: 10 }}>
             <StatCard
@@ -360,7 +461,7 @@ export function RestaurantProfileScreen() {
         </FadeSlideIn>
       )}
 
-      <FadeSlideIn index={3}>
+      <FadeSlideIn index={4}>
         <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
       </FadeSlideIn>
     </ScrollView>
@@ -382,6 +483,17 @@ function Field({ label, error, hint, ...props }: {
       {hint && !error && <Text style={styles.hint}>{hint}</Text>}
       {error && <Text style={styles.fieldError}>{error}</Text>}
     </>
+  );
+}
+
+function DetailRow({ label, value, last }: { label: string; value?: string | null; last?: boolean }) {
+  return (
+    <View style={[styles.detailRow, !last && styles.detailRowBorder]}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <Text style={[styles.detailValue, !value && styles.detailValueEmpty]} numberOfLines={1}>
+        {value || "Not set"}
+      </Text>
+    </View>
   );
 }
 
@@ -447,6 +559,13 @@ const styles = StyleSheet.create({
   openToggleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: 16, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   openToggleLabel: { color: colors.text, fontSize: 15, fontWeight: "600" },
   orderTypesCard: { marginBottom: 20, paddingHorizontal: 16, paddingTop: 14 },
+  detailsCard: { marginBottom: 20, paddingHorizontal: 16, paddingVertical: 4 },
+  detailRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 12, gap: 12 },
+  detailRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  detailLabel: { color: TEXT2, fontSize: 13 },
+  detailValue: { color: colors.text, fontSize: 13.5, fontWeight: "600", flexShrink: 1, textAlign: "right" },
+  detailValueEmpty: { color: colors.muted, fontStyle: "italic", fontWeight: "400" },
+  detailsEditWrap: { paddingVertical: 12 },
   orderTypesHint: { color: TEXT2, fontSize: 12, lineHeight: 17, marginBottom: 6 },
   orderTypeRow: { flexDirection: "row", alignItems: "center", paddingVertical: 14 },
   orderTypeRowBorder: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },

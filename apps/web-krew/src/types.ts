@@ -135,6 +135,16 @@ export type MenuItem = {
 export type Restaurant = {
   id: string;
   name: string;
+  address?: string | null;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  cuisine_type?: string | null;
+  fssai_license?: string | null;
+  gst_number?: string | null;
+  bank_name?: string | null;
+  ifsc_code?: string | null;
+  bank_account_number?: string | null;
+  bank_account_last4?: string | null;
   approval_status: string;
   onboarding_status: string;
   is_active: boolean;

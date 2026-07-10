@@ -503,6 +503,9 @@ restaurantRoutes.post("/", async (req, res, next) => {
   }
 });
 
+const IFSC = z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, "Invalid IFSC code");
+const ACCOUNT_NO = z.string().regex(/^\d{9,18}$/, "Account number must be 9-18 digits");
+
 restaurantRoutes.post("/onboarding", async (req, res, next) => {
   try {
     const body = z.object({
@@ -514,17 +517,23 @@ restaurantRoutes.post("/onboarding", async (req, res, next) => {
       fssaiLicense: z.string().optional(),
       gstNumber: z.string().optional(),
       bankAccountLast4: z.string().length(4).optional(),
+      bankName: z.string().max(80).optional(),
+      ifscCode: IFSC.optional(),
+      bankAccountNumber: ACCOUNT_NO.optional(),
       lat: z.number().optional(),
       lng: z.number().optional()
     }).parse(req.body);
 
+    // Full account number wins; last4 is always derived from it when present.
+    const last4 = body.bankAccountNumber ? body.bankAccountNumber.slice(-4) : body.bankAccountLast4 ?? null;
+
     const result = await query(
       `insert into restaurants (
          owner_id, name, address, contact_name, contact_phone, cuisine_type,
-         fssai_license, gst_number, bank_account_last4, onboarding_status,
-         approval_status, lat, lng
+         fssai_license, gst_number, bank_account_last4, bank_name, ifsc_code,
+         bank_account_number, onboarding_status, approval_status, lat, lng
        )
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'submitted', 'pending', $10, $11)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'submitted', 'pending', $13, $14)
        returning *`,
       [
         req.user!.id,
@@ -535,7 +544,10 @@ restaurantRoutes.post("/onboarding", async (req, res, next) => {
         body.cuisineType,
         body.fssaiLicense ?? null,
         body.gstNumber ?? null,
-        body.bankAccountLast4 ?? null,
+        last4,
+        body.bankName ?? null,
+        body.ifscCode ?? null,
+        body.bankAccountNumber ?? null,
         body.lat ?? null,
         body.lng ?? null
       ]
@@ -545,6 +557,63 @@ restaurantRoutes.post("/onboarding", async (req, res, next) => {
       ...result.rows[0],
       nextStep: "Restaurant submitted for Super Admin approval"
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Update the owner's restaurant profile. This was entirely missing — the apps
+// could only INSERT via onboarding, so "edited" profiles never persisted or
+// displayed. Only provided fields change; last4 stays in sync with the account
+// number.
+restaurantRoutes.patch("/mine/profile", requireAuth, requireRole("restaurant"), async (req, res, next) => {
+  try {
+    const body = z.object({
+      name: z.string().min(2).optional(),
+      address: z.string().min(5).optional(),
+      contactName: z.string().min(2).optional(),
+      contactPhone: z.string().min(8).optional(),
+      cuisineType: z.string().min(2).optional(),
+      fssaiLicense: z.string().max(20).nullable().optional(),
+      gstNumber: z.string().max(20).nullable().optional(),
+      bankName: z.string().max(80).nullable().optional(),
+      ifscCode: IFSC.nullable().optional(),
+      bankAccountNumber: ACCOUNT_NO.nullable().optional(),
+    }).parse(req.body);
+
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    const add = (col: string, val: unknown) => { params.push(val); sets.push(`${col} = $${params.length}`); };
+
+    if (body.name !== undefined) add("name", body.name);
+    if (body.address !== undefined) add("address", body.address);
+    if (body.contactName !== undefined) add("contact_name", body.contactName);
+    if (body.contactPhone !== undefined) add("contact_phone", body.contactPhone);
+    if (body.cuisineType !== undefined) add("cuisine_type", body.cuisineType);
+    if (body.fssaiLicense !== undefined) add("fssai_license", body.fssaiLicense);
+    if (body.gstNumber !== undefined) add("gst_number", body.gstNumber);
+    if (body.bankName !== undefined) add("bank_name", body.bankName);
+    if (body.ifscCode !== undefined) add("ifsc_code", body.ifscCode);
+    if (body.bankAccountNumber !== undefined) {
+      add("bank_account_number", body.bankAccountNumber);
+      add("bank_account_last4", body.bankAccountNumber ? body.bankAccountNumber.slice(-4) : null);
+    }
+    if (sets.length === 0) return res.status(400).json({ error: "No fields to update" });
+
+    params.push(req.user!.id);
+    // Target the same row the apps display (myRestaurants[0]) — an owner can
+    // have multiple restaurants and a bare owner_id match would update all.
+    const result = await query(
+      `update restaurants set ${sets.join(", ")}, updated_at = now()
+       where id = (
+         select id from restaurants where owner_id = $${params.length}
+         order by is_active desc, updated_at desc limit 1
+       )
+       returning *`,
+      params
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "No restaurant found for this account" });
+    res.json(result.rows[0]);
   } catch (error) {
     next(error);
   }

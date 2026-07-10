@@ -13,6 +13,15 @@ type Restaurant = {
   id: string;
   name: string;
   address?: string;
+  contact_name?: string | null;
+  contact_phone?: string | null;
+  cuisine_type?: string | null;
+  fssai_license?: string | null;
+  gst_number?: string | null;
+  bank_name?: string | null;
+  ifsc_code?: string | null;
+  bank_account_number?: string | null;
+  bank_account_last4?: string | null;
   approval_status: string;
   onboarding_status: string;
   is_active: boolean;
@@ -42,7 +51,9 @@ type OnboardForm = {
   cuisineType: string;
   fssaiLicense: string;
   gstNumber: string;
-  bankAccountLast4: string;
+  bankName: string;
+  ifscCode: string;
+  bankAccountNumber: string;
 };
 
 const EMPTY_ONBOARD: OnboardForm = {
@@ -53,7 +64,9 @@ const EMPTY_ONBOARD: OnboardForm = {
   cuisineType: '',
   fssaiLicense: '',
   gstNumber: '',
-  bankAccountLast4: '',
+  bankName: '',
+  ifscCode: '',
+  bankAccountNumber: '',
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -133,9 +146,29 @@ function Field({
 
 // ─── Onboarding Form ──────────────────────────────────────────────────────────
 
-function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => void }) {
+function OnboardingForm({ token, onSuccess, initial, onCancel }: {
+  token: string;
+  onSuccess: () => void;
+  /** When present, the form edits the existing profile instead of registering. */
+  initial?: Restaurant;
+  onCancel?: () => void;
+}) {
   const { show } = useToast();
-  const [form, setForm] = useState<OnboardForm>(EMPTY_ONBOARD);
+  const editMode = !!initial;
+  const [form, setForm] = useState<OnboardForm>(
+    initial ? {
+      name: initial.name ?? '',
+      address: initial.address ?? '',
+      contactName: initial.contact_name ?? '',
+      contactPhone: (initial.contact_phone ?? '').replace(/\D/g, ''),
+      cuisineType: initial.cuisine_type ?? '',
+      fssaiLicense: initial.fssai_license ?? '',
+      gstNumber: initial.gst_number ?? '',
+      bankName: initial.bank_name ?? '',
+      ifscCode: initial.ifsc_code ?? '',
+      bankAccountNumber: initial.bank_account_number ?? '',
+    } : EMPTY_ONBOARD
+  );
   const [submitting, setSubmitting] = useState(false);
 
   function set<K extends keyof OnboardForm>(key: K, val: string) {
@@ -157,26 +190,49 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
     if (form.gstNumber.trim() && form.gstNumber.trim().length !== 15) {
       show('GST number must be 15 characters', 'error'); return;
     }
-    if (form.bankAccountLast4.trim() && form.bankAccountLast4.trim().length !== 4) {
-      show('Bank account last 4 must be exactly 4 digits', 'error'); return;
+    const ifsc = form.ifscCode.trim().toUpperCase();
+    if (ifsc && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) {
+      show('Enter a valid IFSC code (e.g. HDFC0001234)', 'error'); return;
+    }
+    const acct = form.bankAccountNumber.replace(/\D/g, '');
+    if (form.bankAccountNumber.trim() && !/^\d{9,18}$/.test(acct)) {
+      show('Account number must be 9-18 digits', 'error'); return;
     }
 
     setSubmitting(true);
     try {
-      await api.onboardRestaurant(token, {
-        name: form.name.trim(),
-        address: form.address.trim(),
-        contactName: form.contactName.trim(),
-        contactPhone: phoneDigits,
-        cuisineType: form.cuisineType.trim(),
-        ...(form.fssaiLicense.trim() ? { fssaiLicense: form.fssaiLicense.trim() } : {}),
-        ...(form.gstNumber.trim() ? { gstNumber: form.gstNumber.trim() } : {}),
-        ...(form.bankAccountLast4.trim() ? { bankAccountLast4: form.bankAccountLast4.trim() } : {}),
-      });
-      show('Restaurant submitted for review!', 'success');
+      if (editMode) {
+        await api.updateRestaurantProfile(token, {
+          name: form.name.trim(),
+          address: form.address.trim(),
+          contactName: form.contactName.trim(),
+          contactPhone: phoneDigits,
+          cuisineType: form.cuisineType.trim(),
+          fssaiLicense: form.fssaiLicense.trim() || null,
+          gstNumber: form.gstNumber.trim() || null,
+          bankName: form.bankName.trim() || null,
+          ifscCode: ifsc || null,
+          bankAccountNumber: acct || null,
+        });
+        show('Profile updated!', 'success');
+      } else {
+        await api.onboardRestaurant(token, {
+          name: form.name.trim(),
+          address: form.address.trim(),
+          contactName: form.contactName.trim(),
+          contactPhone: phoneDigits,
+          cuisineType: form.cuisineType.trim(),
+          ...(form.fssaiLicense.trim() ? { fssaiLicense: form.fssaiLicense.trim() } : {}),
+          ...(form.gstNumber.trim() ? { gstNumber: form.gstNumber.trim() } : {}),
+          ...(form.bankName.trim() ? { bankName: form.bankName.trim() } : {}),
+          ...(ifsc ? { ifscCode: ifsc } : {}),
+          ...(acct ? { bankAccountNumber: acct } : {}),
+        });
+        show('Restaurant submitted for review!', 'success');
+      }
       onSuccess();
     } catch (err) {
-      show(err instanceof Error ? err.message : 'Failed to submit onboarding', 'error');
+      show(err instanceof Error ? err.message : editMode ? 'Failed to update profile' : 'Failed to submit onboarding', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -189,8 +245,8 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
         <span className="icon-chip w-16 h-16 rounded-2xl bg-primary/15 text-primary mx-auto mb-4">
           <Store size={30} />
         </span>
-        <h1 className="text-2xl font-black text-text tracking-tight">Set up your restaurant</h1>
-        <p className="text-sub text-sm mt-2">Fill in your restaurant details to start accepting orders.</p>
+        <h1 className="text-2xl font-black text-text tracking-tight">{editMode ? 'Edit restaurant profile' : 'Set up your restaurant'}</h1>
+        <p className="text-sub text-sm mt-2">{editMode ? 'Update your business and bank details.' : 'Fill in your restaurant details to start accepting orders.'}</p>
       </div>
 
       {/* Form */}
@@ -266,12 +322,26 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
           optional
         />
 
-        {/* Bank account last 4 */}
+        {/* Bank details */}
         <Field
-          label="Bank Account Last 4 Digits"
-          value={form.bankAccountLast4}
-          placeholder="Last 4 digits of your bank account"
-          onChange={v => set('bankAccountLast4', v)}
+          label="Bank Name"
+          value={form.bankName}
+          placeholder="e.g. HDFC Bank"
+          onChange={v => set('bankName', v)}
+          optional
+        />
+        <Field
+          label="IFSC Code"
+          value={form.ifscCode}
+          placeholder="e.g. HDFC0001234"
+          onChange={v => set('ifscCode', v.toUpperCase())}
+          optional
+        />
+        <Field
+          label="Bank Account Number"
+          value={form.bankAccountNumber}
+          placeholder="9-18 digit account number"
+          onChange={v => set('bankAccountNumber', v.replace(/\D/g, ''))}
           optional
         />
 
@@ -281,8 +351,13 @@ function OnboardingForm({ token, onSuccess }: { token: string; onSuccess: () => 
           disabled={submitting}
           className="btn-primary btn-lg w-full mt-2"
         >
-          {submitting ? 'Submitting…' : 'Submit for Review'}
+          {submitting ? 'Saving…' : editMode ? 'Save Changes' : 'Submit for Review'}
         </button>
+        {editMode && onCancel && (
+          <button type="button" onClick={onCancel} className="btn-secondary btn-lg w-full">
+            Cancel
+          </button>
+        )}
       </form>
     </div>
   );
@@ -376,6 +451,7 @@ export default function ProfileScreen() {
   const [earnings, setEarnings] = useState<Earnings | null>(null);
   const [toggling, setToggling] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
 
@@ -467,6 +543,19 @@ export default function ProfileScreen() {
       <OnboardingForm
         token={token!}
         onSuccess={() => setRefreshKey(k => k + 1)}
+      />
+    );
+  }
+
+  // ── Edit profile mode ───────────────────────────────────────────────────────
+
+  if (editingProfile) {
+    return (
+      <OnboardingForm
+        token={token!}
+        initial={restaurant}
+        onCancel={() => setEditingProfile(false)}
+        onSuccess={() => { setEditingProfile(false); setRefreshKey(k => k + 1); }}
       />
     );
   }
@@ -594,6 +683,10 @@ export default function ProfileScreen() {
         {restaurant.address && (
           <DetailRow label="Address" value={restaurant.address} />
         )}
+        <DetailRow label="Contact" value={restaurant.contact_phone ? `+91 ${restaurant.contact_phone}` : '—'} />
+        <DetailRow label="Cuisine" value={restaurant.cuisine_type || '—'} />
+        <DetailRow label="FSSAI License" value={restaurant.fssai_license || '—'} />
+        <DetailRow label="GST Number" value={restaurant.gst_number || '—'} />
         <DetailRow
           label="Approval"
           value={<StatusBadge status={restaurant.approval_status} />}
@@ -607,6 +700,18 @@ export default function ProfileScreen() {
           }
         />
       </Section>
+
+      {/* ── Bank details ───────────────────────────────────────────────────── */}
+      <Section title="Bank Details">
+        <DetailRow label="Bank Name" value={restaurant.bank_name || '—'} />
+        <DetailRow label="IFSC Code" value={restaurant.ifsc_code || '—'} />
+        <DetailRow label="Account Number" value={restaurant.bank_account_last4 ? `•••• ${restaurant.bank_account_last4}` : '—'} />
+      </Section>
+
+      {/* ── Edit profile ───────────────────────────────────────────────────── */}
+      <button onClick={() => setEditingProfile(true)} className="btn-secondary btn-lg w-full no-print">
+        ✏️ Edit Restaurant Details
+      </button>
 
       {/* ── Account section ───────────────────────────────────────────────── */}
       <Section title="Account">

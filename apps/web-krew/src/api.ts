@@ -57,8 +57,15 @@ export class ApiClient {
   toggleRestaurantActive(token: string, isActive: boolean) {
     return this.patch<{ isActive: boolean }>('/api/v1/restaurants/mine/active', { isActive }, { token });
   }
-  onboardRestaurant(token: string, input: { name: string; address: string; contactName: string; contactPhone: string; cuisineType: string; fssaiLicense?: string; gstNumber?: string; bankAccountLast4?: string }) {
+  onboardRestaurant(token: string, input: { name: string; address: string; contactName: string; contactPhone: string; cuisineType: string; fssaiLicense?: string; gstNumber?: string; bankAccountLast4?: string; bankName?: string; ifscCode?: string; bankAccountNumber?: string }) {
     return this.post('/api/v1/restaurants/onboarding', input, { token });
+  }
+  updateRestaurantProfile(token: string, input: {
+    name?: string; address?: string; contactName?: string; contactPhone?: string; cuisineType?: string;
+    fssaiLicense?: string | null; gstNumber?: string | null;
+    bankName?: string | null; ifscCode?: string | null; bankAccountNumber?: string | null;
+  }) {
+    return this.patch<Restaurant>('/api/v1/restaurants/mine/profile', input, { token });
   }
   restaurantOrders(token: string, restaurantId: string) {
     return this.get<RestaurantOrder[]>(`/api/v1/restaurants/${restaurantId}/orders`, { token });
