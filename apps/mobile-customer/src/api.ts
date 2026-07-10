@@ -319,6 +319,8 @@ export type MenuItem = OrderTypeSupport & {
   is_veg?: boolean;
   is_pure_veg?: boolean;
   packaging_charge_paise?: number;
+  restaurant_is_active?: boolean;
+  allergens?: string[];
   cuisine_type?: string;
   rating?: number;
   order_count?: number;

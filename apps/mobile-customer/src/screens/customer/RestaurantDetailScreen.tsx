@@ -198,6 +198,10 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   // Restaurant address rides on every menu row; show it in the header.
   const restaurantAddress = items[0]?.restaurant_address ?? null;
 
+  // Restaurant open/closed (KREW toggle). Closed → block ordering. Only trust an
+  // explicit false, so the pre-load empty state doesn't flash a closed banner.
+  const isClosed = items.length > 0 && items[0]?.restaurant_is_active === false;
+
   // Distinct menu categories (in menu order) used to cycle the search placeholder
   // — e.g. Search "Tandoor Ke Sholay" … then Search "Paneer Corner" …
   const categories = useMemo(() => {
@@ -274,6 +278,11 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   }, [initialMode, items.length]);
 
   function handleAdd(item: MenuItem) {
+    // Closed restaurant: block adds outright (backend also rejects the order).
+    if (isClosed && !isDineInEdit) {
+      showToast({ message: 'This restaurant is currently closed to receive orders', type: 'info' });
+      return;
+    }
     // During dine-in food selection the table is already booked, so adds are always allowed.
     if (!isDineInEdit && !canOrderOnline) {
       showToast({
@@ -406,6 +415,17 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
             </PressableScale>
         </ScrollView>
       </View>
+
+      {isClosed && (
+        <View
+          style={styles.closedBanner}
+          accessibilityRole="alert"
+          accessibilityLabel="This restaurant is currently closed and not accepting orders"
+        >
+          <Ionicons name="moon" size={16} color={colors.error} />
+          <Text style={styles.closedBannerText}>Currently closed — not accepting orders right now</Text>
+        </View>
+      )}
 
       <SectionList
         ref={listRef}
@@ -542,7 +562,13 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                 <FoodImage uri={item.photo_url} size={52} borderRadius={radius.md} emoji="🍽️" emojiSize={24} />
 
                 <View style={styles.itemInfo}>
-                  <Text style={styles.itemName}>{item.menu_item_name}</Text>
+                  <Text
+                    style={styles.itemName}
+                    accessibilityRole="text"
+                    accessibilityLabel={`${item.is_veg === true ? 'Veg' : item.is_veg === false ? 'Non-veg' : ''} ${item.menu_item_name}, ${formatCurrency(item.price_paise)}`}
+                  >
+                    {item.menu_item_name}
+                  </Text>
                   {item.description ? (
                     <Text style={styles.itemDesc} numberOfLines={2}>{item.description}</Text>
                   ) : null}
@@ -557,27 +583,54 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
                       />
                     )}
                   </View>
+                  {/* Allergen tags — only when the restaurant supplied real data. */}
+                  {(item.allergens?.length ?? 0) > 0 && (
+                    <View
+                      style={styles.allergenRow}
+                      accessibilityRole="text"
+                      accessibilityLabel={`Contains ${item.allergens!.join(', ')}`}
+                    >
+                      <Ionicons name="alert-circle-outline" size={11} color={colors.textMuted} />
+                      {item.allergens!.map(a => (
+                        <View key={a} style={styles.allergenTag}>
+                          <Text style={styles.allergenTagText}>{a}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  )}
                   {((item.variants?.length ?? 0) > 0 || (item.optionGroups?.length ?? 0) > 0) && (
                     <Text style={styles.customisableText}>customisable</Text>
                   )}
                 </View>
 
                 {((item.variants?.length ?? 0) > 0 || (item.optionGroups?.length ?? 0) > 0) ? (
-                  <PressableScale style={styles.addBtn} scaleTo={0.92} haptic onPress={() => handleAdd(item)}>
+                  <PressableScale
+                    style={[styles.addBtn, isClosed && !isDineInEdit && styles.addBtnDisabled]}
+                    scaleTo={0.92} haptic onPress={() => handleAdd(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={isClosed && !isDineInEdit ? `${item.menu_item_name} — restaurant closed` : `Add ${item.menu_item_name}, customisable`}
+                  >
                     <Text style={styles.addBtnText}>{qty > 0 ? `ADD · ${qty}` : 'ADD +'}</Text>
                   </PressableScale>
                 ) : qty > 0 ? (
                   <View style={styles.qtyCtrl}>
-                    <PressableScale style={styles.qtyBtn} scaleTo={0.9} haptic onPress={() => removeItem(item.menu_item_id)}>
+                    <PressableScale style={styles.qtyBtn} scaleTo={0.9} haptic onPress={() => removeItem(item.menu_item_id)}
+                      accessibilityRole="button" accessibilityLabel={`Remove one ${item.menu_item_name}`}>
                       <Text style={styles.qtyBtnText}>−</Text>
                     </PressableScale>
-                    <Text style={styles.qtyCount}>{qty}</Text>
-                    <PressableScale style={styles.qtyBtn} scaleTo={0.9} haptic onPress={() => handleAdd(item)}>
+                    <Text style={styles.qtyCount} accessibilityLabel={`${qty} in cart`}>{qty}</Text>
+                    <PressableScale style={styles.qtyBtn} scaleTo={0.9} haptic onPress={() => handleAdd(item)}
+                      accessibilityRole="button" accessibilityLabel={`Add one more ${item.menu_item_name}`}>
                       <Text style={styles.qtyBtnText}>+</Text>
                     </PressableScale>
                   </View>
                 ) : (
-                  <PressableScale style={styles.addBtn} scaleTo={0.92} haptic onPress={() => handleAdd(item)}>
+                  <PressableScale
+                    style={[styles.addBtn, isClosed && !isDineInEdit && styles.addBtnDisabled]}
+                    scaleTo={0.92} haptic onPress={() => handleAdd(item)}
+                    accessibilityRole="button"
+                    accessibilityLabel={isClosed && !isDineInEdit ? `${item.menu_item_name} — restaurant closed` : `Add ${item.menu_item_name}`}
+                  >
                     <Text style={styles.addBtnText}>ADD</Text>
                   </PressableScale>
                 )}
@@ -798,6 +851,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   addBtnText: { color: colors.primary, fontWeight: fontWeights.heavy, fontSize: 13, letterSpacing: letterSpacing.wide },
+  addBtnDisabled: { opacity: 0.4 },
+
+  closedBanner: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.errorFaded,
+    borderBottomWidth: 1, borderBottomColor: colors.border,
+    paddingVertical: spacing.sm, paddingHorizontal: spacing.lg,
+  },
+  closedBannerText: { color: colors.error, fontSize: 13, fontWeight: fontWeights.bold },
+
+  allergenRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 4 },
+  allergenTag: {
+    backgroundColor: colors.surface, borderRadius: radius.sm,
+    borderWidth: 1, borderColor: colors.border, paddingHorizontal: 6, paddingVertical: 1,
+  },
+  allergenTagText: { fontSize: 10, color: colors.textMuted, fontWeight: fontWeights.semibold, textTransform: 'capitalize' },
 
   errorView: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
 

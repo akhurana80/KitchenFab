@@ -126,6 +126,7 @@ alter table menu_items add column if not exists is_veg boolean;
 alter table menu_items add column if not exists cuisine_type text;
 alter table menu_items add column if not exists rating numeric(3, 2);
 alter table menu_items add column if not exists google_place_id text;
+alter table menu_items add column if not exists allergens text[] not null default '{}';
 
 create index if not exists restaurants_approval_status_idx on restaurants (approval_status);
 create index if not exists menu_items_restaurant_available_idx on menu_items (restaurant_id, is_available);

@@ -227,6 +227,7 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
               mi.style,
               mi.toppings,
               mi.is_combo,
+              mi.allergens,
               (SELECT coalesce(sum(oi.quantity), 0)
                  FROM order_items oi
                  JOIN orders o ON o.id = oi.order_id
@@ -236,6 +237,7 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
               r.name          AS restaurant_name,
               r.address       AS restaurant_address,
               r.packaging_charge_paise,
+              r.is_active     AS restaurant_is_active,
               r.supports_delivery,
               r.supports_pickup,
               r.supports_dine_in,

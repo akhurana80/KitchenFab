@@ -15,6 +15,7 @@ import { Badge, Button, Card, Celebration, EmptyState, FadeSlideIn, PressableSca
 import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
+import { SavedAddressesModal } from '../../components/SavedAddressesModal';
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
@@ -71,6 +72,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [selectedDate, setSelectedDate] = useState<string>('asap'); // 'asap' or ISO date string
   const [selectedTime, setSelectedTime] = useState<string | null>(null); // '12:00', '12:30', etc.
   const [address, setAddress] = useState(profile?.default_address ?? '');
+  const [savedAddressesVisible, setSavedAddressesVisible] = useState(false);
   const [notes, setNotes] = useState('');
   const [coupon, setCoupon] = useState(appliedCoupon);
   const [couponApplied, setCouponApplied] = useState(!!appliedCoupon);
@@ -434,7 +436,20 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         {!isPickup && !isDineIn && (
           <FadeSlideIn delay={180}>
             <Card elevation="sm" style={styles.cardGap}>
-              <Text style={styles.sectionLabel}>Delivery Address</Text>
+              <View style={styles.addressHeaderRow}>
+                <Text style={styles.sectionLabel}>Delivery Address</Text>
+                <PressableScale
+                  style={styles.savedAddrBtn}
+                  scaleTo={0.94}
+                  haptic
+                  onPress={() => setSavedAddressesVisible(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose a saved address"
+                >
+                  <Ionicons name="bookmark-outline" size={14} color={colors.primary} />
+                  <Text style={styles.savedAddrBtnText}>Saved</Text>
+                </PressableScale>
+              </View>
               <TextInput
                 style={styles.input}
                 value={address}
@@ -444,6 +459,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
                 multiline
                 numberOfLines={3}
                 textAlignVertical="top"
+                accessibilityLabel="Delivery address"
               />
             </Card>
           </FadeSlideIn>
@@ -704,6 +720,13 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         }}
       />
 
+      {/* Saved addresses picker — fills the delivery address field on select */}
+      <SavedAddressesModal
+        visible={savedAddressesVisible}
+        onClose={() => setSavedAddressesVisible(false)}
+        onSelect={(picked) => setAddress(picked)}
+      />
+
       {/* Order confirmation overlay */}
       <Modal visible={!!confirmation} transparent animationType="fade">
         <View style={styles.confirmOverlay}>
@@ -763,6 +786,14 @@ function PricingRow({ label, value, bold, note, free }: { label: string; value: 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.md },
+
+  addressHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  savedAddrBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    paddingHorizontal: 12, paddingVertical: 7, minHeight: 44 - 14, borderRadius: radius.full,
+    borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.primaryFaded,
+  },
+  savedAddrBtnText: { color: colors.primary, fontSize: 12.5, fontWeight: fontWeights.bold },
 
   restaurantRow: {
     flexDirection: 'row', alignItems: 'center', gap: spacing.sm,

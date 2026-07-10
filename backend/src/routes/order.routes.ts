@@ -274,12 +274,17 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       dine_in: "supports_dine_in",
       quick_dine_in: "supports_quick_dine_in"
     }[body.orderType];
-    const capability = await query<{ supported: boolean; packaging_charge_paise: number }>(
-      `select ${orderTypeColumn} as supported, packaging_charge_paise from restaurants where id = $1`,
+    const capability = await query<{ supported: boolean; packaging_charge_paise: number; is_active: boolean }>(
+      `select ${orderTypeColumn} as supported, packaging_charge_paise, is_active from restaurants where id = $1`,
       [body.restaurantId]
     );
     if (!capability.rows[0]) {
       return res.status(404).json({ error: "Restaurant not found" });
+    }
+    // Restaurant must be open (toggled Open in KREW) to accept orders. Guards the
+    // deep-link / stale-cart path where a closed restaurant is still browsable.
+    if (!capability.rows[0].is_active) {
+      return res.status(409).json({ error: "This restaurant is currently closed to receive orders" });
     }
     // Packaging applies to delivery/pickup; rider tip only to delivery.
     const packagingPaise = (body.orderType === "delivery" || body.orderType === "pickup")
