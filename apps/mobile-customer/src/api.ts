@@ -320,6 +320,12 @@ export type MenuItem = OrderTypeSupport & {
   is_pure_veg?: boolean;
   packaging_charge_paise?: number;
   restaurant_is_active?: boolean;
+  restaurant_legal_name?: string | null;
+  restaurant_gst_number?: string | null;
+  restaurant_fssai_license?: string | null;
+  restaurant_created_at?: string;
+  restaurant_lat?: string | null;
+  restaurant_lng?: string | null;
   allergens?: string[];
   cuisine_type?: string;
   rating?: number;

@@ -11,6 +11,7 @@ import { useCart, OrderMode, OrderTypeAvailability, cartLineUnitPaise } from '..
 import { CartBar } from '../../components/CartBar';
 import { ItemCustomizationSheet } from '../../components/ItemCustomizationSheet';
 import PickupInfoModal from '../../components/PickupInfoModal';
+import { RestaurantInfoModal } from '../../components/RestaurantInfoModal';
 import QuickDineInInfoModal from '../../components/QuickDineInInfoModal';
 import FarAwayModal from '../../components/FarAwayModal';
 import { MenuItemSkeleton } from '../../components/Skeleton';
@@ -201,6 +202,9 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   // Restaurant open/closed (KREW toggle). Closed → block ordering. Only trust an
   // explicit false, so the pre-load empty state doesn't flash a closed banner.
   const isClosed = items.length > 0 && items[0]?.restaurant_is_active === false;
+
+  // Zomato-style restaurant details sheet (tap the name/address header).
+  const [infoVisible, setInfoVisible] = useState(false);
 
   // Distinct menu categories (in menu order) used to cycle the search placeholder
   // — e.g. Search "Tandoor Ke Sholay" … then Search "Paneer Corner" …
@@ -439,16 +443,26 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
         ListHeaderComponent={
           <FadeSlideIn>
-            {/* Restaurant name + address on top (Zomato-style) */}
-            <View style={styles.restTitleBlock}>
-              {restaurantName ? <Text style={styles.restName}>{restaurantName}</Text> : null}
+            {/* Restaurant name + address on top (Zomato-style) — tap for details */}
+            <Pressable
+              style={styles.restTitleBlock}
+              onPress={() => { if (items.length > 0) { selectionTap(); setInfoVisible(true); } }}
+              accessibilityRole="button"
+              accessibilityLabel={`${restaurantName}. View restaurant details`}
+            >
+              <View style={styles.restTitleRow}>
+                {restaurantName ? <Text style={styles.restName}>{restaurantName}</Text> : null}
+                {items.length > 0 && (
+                  <Ionicons name="chevron-forward-circle-outline" size={20} color={colors.textSub} />
+                )}
+              </View>
               {restaurantAddress ? (
                 <View style={styles.restAddressRow}>
                   <Ionicons name="location-outline" size={13} color={colors.textSub} style={{ marginTop: 1 }} />
                   <Text style={styles.restAddressText} numberOfLines={2}>{restaurantAddress}</Text>
                 </View>
               ) : null}
-            </View>
+            </Pressable>
             {hasMeta && (
               <View style={styles.restHeader}>
                 <View style={styles.restMetaRow}>
@@ -706,6 +720,15 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
         onDismiss={() => setFarAwayVisible(false)}
       />
 
+      {/* Zomato-style restaurant details (legal name, GST, FSSAI, hours) */}
+      <RestaurantInfoModal
+        visible={infoVisible}
+        onClose={() => setInfoVisible(false)}
+        info={items[0] ?? null}
+        isClosed={isClosed}
+        cuisine={restaurantCuisine}
+      />
+
       {/* Floating category-jump button (long menus) */}
       {sections.length > 1 && (
         <PressableScale style={styles.menuFab} haptic onPress={() => { selectionTap(); setJumpSheet(true); }}>
@@ -943,6 +966,7 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 14, color: colors.text, paddingVertical: 4 },
 
   restTitleBlock: { marginBottom: spacing.sm, gap: 3 },
+  restTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   restName: { fontSize: 20, fontWeight: fontWeights.heavy, color: colors.text, letterSpacing: letterSpacing.snug },
   restAddressRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   restAddressText: { flex: 1, ...typography.sm, color: colors.textSub, lineHeight: 18 },
