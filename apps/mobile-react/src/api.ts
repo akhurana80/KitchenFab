@@ -431,6 +431,28 @@ export class ApiClient {
     return this.get<AdminDashboard>("/api/v1/admin/dashboard", { token });
   }
 
+  /** GST & finance reports (admin/super_admin). */
+  async adminReport<T = unknown>(token: string, name: string, params: Record<string, string | undefined> = {}) {
+    const qs = Object.entries(params)
+      .filter(([, v]) => v != null && v !== "")
+      .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
+      .join("&");
+    return this.get<T>(`/api/v1/reports/${name}${qs ? `?${qs}` : ""}`, { token });
+  }
+
+  /** Fetch a report as CSV text (Bearer auth — token never in the URL). */
+  async adminReportCsv(token: string, name: string, params: Record<string, string | undefined> = {}) {
+    const qs = Object.entries({ ...params, format: "csv" })
+      .filter(([, v]) => v != null && v !== "")
+      .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
+      .join("&");
+    const r = await fetch(`${this.baseUrl}/api/v1/reports/${name}?${qs}`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error(`CSV export failed (${r.status})`);
+    return r.text();
+  }
+
   async adminRestaurants(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {
     type R = {
       id: string; name: string; address: string; approval_status: string;
