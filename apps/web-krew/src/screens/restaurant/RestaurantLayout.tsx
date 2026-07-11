@@ -14,9 +14,9 @@ export default function RestaurantLayout() {
     <SidebarLayout
       brandSub="Restaurant"
       sections={[{ tabs: TABS }]}
-      activeClass="bg-warning/10 text-warning"
-      barClass="bg-warning"
-      dotClass="bg-warning"
+      activeClass="bg-primary/10 text-primary"
+      barClass="bg-primary"
+      dotClass="bg-primary"
       roleLabel="Restaurant"
     />
   );

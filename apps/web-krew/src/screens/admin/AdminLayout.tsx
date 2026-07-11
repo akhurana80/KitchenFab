@@ -47,15 +47,20 @@ export default function AdminLayout() {
     ? [{ tabs: ADMIN_TABS }, { title: 'Operations', tabs: SUPER_ADMIN_EXTRA }]
     : [{ tabs: ADMIN_TABS }];
 
-  const dotClass = isSuperAdmin ? 'bg-purple' : isDeliveryAdmin ? 'bg-orange' : 'bg-info';
+  // Match KREW mobile roleAccent: admin/super-admin = purple, delivery-admin =
+  // green (mobile FleetNavigator's teal ≈ web success). Full literal class
+  // strings so Tailwind's JIT keeps them (it can't see interpolated names).
+  const accent = isDeliveryAdmin
+    ? { active: 'bg-success/10 text-success', bar: 'bg-success', dot: 'bg-success' }
+    : { active: 'bg-purple/10 text-purple', bar: 'bg-purple', dot: 'bg-purple' };
 
   return (
     <SidebarLayout
       brandSub={roleLabel(role)}
       sections={sections}
-      activeClass="bg-info/10 text-info"
-      barClass="bg-info"
-      dotClass={dotClass}
+      activeClass={accent.active}
+      barClass={accent.bar}
+      dotClass={accent.dot}
       roleLabel={roleLabel(role)}
     />
   );

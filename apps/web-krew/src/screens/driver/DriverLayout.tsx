@@ -13,9 +13,9 @@ export default function DriverLayout() {
     <SidebarLayout
       brandSub="Driver"
       sections={[{ tabs: TABS }]}
-      activeClass="bg-success/10 text-success"
-      barClass="bg-success"
-      dotClass="bg-success"
+      activeClass="bg-info/10 text-info"
+      barClass="bg-info"
+      dotClass="bg-info"
       roleLabel="Driver"
     />
   );
