@@ -622,7 +622,7 @@ describe("Admin order monitoring", () => {
     const users = [
       { id: "user-001", phone: "+919999000003", email: null, name: "Ravi Kumar", role: "driver" },
       { id: "user-002", phone: "+919999000002", email: null, name: "Spice Garden", role: "restaurant" },
-      { id: "user-003", phone: "+919999000004", email: "admin@amberkitchen.com", name: "Admin User", role: "admin" },
+      { id: "user-003", phone: "+919999000004", email: "admin@ogapp.com", name: "Admin User", role: "admin" },
     ];
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200, text: async () => JSON.stringify(users) });
 

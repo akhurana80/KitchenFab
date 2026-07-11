@@ -616,9 +616,9 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
           <Text style={styles.terms}>
             By placing this order you agree to our{' '}
-            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>Terms of Service</Text>
+            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://ogapp.in/terms')}>Terms of Service</Text>
             {' '}and{' '}
-            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>Privacy Policy</Text>
+            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://ogapp.in/privacy')}>Privacy Policy</Text>
           </Text>
         </FadeSlideIn>
 

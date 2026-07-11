@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "KREW",
-    "slug": "amberkitchen-mobile",
-    "scheme": "amberkitchen",
+    "name": "OG KREW",
+    "slug": "og-krew-mobile",
+    "scheme": "ogkrew",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -17,7 +17,7 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.amberkitchen.mobile",
+      "bundleIdentifier": "com.ogapp.krew",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "KREW uses your location for restaurant distance, delivery ETA, and live driver tracking.",
         "NSCameraUsageDescription": "KREW uses camera access for driver selfie verification and onboarding document capture.",
@@ -28,7 +28,7 @@
       }
     },
     "android": {
-      "package": "com.amberkitchen.mobile",
+      "package": "com.ogapp.krew",
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#E23744"

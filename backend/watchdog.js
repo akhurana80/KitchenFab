@@ -9,7 +9,7 @@
  *  - Sends push notifications to any super_admin with a registered device token
  *
  * Run via PM2:
- *   pm2 start watchdog.js --name amberkitchen-watchdog
+ *   pm2 start watchdog.js --name og-watchdog
  */
 
 const { execSync, spawn } = require('child_process');
@@ -19,10 +19,10 @@ const fs = require('fs');
 const path = require('path');
 
 const BACKEND_DIR = __dirname;
-const BACKEND_LOG = '/tmp/amberkitchen-backend.log';
-const WATCHDOG_LOG = '/tmp/amberkitchen-watchdog.log';
+const BACKEND_LOG = '/tmp/og-backend.log';
+const WATCHDOG_LOG = '/tmp/og-watchdog.log';
 const CHECK_INTERVAL_MS = 60 * 1000;
-const DB = 'amberkitchen';
+const DB = 'ogapp';
 
 // Alert cooldown — don't spam the same alert more than once per 10 minutes
 const ALERT_COOLDOWN_MS = 10 * 60 * 1000;
@@ -129,7 +129,7 @@ async function restartBackend() {
   if (pm2) {
     // PM2 is managing the backend — let it handle the restart
     try {
-      execSync(`${pm2} restart amberkitchen-backend`, { timeout: 10000 });
+      execSync(`${pm2} restart og-backend`, { timeout: 10000 });
       log('PM2 restart issued');
     } catch (e) {
       log(`PM2 restart failed: ${e.message}`);

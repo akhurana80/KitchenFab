@@ -43,7 +43,7 @@ describe("Menu item creation — all fields", () => {
       name: "Paneer Tikka",
       pricePaise: 28900,
       description: "Soft paneer marinated in spices",
-      photoUrl: "https://cdn.amberkitchen.com/menu/paneer-tikka.jpg",
+      photoUrl: "https://cdn.ogapp.com/menu/paneer-tikka.jpg",
       isVeg: true,
       cuisineType: "North Indian",
       rating: 4.7,
@@ -51,7 +51,7 @@ describe("Menu item creation — all fields", () => {
 
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
     expect(body.name).toBe("Paneer Tikka");
-    expect(body.photoUrl).toBe("https://cdn.amberkitchen.com/menu/paneer-tikka.jpg");
+    expect(body.photoUrl).toBe("https://cdn.ogapp.com/menu/paneer-tikka.jpg");
     expect(body.isVeg).toBe(true);
     expect(body.cuisineType).toBe("North Indian");
     expect(body.rating).toBe(4.7);
@@ -321,13 +321,13 @@ describe("Restaurant search with veg/non-veg filtering", () => {
 
   test("search result includes photo_url field (can be null)", async () => {
     const results = [
-      makeSearchResult({ photo_url: "https://cdn.amberkitchen.com/items/paneer.jpg" }),
+      makeSearchResult({ photo_url: "https://cdn.ogapp.com/items/paneer.jpg" }),
       makeSearchResult({ menu_item_id: "item-002", photo_url: null }),
     ];
     fetchMock.mockResolvedValueOnce({ ok: true, status: 200, text: async () => JSON.stringify(results) });
 
     const result = await makeClient().searchRestaurants(TOKEN, { diet: "all" });
-    expect(result[0].photo_url).toBe("https://cdn.amberkitchen.com/items/paneer.jpg");
+    expect(result[0].photo_url).toBe("https://cdn.ogapp.com/items/paneer.jpg");
     expect(result[1].photo_url).toBeNull();
   });
 
@@ -439,7 +439,7 @@ describe("Trending restaurants — menu metadata", () => {
         recent_orders: 150,
         rating: "4.5",
         starting_price_paise: 19900,
-        photo_url: "https://cdn.amberkitchen.com/restaurants/spice-garden.jpg",
+        photo_url: "https://cdn.ogapp.com/restaurants/spice-garden.jpg",
         distance_km: "1.2",
         trending_score: "98.5",
         predicted_eta_minutes: 25,

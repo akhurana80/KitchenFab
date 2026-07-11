@@ -1,5 +1,5 @@
 #!/bin/bash
-# AmberKitchen dev startup — backend + ops app + customer app
+# OG dev startup — backend + ops app + customer app
 set -e
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
@@ -36,7 +36,7 @@ until grep -q "Tunnel ready" /tmp/ops-expo.log 2>/dev/null; do sleep 2; done
 OPS_URL=$(curl -sf http://localhost:8085 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('extra',{}).get('expoClient',{}).get('hostUri',''))" 2>/dev/null)
 echo "   ✓ Ops app up (pid $OPS_PID)"
 
-# ── Customer app (AmberKitchen) ────────────────────────────────────────────
+# ── Customer app (OG) ────────────────────────────────────────────
 echo "→ Starting customer app (port 8081)..."
 cd "$CUSTOMER"
 nohup npx expo start --port 8081 --tunnel --clear > /tmp/customer-expo.log 2>&1 &
@@ -49,7 +49,7 @@ echo "   ✓ Customer app up (pid $CUSTOMER_PID)"
 # ── Summary ────────────────────────────────────────────────────────────────
 echo ""
 echo "════════════════════════════════════════════"
-echo "  AmberKitchen Dev Services"
+echo "  OG Dev Services"
 echo "════════════════════════════════════════════"
 echo ""
 echo "  Backend:      http://localhost:8080"

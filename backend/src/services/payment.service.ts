@@ -121,7 +121,7 @@ async function createRazorpayPayment(transactionId: string, orderId: string, amo
     amount: amountPaise,
     currency: "INR",
     receipt: transactionId,
-    notes: { platform: "AmberKitchen" },
+    notes: { platform: "OG" },
     callbackUrl: config.razorpay.callbackUrl,
     returnUrl
   };

@@ -306,11 +306,11 @@ export default function LoginScreen() {
           <FadeSlideIn delay={220}>
             <Text style={styles.legal}>
               By continuing, you agree to our{' '}
-              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/terms')}>
+              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://ogapp.in/terms')}>
                 Terms of Service
               </Text>
               {' '}and{' '}
-              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://amberkitchen.in/privacy')}>
+              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://ogapp.in/privacy')}>
                 Privacy Policy
               </Text>
             </Text>

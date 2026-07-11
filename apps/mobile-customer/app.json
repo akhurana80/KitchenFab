@@ -1,9 +1,9 @@
 {
   "expo": {
     "name": "OG",
-    "slug": "amberkitchen-mobile-customer",
+    "slug": "og-mobile-customer",
     "scheme": [
-      "amberkitchencustomer",
+      "ogcustomer",
       "ogkitchen"
     ],
     "version": "1.0.0",
@@ -14,7 +14,7 @@
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.amberkitchen.customer",
+      "bundleIdentifier": "com.ogapp.customer",
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "OG uses your location to find nearby restaurants and estimate delivery time.",
         "NSCameraUsageDescription": "OG uses your camera for profile photo.",
@@ -22,7 +22,7 @@
       }
     },
     "android": {
-      "package": "com.amberkitchen.customer",
+      "package": "com.ogapp.customer",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",

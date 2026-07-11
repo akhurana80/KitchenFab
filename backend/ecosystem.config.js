@@ -1,7 +1,7 @@
 module.exports = {
   apps: [
     {
-      name: 'amberkitchen-backend',
+      name: 'og-backend',
       script: 'dist/server.js',
       cwd: __dirname,
       exec_mode: 'fork',
@@ -10,14 +10,14 @@ module.exports = {
       watch: false,
       max_memory_restart: '500M',
       restart_delay: 3000,
-      out_file: '/tmp/amberkitchen-backend.log',
-      error_file: '/tmp/amberkitchen-backend-error.log',
+      out_file: '/tmp/og-backend.log',
+      error_file: '/tmp/og-backend-error.log',
       merge_logs: true,
       // NODE_ENV intentionally not set — inherits from shell (.env uses development)
       // Set NODE_ENV=production only when Azure SMS credentials are configured
     },
     {
-      name: 'amberkitchen-watchdog',
+      name: 'og-watchdog',
       script: 'watchdog.js',
       cwd: __dirname,
       exec_mode: 'fork',
@@ -25,8 +25,8 @@ module.exports = {
       autorestart: true,
       watch: false,
       restart_delay: 5000,
-      out_file: '/tmp/amberkitchen-watchdog.log',
-      error_file: '/tmp/amberkitchen-watchdog-error.log',
+      out_file: '/tmp/og-watchdog.log',
+      error_file: '/tmp/og-watchdog-error.log',
       merge_logs: true,
     },
   ],

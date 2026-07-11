@@ -60,7 +60,7 @@ app.get("/health", async (_req, res) => {
     await query("select 1");
     res.json({
       ok: true,
-      service: "amberkitchen-backend",
+      service: "og-backend",
       database: "ok",
       azure: {
         storageConfigured: Boolean(config.azure.storageConnectionString),
@@ -69,7 +69,7 @@ app.get("/health", async (_req, res) => {
       }
     });
   } catch {
-    res.status(503).json({ ok: false, service: "amberkitchen-backend", database: "error" });
+    res.status(503).json({ ok: false, service: "og-backend", database: "error" });
   }
 });
 
@@ -151,7 +151,7 @@ async function runMigrations() {
       if (rows[0]) continue;
       await client.query(fs.readFileSync(migration.filePath, "utf8"));
       await client.query("insert into schema_migrations (id) values ($1)", [migration.id]);
-      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: `migration applied: ${migration.id}` }));
+      console.log(JSON.stringify({ level: "info", service: "og-backend", message: `migration applied: ${migration.id}` }));
     }
   } finally {
     client.release();
@@ -170,11 +170,11 @@ server.on("connection", socket => {
 runMigrations()
   .then(() => {
     server.listen(config.port, () => {
-      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", port: config.port, message: "listening" }));
+      console.log(JSON.stringify({ level: "info", service: "og-backend", port: config.port, message: "listening" }));
     });
   })
   .catch(err => {
-    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "migration failed, refusing to start", error: String(err) }));
+    console.error(JSON.stringify({ level: "error", service: "og-backend", message: "migration failed, refusing to start", error: String(err) }));
     process.exit(1);
   });
 
@@ -206,10 +206,10 @@ setInterval(async () => {
       ).catch(() => {});
     }
     if (cancelled.rows.length > 0) {
-      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: "auto_cancel_cron", count: cancelled.rows.length }));
+      console.log(JSON.stringify({ level: "info", service: "og-backend", message: "auto_cancel_cron", count: cancelled.rows.length }));
     }
   } catch (err) {
-    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "auto_cancel_cron_error", error: String(err) }));
+    console.error(JSON.stringify({ level: "error", service: "og-backend", message: "auto_cancel_cron_error", error: String(err) }));
   }
 }, 5 * 60 * 1000);
 
@@ -242,10 +242,10 @@ setInterval(async () => {
       ).catch(() => {});
     }
     if (expired.rows.length > 0) {
-      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: "pickup_no_show_forfeit", count: expired.rows.length }));
+      console.log(JSON.stringify({ level: "info", service: "og-backend", message: "pickup_no_show_forfeit", count: expired.rows.length }));
     }
   } catch (err) {
-    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "pickup_forfeit_job_error", error: String(err) }));
+    console.error(JSON.stringify({ level: "error", service: "og-backend", message: "pickup_forfeit_job_error", error: String(err) }));
   }
 }, 5 * 60 * 1000);
 
@@ -298,18 +298,18 @@ setInterval(async () => {
 
     const total = noConfirm.rows.length + noShow.rows.length + unpaidBills.rows.length;
     if (total > 0) {
-      console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: "dine_in_cron", noConfirm: noConfirm.rows.length, noShow: noShow.rows.length, autoBilled: unpaidBills.rows.length }));
+      console.log(JSON.stringify({ level: "info", service: "og-backend", message: "dine_in_cron", noConfirm: noConfirm.rows.length, noShow: noShow.rows.length, autoBilled: unpaidBills.rows.length }));
     }
   } catch (err) {
-    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", message: "dine_in_cron_error", error: String(err) }));
+    console.error(JSON.stringify({ level: "error", service: "og-backend", message: "dine_in_cron_error", error: String(err) }));
   }
 }, 5 * 60 * 1000);
 
 function shutdown(signal: string) {
-  console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", signal, message: "shutdown_started" }));
+  console.log(JSON.stringify({ level: "info", service: "og-backend", signal, message: "shutdown_started" }));
   server.close(async () => {
     await db.end();
-    console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", signal, message: "shutdown_complete" }));
+    console.log(JSON.stringify({ level: "info", service: "og-backend", signal, message: "shutdown_complete" }));
     process.exit(0);
   });
 
@@ -317,7 +317,7 @@ function shutdown(signal: string) {
     for (const socket of sockets) {
       socket.destroy();
     }
-    console.error(JSON.stringify({ level: "error", service: "amberkitchen-backend", signal, message: "shutdown_forced" }));
+    console.error(JSON.stringify({ level: "error", service: "og-backend", signal, message: "shutdown_forced" }));
     process.exit(1);
   }, 10000).unref();
 }

@@ -14,7 +14,7 @@ export async function sendOtpSms(phone: string, code: string) {
   const response = await client.send({
     from: config.azure.smsFrom,
     to: [phone],
-    message: `Your AmberKitchen OTP is ${code}. It expires in 5 minutes.`
+    message: `Your OG OTP is ${code}. It expires in 5 minutes.`
   });
 
   const result = response[0];

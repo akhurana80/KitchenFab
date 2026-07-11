@@ -8,7 +8,7 @@ import dotenv from "dotenv";
 const appProfile = (process.env.APP_PROFILE ?? "fnf").toLowerCase();
 dotenv.config({ path: `.env.${appProfile}` });
 dotenv.config();
-console.log(JSON.stringify({ level: "info", service: "amberkitchen-backend", message: `config profile: ${appProfile}` }));
+console.log(JSON.stringify({ level: "info", service: "og-backend", message: `config profile: ${appProfile}` }));
 
 export const config = {
   appProfile,
@@ -65,7 +65,7 @@ export const config = {
     // e.g. https://pub-<hash>.r2.dev  or  https://cdn.yourdomain.com
     publicBaseUrl: (process.env.R2_PUBLIC_BASE_URL ?? "").replace(/\/+$/, "")
   },
-  mobilePaymentReturnUrl: process.env.MOBILE_PAYMENT_RETURN_URL ?? "amberkitchen://payment-callback",
+  mobilePaymentReturnUrl: process.env.MOBILE_PAYMENT_RETURN_URL ?? "ogapp://payment-callback",
   fcmServiceAccountJson: process.env.FCM_SERVICE_ACCOUNT_JSON ?? "{}",
   // Transactional email (OTP + invoices). Resend by default; an empty API key
   // falls back to dev mode (log + return the code, don't actually send).
@@ -80,7 +80,7 @@ export const config = {
     whatsappFrom: process.env.AZURE_WHATSAPP_FROM ?? "",
     storageConnectionString: process.env.AZURE_STORAGE_CONNECTION_STRING ?? "",
     storageAccountName: process.env.AZURE_STORAGE_ACCOUNT_NAME ?? "",
-    storageContainer: process.env.AZURE_STORAGE_CONTAINER ?? "amberkitchen-assets",
+    storageContainer: process.env.AZURE_STORAGE_CONTAINER ?? "ogapp-assets",
     computerVisionEndpoint: process.env.AZURE_COMPUTER_VISION_ENDPOINT ?? "",
     computerVisionKey: process.env.AZURE_COMPUTER_VISION_KEY ?? "",
     faceEndpoint: process.env.AZURE_FACE_ENDPOINT ?? "",

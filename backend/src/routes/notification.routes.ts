@@ -22,7 +22,7 @@ notificationRoutes.post("/device-token", async (req, res, next) => {
 
 notificationRoutes.post("/test", async (req, res, next) => {
   try {
-    res.json(await sendPushToUser(req.user!.id, "AmberKitchen", "Push notifications are configured."));
+    res.json(await sendPushToUser(req.user!.id, "OG", "Push notifications are configured."));
   } catch (error) {
     next(error);
   }

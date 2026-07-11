@@ -1,5 +1,5 @@
 -- ============================================================================
--- KitchenFab pilot data cleanup (OG + KREW share one DB: amberkitchen)
+-- KitchenFab pilot data cleanup (OG + KREW share one DB: ogapp)
 --
 --  1. Fix bad record: phone 9999000005 was shared by a driver (Deepak Yadav)
 --     AND a delivery_admin. Login resolves by phone only (most-recent wins),

@@ -5,7 +5,7 @@
 // it from EXPO_PUBLIC_GOOGLE_MAPS_ANDROID_KEY and write it into the Android
 // manifest at build time. Get the key from Google Cloud Console: enable
 // "Maps SDK for Android", create an API key, restrict it to package
-// com.amberkitchen.customer. This is the SDK *key* (free), NOT a Map ID — we
+// com.ogapp.customer. This is the SDK *key* (free), NOT a Map ID — we
 // deliberately avoid Map IDs so map loads stay in the free tier.
 //
 // iOS uses Apple Maps and needs no key.

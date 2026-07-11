@@ -26,9 +26,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const saveToken = useCallback(async (nextToken: string, nextRefreshToken?: string) => {
     setToken(nextToken);
-    await SecureStore.setItemAsync("amberkitchen.token", nextToken);
+    await SecureStore.setItemAsync("ogapp.krew.token", nextToken);
     if (nextRefreshToken) {
-      await SecureStore.setItemAsync("amberkitchen.refresh_token", nextRefreshToken);
+      await SecureStore.setItemAsync("ogapp.krew.refresh_token", nextRefreshToken);
     }
     // Register push token so backend can notify restaurant/driver of new orders.
     // Expo Go (SDK 53+) removed push support, so getExpoPushTokenAsync throws there —
@@ -70,21 +70,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const silentRefresh = useCallback(async (): Promise<string | null> => {
-    const stored = await SecureStore.getItemAsync("amberkitchen.refresh_token");
+    const stored = await SecureStore.getItemAsync("ogapp.krew.refresh_token");
     if (!stored) return null;
     try {
       const result = await api.refreshSession(stored);
       await Promise.all([
-        SecureStore.setItemAsync("amberkitchen.token", result.token),
-        SecureStore.setItemAsync("amberkitchen.refresh_token", result.refreshToken),
+        SecureStore.setItemAsync("ogapp.krew.token", result.token),
+        SecureStore.setItemAsync("ogapp.krew.refresh_token", result.refreshToken),
       ]);
       setToken(result.token);
       return result.token;
     } catch {
       setToken("");
       await Promise.all([
-        SecureStore.deleteItemAsync("amberkitchen.token"),
-        SecureStore.deleteItemAsync("amberkitchen.refresh_token"),
+        SecureStore.deleteItemAsync("ogapp.krew.token"),
+        SecureStore.deleteItemAsync("ogapp.krew.refresh_token"),
       ]);
       return null;
     }
@@ -94,8 +94,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken("");
     setRole("driver");
     await Promise.all([
-      SecureStore.deleteItemAsync("amberkitchen.token"),
-      SecureStore.deleteItemAsync("amberkitchen.refresh_token"),
+      SecureStore.deleteItemAsync("ogapp.krew.token"),
+      SecureStore.deleteItemAsync("ogapp.krew.refresh_token"),
     ]);
   }, []);
 
@@ -104,7 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [silentRefresh]);
 
   useEffect(() => {
-    SecureStore.getItemAsync("amberkitchen.token")
+    SecureStore.getItemAsync("ogapp.krew.token")
       .then(saved => {
         if (!saved) return;
         try {

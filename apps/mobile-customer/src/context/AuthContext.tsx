@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { api, UserProfile } from '../api';
 
-const TOKEN_KEY = 'amberkitchen.customer.token';
+const TOKEN_KEY = 'ogapp.customer.token';
 
 type AuthState = {
   token: string;

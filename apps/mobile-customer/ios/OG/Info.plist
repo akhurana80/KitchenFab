@@ -27,9 +27,9 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>amberkitchencustomer</string>
+          <string>ogcustomer</string>
           <string>ogkitchen</string>
-          <string>com.amberkitchen.customer</string>
+          <string>com.ogapp.customer</string>
         </array>
       </dict>
     </array>

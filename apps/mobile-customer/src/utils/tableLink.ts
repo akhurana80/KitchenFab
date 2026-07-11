@@ -1,5 +1,5 @@
 // Pending table context captured from a scanned table QR deep link
-// (amberkitchencustomer://table?restaurant_id=X&table=Y). The link handler
+// (ogcustomer://table?restaurant_id=X&table=Y). The link handler
 // stashes it here; RestaurantDetail uses it to preselect Instant Table mode
 // and QuickDineInTable consumes it to prefill the table number.
 

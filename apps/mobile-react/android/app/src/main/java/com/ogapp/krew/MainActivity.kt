@@ -1,4 +1,4 @@
-package com.amberkitchen.customer
+package com.ogapp.krew
 
 import android.os.Build
 import android.os.Bundle

@@ -27,8 +27,8 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>amberkitchen</string>
-          <string>com.amberkitchen.mobile</string>
+          <string>ogkrew</string>
+          <string>com.ogapp.krew</string>
         </array>
       </dict>
     </array>

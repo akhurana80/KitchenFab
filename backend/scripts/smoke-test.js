@@ -6,7 +6,7 @@ async function main() {
   assert(response.ok, `Expected /health to return 2xx, got ${response.status}`);
   const body = await response.json();
   assert.equal(body.ok, true);
-  assert.equal(body.service, "amberkitchen-backend");
+  assert.equal(body.service, "og-backend");
   console.log(`Smoke test passed for ${baseUrl}`);
 }
 
