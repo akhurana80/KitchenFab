@@ -99,6 +99,17 @@ const REPORTS: ReportDef[] = [
     ],
   },
   {
+    id: "refund-statement", label: "Refunds", endpoint: "refund-statement", period: "range",
+    note: "Every refund with its order context. Refunds credit the customer's OG wallet instantly; \"Original pay\" is the gateway the order was paid through.",
+    cols: [
+      { key: "created_at", label: "Date", w: 130 }, { key: "customer", label: "Customer", w: 140 },
+      { key: "restaurant", label: "Restaurant", w: 150 }, { key: "order_type", label: "Type", w: 84 },
+      { key: "provider", label: "Original pay", w: 100 }, { key: "credited_to", label: "Credited to", w: 100 },
+      M("Order total", "order_total_paise"), M("Refund", "amount_paise"),
+      { key: "status", label: "Status", w: 90 }, { key: "reason", label: "Reason", w: 180 },
+    ],
+  },
+  {
     id: "cash-reconciliation", label: "Cash Recon", endpoint: "cash-reconciliation", period: "range",
     note: "Cash collected by each driver on COD orders vs cash deposited. Variance = cash still with the driver.",
     cols: [
@@ -156,7 +167,9 @@ function summaryToRows(obj: Record<string, unknown>): Record<string, unknown>[] 
 
 // ─── Screen ──────────────────────────────────────────────────────────────────
 
-export function AdminReportsScreen() {
+// `embedded` skips the safe-area top inset when rendered inside the
+// Financials tab, which already pads for the notch.
+export function AdminReportsScreen({ embedded = false }: { embedded?: boolean }) {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
 
@@ -227,7 +240,7 @@ export function AdminReportsScreen() {
   const tableWidth = def.cols.reduce((s, c) => s + (c.w ?? 110), 0);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.root, { paddingTop: embedded ? 8 : insets.top + 8 }]}>
       <Text style={styles.title}>GST & Finance Reports</Text>
       <Text style={styles.subtitle}>Filing-ready registers. Figures are planning aids — confirm with your CA.</Text>
 

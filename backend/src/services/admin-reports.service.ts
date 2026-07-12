@@ -320,6 +320,39 @@ export async function cashReconciliation({ from, to }: Range) {
   });
 }
 
+// ── 9. Refund statement (per-refund audit trail) ────────────────────────────
+// Refunds resolve as instant OG-wallet credits (see payment.service.ts), so
+// every row here is money already returned to the customer. `provider` is the
+// original payment gateway; the credit itself lands in the customer's wallet.
+// Filtered by the refund's own date, not the order's.
+export async function refundStatement({ from, to }: Range) {
+  const r = await query<{
+    id: string; created_at: string; customer: string | null; phone: string | null;
+    restaurant: string | null; order_type: string | null; provider: string;
+    order_total_paise: number; amount_paise: number; status: string; reason: string | null;
+  }>(
+    `select rf.id, rf.created_at,
+            coalesce(c.name, nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), '')) as customer,
+            c.phone,
+            rt.name as restaurant,
+            o.order_type,
+            rf.provider,
+            o.total_paise as order_total_paise,
+            rf.amount_paise,
+            rf.status,
+            rf.reason
+     from refunds rf
+     join orders o on o.id = rf.order_id
+     left join users c on c.id = o.customer_id
+     left join restaurants rt on rt.id = o.restaurant_id
+     where (rf.created_at at time zone 'Asia/Kolkata')::date between $1::date and $2::date
+     order by rf.created_at
+     limit 5000`,
+    [from, to]
+  );
+  return r.rows.map(row => ({ ...row, credited_to: "OG wallet" }));
+}
+
 export async function recordCashDeposit(driverId: string, amountPaise: number, recordedBy: string, note?: string) {
   const r = await query(
     `insert into cash_deposits (driver_id, amount_paise, note, recorded_by)

@@ -40,7 +40,9 @@ function fmtValue(type: ChargeType, value: number): string {
 
 // ─── Screen ──────────────────────────────────────────────────────────────────
 
-export function AdminChargesScreen() {
+// `embedded` skips the safe-area top inset when rendered inside the
+// Financials tab, which already pads for the notch.
+export function AdminChargesScreen({ embedded = false }: { embedded?: boolean }) {
   const insets = useSafeAreaInsets();
   const { token } = useAuth();
 
@@ -150,7 +152,7 @@ export function AdminChargesScreen() {
   const statusColor = (s: string) => (s === "ACTIVE" ? colors.success : s === "FUTURE" ? colors.info : colors.muted);
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + 8 }]}>
+    <View style={[styles.root, { paddingTop: embedded ? 8 : insets.top + 8 }]}>
       <Text style={styles.title}>Charges Maintenance</Text>
       <Text style={styles.subtitle}>Per-restaurant GST, packaging, delivery & platform fees with effective dates.</Text>
 

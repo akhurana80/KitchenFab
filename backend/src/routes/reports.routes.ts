@@ -3,8 +3,8 @@ import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import {
   cashReconciliation, financialSummary, gstOutputReport, nineFiveRegister,
-  orderStatement, recordCashDeposit, restaurantInvoicesReport, settlementRegister,
-  tdsReport, toCsv,
+  orderStatement, recordCashDeposit, refundStatement, restaurantInvoicesReport,
+  settlementRegister, tdsReport, toCsv,
 } from "../services/admin-reports.service";
 import { todayIST } from "../services/restaurant-finance.service";
 
@@ -180,6 +180,28 @@ reportsRoutes.get("/cash-reconciliation", async (req, res, next) => {
       { key: "cashCollectedPaise", label: "Cash collected (Rs.)", money: true },
       { key: "depositedPaise", label: "Deposited (Rs.)", money: true },
       { key: "variancePaise", label: "Variance (Rs.)", money: true },
+    ]), { range, rows });
+  } catch (e) { next(e); }
+});
+
+// 9. Refund statement (instant OG-wallet credit refunds)
+reportsRoutes.get("/refund-statement", async (req, res, next) => {
+  try {
+    const range = parseRange(req.query as Record<string, unknown>);
+    const rows = await refundStatement(range);
+    send(res, req.query.format, `refund-statement-${range.from}-to-${range.to}`, toCsv(rows as unknown as Record<string, unknown>[], [
+      { key: "id", label: "Refund ID" },
+      { key: "created_at", label: "Date" },
+      { key: "customer", label: "Customer" },
+      { key: "phone", label: "Phone" },
+      { key: "restaurant", label: "Restaurant" },
+      { key: "order_type", label: "Order type" },
+      { key: "provider", label: "Original payment" },
+      { key: "credited_to", label: "Credited to" },
+      { key: "order_total_paise", label: "Order total (Rs.)", money: true },
+      { key: "amount_paise", label: "Refund (Rs.)", money: true },
+      { key: "status", label: "Status" },
+      { key: "reason", label: "Reason" },
     ]), { range, rows });
   } catch (e) { next(e); }
 });
