@@ -6,6 +6,17 @@ import { query } from "../db";
 
 export type PaymentProvider = "paytm" | "phonepe" | "razorpay";
 
+// A provider is in "sandbox" mode when no real merchant credentials are
+// configured. In that state, createPayment() returns simulated: true instead
+// of a live redirect URL, and /:transactionId/simulate lets a tester resolve
+// the payment (success/failure) without any third-party account — the exact
+// same recordPaymentCallback() path a real webhook would hit later.
+export function isSandboxProvider(provider: PaymentProvider): boolean {
+  if (provider === "paytm") return !config.paytm.mid || !config.paytm.merchantKey;
+  if (provider === "phonepe") return !config.phonePe.merchantId || !config.phonePe.saltKey;
+  return !config.razorpay.keyId || !config.razorpay.keySecret;
+}
+
 export async function createPayment(provider: PaymentProvider, orderId: string, amountPaise: number) {
   const transactionId = uuid();
 
@@ -15,14 +26,13 @@ export async function createPayment(provider: PaymentProvider, orderId: string, 
     [transactionId, orderId, provider, amountPaise]
   );
 
-  if (provider === "phonepe") {
-    return createPhonePePayment(transactionId, orderId, amountPaise);
-  }
-  if (provider === "razorpay") {
-    return createRazorpayPayment(transactionId, orderId, amountPaise);
-  }
+  const result = provider === "phonepe"
+    ? await createPhonePePayment(transactionId, orderId, amountPaise)
+    : provider === "razorpay"
+      ? await createRazorpayPayment(transactionId, orderId, amountPaise)
+      : await createPaytmPayment(transactionId, orderId, amountPaise);
 
-  return createPaytmPayment(transactionId, orderId, amountPaise);
+  return { ...result, simulated: isSandboxProvider(provider) };
 }
 
 function appendQuery(url: string, params: Record<string, string>) {

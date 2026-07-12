@@ -16,6 +16,7 @@ import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
 import { SavedAddressesModal } from '../../components/SavedAddressesModal';
+import { PaymentSimulatorModal } from '../../components/PaymentSimulatorModal';
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
@@ -48,6 +49,16 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { profile } = useAuth();
   const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
   const resumePollRef = useRef<(() => void) | null>(null);
+  // Sandbox payment simulator (no live gateway credentials configured) — lets
+  // the payment UX/flow be validated with zero third-party registration.
+  const [simulator, setSimulator] = useState<{ transactionId: string; provider: 'razorpay' | 'paytm' | 'phonepe'; amountPaise: number } | null>(null);
+  const simulatorResolveRef = useRef<((outcome: 'success' | 'failure') => void) | null>(null);
+  function showSimulator(params: { transactionId: string; provider: 'razorpay' | 'paytm' | 'phonepe'; amountPaise: number }) {
+    return new Promise<'success' | 'failure'>(resolve => {
+      simulatorResolveRef.current = resolve;
+      setSimulator(params);
+    });
+  }
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -208,38 +219,51 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       if (!isPickup && !isDineIn && !isQuickDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop' && paymentMethod !== 'coc') {
         try {
           const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
-          const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
-          if (url) {
-            // Store poll so AppState 'active' listener can restart it when user returns
-            const startPoll = () => {
-              showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
-              let attempts = 0;
-              const maxAttempts = 10;
-              const poll = async (): Promise<void> => {
-                if (attempts >= maxAttempts) {
-                  showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
-                  return;
-                }
-                attempts++;
-                try {
-                  const ps = await api.paymentStatus(order.id);
-                  if (ps.state === 'paid') {
-                    showToast({ message: 'Payment successful!', type: 'success' });
-                    return;
-                  } else if (ps.state === 'failed') {
-                    showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+          if (payment.simulated && payment.transactionId) {
+            // No live gateway credentials configured — resolve via the in-app
+            // sandbox simulator instead of a real checkout redirect.
+            const outcome = await showSimulator({
+              transactionId: payment.transactionId,
+              provider: paymentMethod as 'razorpay' | 'paytm' | 'phonepe',
+              amountPaise: order.totalPaise,
+            });
+            showToast(outcome === 'success'
+              ? { message: 'Payment successful! (sandbox)', type: 'success' }
+              : { message: 'Payment failed (sandbox). Your order is placed — pay on delivery.', type: 'info' });
+          } else {
+            const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
+            if (url) {
+              // Store poll so AppState 'active' listener can restart it when user returns
+              const startPoll = () => {
+                showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
+                let attempts = 0;
+                const maxAttempts = 10;
+                const poll = async (): Promise<void> => {
+                  if (attempts >= maxAttempts) {
+                    showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
                     return;
                   }
-                } catch { /* ignore, keep polling */ }
-                await new Promise<void>(resolve => setTimeout(resolve, 3000));
-                return poll();
+                  attempts++;
+                  try {
+                    const ps = await api.paymentStatus(order.id);
+                    if (ps.state === 'success') {
+                      showToast({ message: 'Payment successful!', type: 'success' });
+                      return;
+                    } else if (ps.state === 'failure') {
+                      showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+                      return;
+                    }
+                  } catch { /* ignore, keep polling */ }
+                  await new Promise<void>(resolve => setTimeout(resolve, 3000));
+                  return poll();
+                };
+                poll().catch(() => {});
               };
-              poll().catch(() => {});
-            };
-            resumePollRef.current = startPoll;
-            await Linking.openURL(url).catch(() => {});
-          } else {
-            showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+              resumePollRef.current = startPoll;
+              await Linking.openURL(url).catch(() => {});
+            } else {
+              showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+            }
           }
         } catch {
           showToast({ message: 'Payment link unavailable. Your order is placed — pay on delivery.', type: 'info' });
@@ -726,6 +750,21 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         onClose={() => setSavedAddressesVisible(false)}
         onSelect={(picked) => setAddress(picked)}
       />
+
+      {/* Sandbox payment simulator — shown only when the gateway has no live credentials */}
+      {simulator && (
+        <PaymentSimulatorModal
+          visible={!!simulator}
+          provider={simulator.provider}
+          amountPaise={simulator.amountPaise}
+          transactionId={simulator.transactionId}
+          onDone={(outcome) => {
+            simulatorResolveRef.current?.(outcome);
+            simulatorResolveRef.current = null;
+            setSimulator(null);
+          }}
+        />
+      )}
 
       {/* Order confirmation overlay */}
       <Modal visible={!!confirmation} transparent animationType="fade">

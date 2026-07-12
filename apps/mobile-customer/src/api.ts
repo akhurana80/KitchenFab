@@ -203,6 +203,10 @@ class ApiClient {
   paymentStatus(orderId: string) {
     return this.get<PaymentStatus>(`/api/v1/payments/orders/${orderId}/status`);
   }
+  /** Resolve a sandbox (no live gateway credentials) payment for UX testing. */
+  simulatePayment(transactionId: string, outcome: 'success' | 'failure') {
+    return this.post<{ ok: boolean; status: string }>(`/api/v1/payments/${transactionId}/simulate`, { outcome });
+  }
   requestRefund(orderId: string, reason: string) {
     return this.post<{ id: string }>('/api/v1/payments/refunds', { orderId, reason });
   }
@@ -426,6 +430,8 @@ export type PaymentStart = {
   intentUrl?: string;
   transactionId?: string;
   note?: string;
+  /** True when no live gateway credentials are configured — resolve via simulatePayment(). */
+  simulated?: boolean;
 };
 
 export type PaymentStatus = {

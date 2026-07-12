@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from "../auth";
 import {
   createPayment,
   createRefund,
+  isSandboxProvider,
   PaymentProvider,
   recordPaymentCallback,
   verifyPaytmWebhook,
@@ -132,6 +133,41 @@ paymentRoutes.get("/orders/:orderId/status", requireAuth, async (req, res, next)
       payment: latestPayment,
       refunds: refunds.rows
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Zero-registration payment-flow testing: when a provider has no live
+// credentials configured, createPayment() marks the payment `simulated`.
+// This route lets the tester resolve it (success/failure) exactly like a
+// real gateway webhook would, without any Razorpay/Paytm/PhonePe account.
+paymentRoutes.post("/:transactionId/simulate", requireAuth, async (req, res, next) => {
+  try {
+    const transactionId = routeParam(req.params.transactionId);
+    const body = z.object({ outcome: z.enum(["success", "failure"]) }).parse(req.body);
+
+    const row = await query<{ id: string; provider: PaymentProvider; customer_id: string }>(
+      `select p.id, p.provider, o.customer_id
+       from payments p
+       join orders o on o.id = p.order_id
+       where p.id = $1`,
+      [transactionId]
+    );
+    const payment = row.rows[0];
+    if (!payment) {
+      return res.status(404).json({ error: "Payment not found" });
+    }
+    if (payment.customer_id !== req.user!.id && !["admin", "super_admin"].includes(req.user!.role)) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    if (!isSandboxProvider(payment.provider)) {
+      return res.status(400).json({ error: "This payment is on a live gateway — simulation is only available in sandbox mode" });
+    }
+
+    const status = body.outcome === "success" ? "success" : "failed";
+    await recordPaymentCallback(payment.provider, transactionId, status, { simulated: true, outcome: body.outcome });
+    res.json({ ok: true, status: body.outcome });
   } catch (error) {
     next(error);
   }
