@@ -831,24 +831,18 @@ orderRoutes.post("/:id/cancel", requireRole("customer", "restaurant", "admin", "
         [req.params.id, req.user!.id, body.reason]
       );
 
-      const paidPayment = await client.query<{ id: string; provider: string; amount_paise: number }>(
-        `select id, provider, amount_paise
-         from payments
-         where order_id = $1
-           and lower(status) in ('paid', 'success', 'txn_success', 'payment_success', 'completed', 'captured')
-         order by created_at desc
-         limit 1`,
-        [req.params.id]
-      );
-
-      if (paidPayment.rows[0]) {
-        await createRefundForPaidOrder(routeParam(req.params.id), body.reason);
-      }
-
       return { statusCode: 200, body: updated.rows[0] };
     });
 
     if (result.statusCode === 200) {
+      // Refund AFTER the cancel transaction commits — createRefund uses its own
+      // pool connections, and its refunds insert takes an FK share-lock on the
+      // orders row the transaction just updated. Calling it inside the
+      // transaction deadlocks the pool (tx waits on refund in JS, refund waits
+      // on tx in Postgres) and wedged the whole backend. Post-commit is also
+      // correct: no wallet credit for a cancel that rolled back, and a failed
+      // refund never un-cancels the order (it logs refund_skipped for admin).
+      await createRefundForPaidOrder(routeParam(req.params.id), body.reason);
       emitOrderUpdate(routeParam(req.params.id), result.body);
       const cancelledBy = result.body.cancelled_by;
       const customerId = result.body.customer_id;
