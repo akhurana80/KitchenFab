@@ -33,6 +33,18 @@ function computeLineKey(menuItemId: string, modifiers?: CartModifier[]) {
 
 export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
 
+// Date-effective per-restaurant charges (admin-configured), delivered on the
+// menu payload so checkout display matches server pricing. null = unknown →
+// checkout falls back to the platform default constants.
+export type RestaurantCharges = {
+  gstFoodPercent: number;
+  gstServicesPercent: number;
+  deliveryFeePaise: number;
+  freeDeliveryAbovePaise: number | null;
+  platformFeePaise: number;
+  platformMinPaise: number | null;
+};
+
 // Which order types the currently-browsed restaurant offers. null = unknown
 // (e.g. cart restored from storage before visiting a restaurant) → treat all as
 // available and let the backend enforce.
@@ -51,6 +63,8 @@ type CartState = {
   setRestaurantSupports: (support: OrderTypeAvailability | null) => void;
   packagingPaise: number;
   setPackagingPaise: (paise: number) => void;
+  charges: RestaurantCharges | null;
+  setCharges: (charges: RestaurantCharges | null) => void;
   addItem: (item: Omit<CartLine, 'quantity' | 'lineKey'>) => void;
   addCustomLine: (line: Omit<CartLine, 'quantity' | 'lineKey'> & { modifiers?: CartModifier[] }) => void;
   removeItem: (key: string) => void;
@@ -68,6 +82,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [orderMode, setOrderMode] = useState<OrderMode>('delivery');
   const [restaurantSupports, setRestaurantSupports] = useState<OrderTypeAvailability | null>(null);
   const [packagingPaise, setPackagingPaise] = useState(0);
+  const [charges, setCharges] = useState<RestaurantCharges | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Always-current ref so addItem never has a stale closure
@@ -153,6 +168,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       orderMode, setOrderMode,
       restaurantSupports, setRestaurantSupports,
       packagingPaise, setPackagingPaise,
+      charges, setCharges,
       addItem, addCustomLine, removeItem, getQty,
       applyCouponCode, clearCouponCode, clear,
     }}>

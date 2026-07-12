@@ -319,6 +319,12 @@ export type MenuItem = OrderTypeSupport & {
   is_veg?: boolean;
   is_pure_veg?: boolean;
   packaging_charge_paise?: number;
+  effective_gst_food_percent?: number;
+  effective_gst_services_percent?: number;
+  effective_delivery_fee_paise?: number;
+  effective_free_delivery_above_paise?: number | null;
+  effective_platform_fee_paise?: number;
+  effective_platform_min_paise?: number | null;
   restaurant_is_active?: boolean;
   restaurant_legal_name?: string | null;
   restaurant_gst_number?: string | null;

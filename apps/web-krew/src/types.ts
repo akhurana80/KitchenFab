@@ -30,6 +30,37 @@ export type OrderSummary = {
   history: Array<{ status: string; note: string | null; created_at: string }>;
 };
 
+export type ChargeType = 'gst_food' | 'gst_services' | 'packaging' | 'delivery_fee' | 'platform_fee';
+
+export type ResolvedCharges = {
+  gstFoodPercent: number;
+  gstServicesPercent: number;
+  packagingPaise: number;
+  deliveryFeePaise: number;
+  deliveryFreeAbovePaise: number | null;
+  platformFeePaise: number;
+  platformMinPaise: number | null;
+};
+
+export type ChargeConfigRow = {
+  id: string;
+  charge_type: ChargeType;
+  value_numeric: string;
+  threshold_paise: number | null;
+  effective_from: string;
+  effective_to: string | null;
+  created_at: string;
+  created_by_name?: string | null;
+  created_by_phone?: string | null;
+};
+
+export type AdminChargesResponse = {
+  restaurant: { id: string; name: string };
+  effective: ResolvedCharges;
+  configs: ChargeConfigRow[];
+  defaults: ResolvedCharges;
+};
+
 export type PayoutCycle = {
   cycleStart: string;
   cycleEnd: string;

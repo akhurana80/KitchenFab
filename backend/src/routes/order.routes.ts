@@ -8,6 +8,7 @@ import { query, transaction } from "../db";
 import { emitOrderUpdate } from "../realtime";
 import { sendPushToUser } from "../services/push.service";
 import { sendInvoiceEmail } from "../services/invoice.service";
+import { resolveCharges, DEFAULT_CHARGES, ResolvedCharges } from "../services/charge-config.service";
 
 export const orderRoutes = Router();
 
@@ -70,18 +71,23 @@ function itemUnitPricePaise(item: OrderItemInput) {
 const PICKUP_DEPOSIT_RATE = 0.25;
 const pickupDeposit = (totalPaise: number) => Math.round(totalPaise * PICKUP_DEPOSIT_RATE);
 
-async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery", extras: { packagingPaise?: number; tipPaise?: number } = {}): Promise<PricingBreakdown | { error: string }> {
+async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery", extras: { packagingPaise?: number; tipPaise?: number; charges?: ResolvedCharges } = {}): Promise<PricingBreakdown | { error: string }> {
+  // Per-restaurant, date-effective charges (admin Charges screen). DEFAULT_CHARGES
+  // mirrors the historical hardcoded pricing for callers that don't resolve.
+  const charges = extras.charges ?? DEFAULT_CHARGES;
   const packagingPaise = Math.max(0, extras.packagingPaise ?? 0);
   const tipPaise = Math.max(0, extras.tipPaise ?? 0);
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
-  const platformFeePaise = subtotalPaise >= 19900 ? 900 : 0;
-  const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in" || orderType === "quick_dine_in") ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
-  // GST bifurcation (verified against Zomato bills): 5% on the restaurant's
-  // supply (items + packaging — composite supply, remitted by the platform
-  // under Section 9(5)); 18% on the platform's own services (platform fee +
-  // delivery fee). Tips are a pass-through to the rider — no GST.
-  const gstFoodPaise = Math.round((subtotalPaise + packagingPaise) * 0.05);
-  const gstServicesPaise = Math.round((platformFeePaise + deliveryFeePaise) * 0.18);
+  const platformFeePaise = (charges.platformMinPaise == null || subtotalPaise >= charges.platformMinPaise) ? charges.platformFeePaise : 0;
+  const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in" || orderType === "quick_dine_in")
+    ? 0
+    : (charges.deliveryFreeAbovePaise != null && subtotalPaise >= charges.deliveryFreeAbovePaise ? 0 : charges.deliveryFeePaise);
+  // GST bifurcation (verified against Zomato bills): gst_food % on the
+  // restaurant's supply (items + packaging — composite supply, remitted by the
+  // platform under Section 9(5)); gst_services % on the platform's own services
+  // (platform fee + delivery fee). Tips are a pass-through to the rider — no GST.
+  const gstFoodPaise = Math.round((subtotalPaise + packagingPaise) * charges.gstFoodPercent / 100);
+  const gstServicesPaise = Math.round((platformFeePaise + deliveryFeePaise) * charges.gstServicesPercent / 100);
   const taxPaise = gstFoodPaise + gstServicesPaise;
   const normalizedCoupon = couponCode?.trim().toUpperCase() || null;
   let discountPaise = 0;
@@ -286,9 +292,11 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
     if (!capability.rows[0].is_active) {
       return res.status(409).json({ error: "This restaurant is currently closed to receive orders" });
     }
+    // Date-effective per-restaurant charges (admin Charges screen).
     // Packaging applies to delivery/pickup; rider tip only to delivery.
+    const charges = await resolveCharges(body.restaurantId);
     const packagingPaise = (body.orderType === "delivery" || body.orderType === "pickup")
-      ? Number(capability.rows[0].packaging_charge_paise ?? 0) : 0;
+      ? charges.packagingPaise : 0;
     const tipPaise = body.orderType === "delivery" ? (body.tipPaise ?? 0) : 0;
     if (!capability.rows[0].supported) {
       return res.status(400).json({ error: "This restaurant does not offer this order type" });
@@ -321,7 +329,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
         return { statusCode: 400, body: { error: repriced.error } };
       }
       const orderItems = repriced.items;
-      const pricing = await priceOrder(client, orderItems, body.couponCode, body.orderType, { packagingPaise, tipPaise });
+      const pricing = await priceOrder(client, orderItems, body.couponCode, body.orderType, { packagingPaise, tipPaise, charges });
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -616,8 +624,9 @@ orderRoutes.post("/:id/reorder", requireRole("customer", "admin", "super_admin")
         : []
     }));
 
+    const reorderCharges = await resolveCharges(source.restaurant_id);
     const created = await transaction(async client => {
-      const pricing = await priceOrder(client, orderItems);
+      const pricing = await priceOrder(client, orderItems, undefined, "delivery", { charges: reorderCharges });
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -677,7 +686,7 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
     }).parse(req.body);
 
     const result = await transaction(async client => {
-      const current = await client.query<{ id: string; customer_id: string; status: string; delivery_address: string; delivery_lat: string; delivery_lng: string }>(
+      const current = await client.query<{ id: string; customer_id: string; restaurant_id: string; status: string; delivery_address: string; delivery_lat: string; delivery_lng: string }>(
         "select * from orders where id = $1 for update",
         [orderId]
       );
@@ -693,7 +702,9 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
         return { statusCode: 409, body: { error: "Order can only be edited before restaurant confirmation" } };
       }
 
-      const pricing = body.items ? await priceOrder(client, body.items, body.couponCode, "delivery") : null;
+      const pricing = body.items
+        ? await priceOrder(client, body.items, body.couponCode, "delivery", { charges: await resolveCharges(order.restaurant_id) })
+        : null;
       if (pricing && "error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -1279,7 +1290,7 @@ orderRoutes.post("/:id/select-food", requireRole("customer"), async (req, res, n
         return { statusCode: 409, body: { error: "Food can only be selected after table is confirmed and before deposit is paid" } };
       }
 
-      const pricing = await priceOrder(client, body.items, undefined, "dine_in");
+      const pricing = await priceOrder(client, body.items, undefined, "dine_in", { charges: await resolveCharges(order.restaurant_id) });
       if ("error" in pricing) return { statusCode: 400, body: { error: pricing.error } };
 
       await client.query("delete from order_items where order_id = $1", [order.id]);
