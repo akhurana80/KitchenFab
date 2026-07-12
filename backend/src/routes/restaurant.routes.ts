@@ -12,6 +12,7 @@ import {
   getFinanceConfig, getPayoutCycles, getCycleOrders, getMonthlyInvoices,
   getMonthlyInvoice, renderInvoiceHtml, renderCycleCsv, weekStart, FinanceConfig,
 } from "../services/restaurant-finance.service";
+import { resolveCharges } from "../services/charge-config.service";
 
 export const restaurantRoutes = Router();
 
@@ -255,7 +256,20 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
        ORDER  BY mi.created_at ASC, mi.id ASC`,
       [req.params.restaurantId]
     );
-    res.json(await attachCustomization(result.rows as Array<{ id: string }>));
+    // Date-effective per-restaurant charges (admin Charges screen) ride on
+    // every row so OG's checkout display matches server-side pricing exactly.
+    const charges = await resolveCharges(String(req.params.restaurantId));
+    const rows = (await attachCustomization(result.rows as Array<{ id: string }>)).map(r => ({
+      ...r,
+      packaging_charge_paise: charges.packagingPaise,
+      effective_gst_food_percent: charges.gstFoodPercent,
+      effective_gst_services_percent: charges.gstServicesPercent,
+      effective_delivery_fee_paise: charges.deliveryFeePaise,
+      effective_free_delivery_above_paise: charges.deliveryFreeAbovePaise,
+      effective_platform_fee_paise: charges.platformFeePaise,
+      effective_platform_min_paise: charges.platformMinPaise,
+    }));
+    res.json(rows);
   } catch (error) {
     next(error);
   }

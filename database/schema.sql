@@ -551,3 +551,22 @@ create table if not exists device_tokens (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Per-restaurant date-ranged charge configuration (admin Charges screen).
+-- gst_food/gst_services: value_numeric = percent; packaging: paise;
+-- delivery_fee/platform_fee: paise with threshold_paise (free-above / min-order).
+create table if not exists restaurant_charge_configs (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references restaurants(id) on delete cascade,
+  charge_type text not null check (charge_type in ('gst_food','gst_services','packaging','delivery_fee','platform_fee')),
+  value_numeric numeric(12,2) not null check (value_numeric >= 0),
+  threshold_paise integer check (threshold_paise is null or threshold_paise >= 0),
+  effective_from date not null default current_date,
+  effective_to date,
+  created_by uuid references users(id),
+  created_at timestamptz not null default now(),
+  check (effective_to is null or effective_to >= effective_from)
+);
+
+create index if not exists charge_configs_lookup_idx
+  on restaurant_charge_configs (restaurant_id, charge_type, effective_from desc);

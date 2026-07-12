@@ -6,6 +6,7 @@ import { AdminUsersScreen } from "../screens/admin/UsersScreen";
 import { AdminOrdersScreen } from "../screens/admin/OrdersScreen";
 import { AdminRestaurantsScreen } from "../screens/admin/RestaurantsScreen";
 import { AdminReportsScreen } from "../screens/admin/ReportsScreen";
+import { AdminChargesScreen } from "../screens/admin/ChargesScreen";
 import { AdminProfileScreen } from "../screens/admin/ProfileScreen";
 
 const Tab = createBottomTabNavigator<AdminTabParamList>();
@@ -18,6 +19,7 @@ export function AdminNavigator() {
       <Tab.Screen name="AdminOrders" component={AdminOrdersScreen} options={{ title: "Orders" }} />
       <Tab.Screen name="AdminRestaurants" component={AdminRestaurantsScreen} options={{ title: "Restaurants" }} />
       <Tab.Screen name="AdminReports" component={AdminReportsScreen} options={{ title: "Reports" }} />
+      <Tab.Screen name="AdminCharges" component={AdminChargesScreen} options={{ title: "Charges" }} />
       <Tab.Screen name="AdminProfile" component={AdminProfileScreen} options={{ title: "Profile" }} />
     </Tab.Navigator>
   );

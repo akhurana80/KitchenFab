@@ -45,7 +45,7 @@ const DINEIN_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' &&
 const QUICKDINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
-  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports, packagingPaise } = useCart();
+  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports, packagingPaise, charges } = useCart();
   const { profile } = useAuth();
   const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
   const resumePollRef = useRef<(() => void) | null>(null);
@@ -111,11 +111,20 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
   const packagingCharge = (isPickup || (!isDineIn && !isQuickDineIn)) && totalPaise > 0 ? packagingPaise : 0;
   const tipCharge = (!isPickup && !isDineIn && !isQuickDineIn) ? tipPaise : 0;
-  const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
-  const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
-  // Mirrors the server's GST bifurcation: 5% on items + packaging (restaurant
-  // supply), 18% on platform + delivery fees (platform services). Tip untaxed.
-  const taxPaise = Math.round((totalPaise + packagingCharge) * 0.05) + Math.round((platformFee + deliveryFee) * 0.18);
+  // Admin-configured per-restaurant charges (from the menu payload); the
+  // platform constants remain the fallback when the cart predates them.
+  const deliveryFeeRate = charges?.deliveryFeePaise ?? DELIVERY_FEE;
+  const freeDeliveryAbove = charges ? charges.freeDeliveryAbovePaise : FREE_DELIVERY_THRESHOLD;
+  const platformFeeRate = charges?.platformFeePaise ?? PLATFORM_FEE;
+  const platformMin = charges ? charges.platformMinPaise : PLATFORM_FEE_THRESHOLD;
+  const gstFoodPct = charges?.gstFoodPercent ?? 5;
+  const gstServicesPct = charges?.gstServicesPercent ?? 18;
+  const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0
+    : (totalPaise > 0 ? ((freeDeliveryAbove != null && totalPaise >= freeDeliveryAbove) ? 0 : deliveryFeeRate) : 0);
+  const platformFee = (platformMin == null || totalPaise >= platformMin) ? platformFeeRate : 0;
+  // Mirrors the server's GST bifurcation: gst_food % on items + packaging
+  // (restaurant supply), gst_services % on platform + delivery fees. Tip untaxed.
+  const taxPaise = Math.round((totalPaise + packagingCharge) * gstFoodPct / 100) + Math.round((platformFee + deliveryFee) * gstServicesPct / 100);
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee + packagingCharge + tipCharge;
   // Dine-in: 50% deposit. Pickup: 25% deposit now, remaining 75% at the counter.
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(grandTotal * 0.25) : 0;

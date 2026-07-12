@@ -1,6 +1,7 @@
 import { config } from './config';
 import type {
-  AdminDashboard, DriverOnboardingApplication, DriverOrder,
+  AdminChargesResponse, AdminDashboard, ChargeConfigRow, ChargeType,
+  DriverOnboardingApplication, DriverOrder,
   OrderSummary, PaymentProvider, PayoutCycle, Restaurant, RestaurantInvoice, RestaurantOrder,
   MenuItem, Role, WalletSummary,
 } from './types';
@@ -201,6 +202,18 @@ export class ApiClient {
   }
   updateRestaurantApproval(token: string, id: string, status: 'approved' | 'rejected' | 'pending', rejectionReason?: string) {
     return this.patch(`/api/v1/admin/restaurants/${id}/approval`, { status, rejectionReason }, { token });
+  }
+  adminCharges(token: string, restaurantId: string) {
+    return this.get<AdminChargesResponse>(`/api/v1/admin/charges/${restaurantId}`, { token });
+  }
+  adminAddChargeConfig(token: string, input: {
+    restaurantId: string; chargeType: ChargeType; value: number;
+    thresholdPaise?: number | null; effectiveFrom: string; effectiveTo?: string | null;
+  }) {
+    return this.post<ChargeConfigRow>('/api/v1/admin/charges', input, { token });
+  }
+  adminDeleteChargeConfig(token: string, id: string) {
+    return this.del<{ deleted: boolean }>(`/api/v1/admin/charges/${id}`, { token });
   }
   offboardRestaurant(token: string, id: string) { return this.patch(`/api/v1/admin/restaurants/${id}/offboard`, {}, { token }); }
   adminAllOrders(token: string, opts: { page?: number; limit?: number; search?: string; status?: string; orderType?: string } = {}) {

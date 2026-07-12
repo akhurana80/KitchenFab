@@ -1,8 +1,11 @@
 import { Platform } from "react-native";
 import { config } from "./config";
 import {
+  AdminChargesResponse,
   AdminDashboard,
   AuthSession,
+  ChargeConfigRow,
+  ChargeType,
   DriverOnboardingApplication,
   DriverOrder,
   OrderSummary,
@@ -473,6 +476,22 @@ export class ApiClient {
     });
     if (!r.ok) throw new Error(`CSV export failed (${r.status})`);
     return r.text();
+  }
+
+  /** Charges maintenance (per-restaurant, date-effective). */
+  async adminCharges(token: string, restaurantId: string) {
+    return this.get<AdminChargesResponse>(`/api/v1/admin/charges/${restaurantId}`, { token });
+  }
+
+  async adminAddChargeConfig(token: string, input: {
+    restaurantId: string; chargeType: ChargeType; value: number;
+    thresholdPaise?: number | null; effectiveFrom: string; effectiveTo?: string | null;
+  }) {
+    return this.post<ChargeConfigRow>("/api/v1/admin/charges", input, { token });
+  }
+
+  async adminDeleteChargeConfig(token: string, id: string) {
+    return this.del<{ deleted: boolean }>(`/api/v1/admin/charges/${id}`, { token });
   }
 
   async adminRestaurants(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {

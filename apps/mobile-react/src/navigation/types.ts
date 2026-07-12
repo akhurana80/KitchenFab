@@ -33,6 +33,7 @@ export type AdminTabParamList = {
   AdminOrders: { initialFilter?: string };
   AdminRestaurants: undefined;
   AdminReports: undefined;
+  AdminCharges: undefined;
   AdminProfile: undefined;
 };
 
