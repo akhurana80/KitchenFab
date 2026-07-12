@@ -2,7 +2,7 @@ import { config } from './config';
 import type {
   AdminChargesResponse, AdminDashboard, ChargeConfigRow, ChargeType,
   DriverOnboardingApplication, DriverOrder,
-  OrderSummary, PaymentProvider, PayoutCycle, Restaurant, RestaurantInvoice, RestaurantOrder,
+  OrderSummary, PaymentProvider, PayoutCycle, Refund, Restaurant, RestaurantInvoice, RestaurantOrder,
   MenuItem, Role, WalletSummary,
 } from './types';
 
@@ -247,6 +247,9 @@ export class ApiClient {
   }
   paymentReports(token: string) {
     return this.get<Array<{ provider: string; status: string; transactions: number; amount_paise: number }>>('/api/v1/admin/payment-reports', { token });
+  }
+  refunds(token: string) {
+    return this.get<Refund[]>('/api/v1/payments/refunds', { token });
   }
 
   // ── Admin GST & finance reports ──

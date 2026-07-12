@@ -3,6 +3,7 @@ import crypto from "crypto";
 import { v4 as uuid } from "uuid";
 import { config } from "../config";
 import { query } from "../db";
+import { sendPushToUser } from "./push.service";
 
 export type PaymentProvider = "paytm" | "phonepe" | "razorpay";
 
@@ -186,18 +187,51 @@ export function verifyPhonePeWebhook(rawBody: Buffer | undefined, checksum: stri
   return expected === checksum;
 }
 
+// Best refund system for this stage: instant IN-APP WALLET credit, not a
+// gateway (Razorpay/Paytm/PhonePe) refund-to-source. Reasons:
+//  - Zero dependency on live gateway credentials/KYC — works identically in
+//    sandbox and production, unlike a real refund API call.
+//  - Instant for the customer (no 5-7 business day bank/UPI refund wait).
+//  - Matches how Zomato/Swiggy resolve most cancellations ("wallet money"),
+//    and keeps the balance available for their next order.
+// A "refund to original payment method" option can be layered on later, once
+// live gateway credentials exist, for customers who specifically want money
+// back on their card/UPI instead of app credit — it would call the real
+// Razorpay/Paytm/PhonePe refund APIs and track completion via their webhooks,
+// the same pattern createPayment()/the payment webhooks already use.
+async function creditWalletForRefund(userId: string, orderId: string, amountPaise: number) {
+  await query(`insert into wallet_accounts (user_id) values ($1) on conflict (user_id) do nothing`, [userId]);
+  await query(
+    `update wallet_accounts set balance_paise = balance_paise + $2, updated_at = now() where user_id = $1`,
+    [userId, amountPaise]
+  );
+  await query(
+    `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
+     values ($1, 'refund', $2, 'refund', $3, 'posted')`,
+    [userId, amountPaise, orderId]
+  );
+  sendPushToUser(
+    userId,
+    "Refund credited",
+    `₹${Math.round(amountPaise / 100)} has been added to your OG wallet.`,
+    { orderId, type: "refund_credited" }
+  ).catch(() => {});
+}
+
 export async function createRefund(orderId: string, reason: string, amountPaise?: number) {
-  const payment = await query<{ id: string; provider: string; amount_paise: number }>(
-    `select id, provider, amount_paise
-     from payments
-     where order_id = $1
-     order by created_at desc
+  const payment = await query<{ id: string; provider: string; amount_paise: number; customer_id: string }>(
+    `select p.id, p.provider, p.amount_paise, o.customer_id
+     from payments p
+     join orders o on o.id = p.order_id
+     where p.order_id = $1
+       and lower(p.status) in ('paid', 'success', 'txn_success', 'payment_success', 'completed', 'captured')
+     order by p.created_at desc
      limit 1`,
     [orderId]
   );
 
   if (!payment.rows[0]) {
-    throw new Error("No payment found for this order");
+    throw new Error("No completed payment found for this order");
   }
 
   const previousRefunds = await query<{ refunded_paise: string }>(
@@ -220,9 +254,15 @@ export async function createRefund(orderId: string, reason: string, amountPaise?
     [orderId, payment.rows[0].id, payment.rows[0].provider, refundAmount, reason]
   );
 
+  await creditWalletForRefund(payment.rows[0].customer_id, orderId, refundAmount);
+  const completed = await query(
+    `update refunds set status = 'completed', updated_at = now() where id = $1 returning *`,
+    [refund.rows[0].id]
+  );
+
   return {
-    ...refund.rows[0],
-    note: "Refund request recorded. Connect Paytm/PhonePe refund APIs with merchant credentials to process automatically."
+    ...completed.rows[0],
+    note: `₹${Math.round(refundAmount / 100)} credited instantly to the customer's OG wallet.`
   };
 }
 

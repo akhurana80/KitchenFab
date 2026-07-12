@@ -9,6 +9,7 @@ import { emitOrderUpdate } from "../realtime";
 import { sendPushToUser } from "../services/push.service";
 import { sendInvoiceEmail } from "../services/invoice.service";
 import { resolveCharges, DEFAULT_CHARGES, ResolvedCharges } from "../services/charge-config.service";
+import { createRefund } from "../services/payment.service";
 
 export const orderRoutes = Router();
 
@@ -1510,24 +1511,15 @@ async function checkAndAwardFirstOrderReferral(customerId: string) {
   await awardLoyaltyPoints(customerId, 50, "referral_received", referrerId, "Welcome bonus from referral 🎉");
 }
 
+// Delegates to payment.service's createRefund (instant wallet-credit refund),
+// which also enforces the over-refund cap. Cash orders (no completed
+// payment) and already-fully-refunded orders throw there — both are
+// expected/benign here, so swallow and move on rather than failing the
+// cancellation itself.
 async function createRefundForPaidOrder(orderId: string, reason: string) {
-  const paidPayment = await query<{ id: string; provider: string; amount_paise: number }>(
-    `select id, provider, amount_paise
-     from payments
-     where order_id = $1
-       and lower(status) in ('paid', 'success', 'txn_success', 'payment_success', 'completed', 'captured')
-     order by created_at desc
-     limit 1`,
-    [orderId]
-  );
-
-  if (!paidPayment.rows[0]) {
-    return;
+  try {
+    await createRefund(orderId, reason);
+  } catch (error) {
+    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "refund_skipped", orderId, reason: String(error) }));
   }
-
-  await query(
-    `insert into refunds (order_id, payment_id, provider, amount_paise, status, reason)
-     values ($1, $2, $3, $4, 'requested', $5)`,
-    [orderId, paidPayment.rows[0].id, paidPayment.rows[0].provider, paidPayment.rows[0].amount_paise, reason]
-  );
 }

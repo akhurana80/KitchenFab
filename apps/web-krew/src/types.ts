@@ -180,3 +180,20 @@ export type Restaurant = {
   onboarding_status: string;
   is_active: boolean;
 };
+
+export type Refund = {
+  id: string;
+  order_id: string;
+  payment_id: string;
+  provider: PaymentProvider;
+  amount_paise: number;
+  status: 'requested' | 'processing' | 'completed' | 'failed';
+  reason: string | null;
+  created_at: string;
+  updated_at: string;
+  order_type?: string | null;
+  order_total_paise?: number;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  restaurant_name?: string | null;
+};

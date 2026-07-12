@@ -91,6 +91,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedRating, setSavedRating] = useState(0);
+  const [refund, setRefund] = useState<{ amount_paise: number; status: string } | null>(null);
   const [pickupLoading, setPickupLoading] = useState(false);
   const [dineInLoading, setDineInLoading] = useState(false);
   const [, setTick] = useState(0);
@@ -129,6 +130,18 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
     setLoading(true);
     load().finally(() => setLoading(false));
   }, [load]);
+
+  // Refund status — only relevant once the order is cancelled. Refunds are
+  // credited instantly to the customer's OG wallet (see payment.service.ts).
+  useEffect(() => {
+    if (order?.status !== 'cancelled') return;
+    api.paymentStatus(orderId)
+      .then(ps => {
+        const latest = ps.refunds?.[ps.refunds.length - 1];
+        if (latest) setRefund(latest);
+      })
+      .catch(() => {});
+  }, [order?.status, orderId]);
 
   useEffect(() => {
     if (!order || !isActive(order.status, order.order_type)) return;
@@ -650,6 +663,36 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               eta.route.origin.lat !== 0 || eta.route.origin.lng !== 0 ? eta.route.origin : undefined
             }
           />
+        </FadeSlideIn>
+      )}
+
+      {/* Refund status — shown once cancelled, if a payment was refunded */}
+      {order.status === 'cancelled' && refund && (
+        <FadeSlideIn delay={60}>
+          <View style={styles.refundCard}>
+            <Ionicons name="wallet-outline" size={20} color={colors.success} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.refundTitle}>
+                {refund.status === 'completed'
+                  ? `₹${Math.round(refund.amount_paise / 100)} refunded to your OG wallet`
+                  : 'Refund is being processed'}
+              </Text>
+              <Text style={styles.refundSub}>
+                {refund.status === 'completed'
+                  ? 'Instant credit — use it on your next order'
+                  : "We'll notify you once it's complete"}
+              </Text>
+            </View>
+            {refund.status === 'completed' && (
+              <PressableScale
+                haptic
+                style={styles.refundLink}
+                onPress={() => navigation.getParent()?.navigate('WalletTab')}
+              >
+                <Text style={styles.refundLinkText}>View Wallet</Text>
+              </PressableScale>
+            )}
+          </View>
         </FadeSlideIn>
       )}
 
@@ -1565,6 +1608,21 @@ const styles = StyleSheet.create({
   },
   queueTitle: { color: colors.text, fontSize: 14, fontWeight: fontWeights.bold, marginBottom: 4 },
   queueSub: { color: colors.textSub, fontSize: 12 },
+
+  refundCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.successFaded,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.success + '40',
+    padding: spacing.md,
+    marginHorizontal: spacing.md, marginBottom: spacing.sm,
+  },
+  refundTitle: { color: colors.text, fontSize: 14, fontWeight: fontWeights.bold },
+  refundSub: { color: colors.textSub, fontSize: 12, marginTop: 2 },
+  refundLink: {
+    borderWidth: 1.5, borderColor: colors.success, borderRadius: radius.sm,
+    paddingVertical: 6, paddingHorizontal: spacing.sm,
+  },
+  refundLinkText: { color: colors.success, fontWeight: fontWeights.bold, fontSize: 12 },
 });
 
 // Progress bar dedicated styles

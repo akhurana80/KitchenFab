@@ -265,7 +265,19 @@ paymentRoutes.post("/refunds", requireAuth, async (req, res, next) => {
 
 paymentRoutes.get("/refunds", requireAuth, requireRole("admin", "super_admin"), async (_req, res, next) => {
   try {
-    const result = await query("select * from refunds order by created_at desc limit 100");
+    const result = await query(
+      `select r.*,
+              o.order_type, o.total_paise as order_total_paise,
+              coalesce(c.name, nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), '')) as customer_name,
+              c.phone as customer_phone,
+              rt.name as restaurant_name
+       from refunds r
+       join orders o on o.id = r.order_id
+       left join users c on c.id = o.customer_id
+       left join restaurants rt on rt.id = o.restaurant_id
+       order by r.created_at desc
+       limit 200`
+    );
     res.json(result.rows);
   } catch (error) {
     next(error);
