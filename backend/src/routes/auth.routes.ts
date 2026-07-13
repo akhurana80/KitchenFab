@@ -70,6 +70,9 @@ authRoutes.post("/otp/verify", async (req, res, next) => {
     }
 
     const user = await upsertUser(email ? { email, role: body.role } : { phone: body.phone!, role: body.role });
+    if (user.is_banned) {
+      return res.status(403).json({ error: "This account has been suspended. Contact support." });
+    }
     const authUser = { id: user.id, role: user.role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser), user });
   } catch (error) {
@@ -85,6 +88,9 @@ authRoutes.post("/google", async (req, res, next) => {
     }).parse(req.body);
     const profile = await verifyGoogleIdToken(body.idToken);
     const user = await upsertUser({ email: profile.email, name: profile.name, googleId: profile.googleId, role: body.role });
+    if (user.is_banned) {
+      return res.status(403).json({ error: "This account has been suspended. Contact support." });
+    }
     const authUser = { id: user.id, role: user.role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser), user });
   } catch (error) {
@@ -96,11 +102,12 @@ authRoutes.post("/refresh", async (req, res, next) => {
   try {
     const { refreshToken } = z.object({ refreshToken: z.string().min(10) }).parse(req.body);
     const decoded = verifyRefreshToken(refreshToken);
-    const result = await query<{ id: string; role: UserRole }>(
-      "select id, role from users where id = $1",
+    const result = await query<{ id: string; role: UserRole; is_banned: boolean }>(
+      "select id, role, is_banned from users where id = $1",
       [decoded.id]
     );
     if (!result.rows[0]) return res.status(401).json({ error: "User not found" });
+    if (result.rows[0].is_banned) return res.status(403).json({ error: "This account has been suspended. Contact support." });
     const authUser = { id: result.rows[0].id, role: result.rows[0].role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser) });
   } catch {
@@ -182,7 +189,7 @@ async function upsertUser(input: {
   if (existing.rows[0]) {
     // For existing users, preserve their role from the database
     // (don't allow role changes on re-login; admins manage role changes separately)
-    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: UserRole }>(
+    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: UserRole; is_banned: boolean }>(
       `update users
        set phone = coalesce($2, phone),
            email = coalesce($3, email),
@@ -190,7 +197,7 @@ async function upsertUser(input: {
            google_id = coalesce($5, google_id),
            updated_at = now()
        where id = $1
-       returning id, phone, email, name, first_name, role`,
+       returning id, phone, email, name, first_name, role, is_banned`,
       [existing.rows[0].id, input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null]
     );
 
@@ -203,10 +210,10 @@ async function upsertUser(input: {
   // are never self-assigned — they fall back to customer and must be granted.
   const safeRole: UserRole = ["customer", "driver", "restaurant"].includes(input.role) ? input.role : "customer";
 
-  const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role }>(
+  const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role; is_banned: boolean }>(
     `insert into users (phone, email, name, google_id, role, referral_code)
      values ($1, $2, $3, $4, $5, upper(substring(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
-     returning id, phone, email, name, first_name, role`,
+     returning id, phone, email, name, first_name, role, is_banned`,
     [input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, safeRole]
   );
 

@@ -35,6 +35,8 @@ alter table users add column if not exists last_name text;
 alter table users add column if not exists default_address text;
 alter table users add column if not exists alternate_address text;
 alter table users add column if not exists is_guest boolean not null default false;
+-- Admin ban flag (blocks login/refresh; see auth.routes.ts).
+alter table users add column if not exists is_banned boolean not null default false;
 -- Veg Mode preference
 alter table users add column if not exists dietary_pref text not null default 'all';
 alter table users add column if not exists veg_only_restaurants boolean not null default false;
