@@ -499,11 +499,11 @@ export type CartLine = {
 
 export type WalletSummary = {
   wallet: {
-    id: string;
     user_id: string;
     balance_paise: number;
-    total_earned_paise?: number;
-    total_spent_paise?: number;
+    // Column names as returned by GET /wallet/summary (wallet_accounts table).
+    total_earnings_paise?: number;
+    total_payouts_paise?: number;
     updated_at: string;
   };
   earnings: { earned_paise: string; deliveries: string };

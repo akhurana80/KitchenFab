@@ -201,8 +201,16 @@ export function verifyPhonePeWebhook(rawBody: Buffer | undefined, checksum: stri
 // the same pattern createPayment()/the payment webhooks already use.
 async function creditWalletForRefund(userId: string, orderId: string, amountPaise: number) {
   await query(`insert into wallet_accounts (user_id) values ($1) on conflict (user_id) do nothing`, [userId]);
+  // Bump total_earnings_paise alongside balance_paise so the wallet's lifetime
+  // "Earned" total reflects the refund (mirrors recordDriverEarning). Without
+  // this the balance rose but "Earned" stayed at 0, so the credit looked
+  // unaccounted for on the wallet summary.
   await query(
-    `update wallet_accounts set balance_paise = balance_paise + $2, updated_at = now() where user_id = $1`,
+    `update wallet_accounts
+     set balance_paise = balance_paise + $2,
+         total_earnings_paise = total_earnings_paise + $2,
+         updated_at = now()
+     where user_id = $1`,
     [userId, amountPaise]
   );
   await query(

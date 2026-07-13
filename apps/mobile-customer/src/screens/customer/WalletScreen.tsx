@@ -105,7 +105,7 @@ export default function WalletScreen() {
                 <Ionicons name="arrow-down-circle-outline" size={16} color={colors.success} />
                 <Text style={s.balanceStatLabel}>Earned</Text>
                 <Text style={[s.balanceStatValue, { color: colors.success }]}>
-                  {loading ? '—' : formatCurrency(summary?.wallet?.total_earned_paise ?? 0)}
+                  {loading ? '—' : formatCurrency(summary?.wallet?.total_earnings_paise ?? 0)}
                 </Text>
               </View>
               <View style={s.balanceStatDivider} />
@@ -113,7 +113,7 @@ export default function WalletScreen() {
                 <Ionicons name="arrow-up-circle-outline" size={16} color={colors.textMuted} />
                 <Text style={s.balanceStatLabel}>Used</Text>
                 <Text style={s.balanceStatValue}>
-                  {loading ? '—' : formatCurrency(summary?.wallet?.total_spent_paise ?? 0)}
+                  {loading ? '—' : formatCurrency(summary?.wallet?.total_payouts_paise ?? 0)}
                 </Text>
               </View>
             </View>
