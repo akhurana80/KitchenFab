@@ -82,7 +82,7 @@ const REPORTS: ReportDef[] = [
     ],
   },
   {
-    id: 'refund-statement', label: 'Refund Statement', endpoint: 'refund-statement', period: 'range',
+    id: 'refund-statement', label: 'Refunds', endpoint: 'refund-statement', period: 'range',
     note: 'Every refund with its order context. Refunds are credited instantly to the customer\'s OG wallet; "Original payment" is the gateway the order was paid through.',
     cols: [
       { key: 'created_at', label: 'Date' }, { key: 'customer', label: 'Customer' },
