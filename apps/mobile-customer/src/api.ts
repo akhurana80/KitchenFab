@@ -142,6 +142,7 @@ class ApiClient {
     notes?: string;
     tipPaise?: number;
     deliveryInstructions?: string;
+    walletApplyPaise?: number;
     couponCode?: string; idempotencyKey?: string;
   }) {
     const headers: Record<string, string> = {};
@@ -378,6 +379,8 @@ export type OrderCreated = {
   taxPaise?: number;
   deliveryFeePaise?: number;
   discountPaise?: number;
+  walletAppliedPaise?: number;
+  amountPayablePaise?: number;
   estimatedDeliveryAt?: string;
 };
 

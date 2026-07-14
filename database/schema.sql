@@ -176,6 +176,7 @@ alter table orders add column if not exists notes text;
 alter table orders add column if not exists tip_paise integer not null default 0;
 alter table orders add column if not exists packaging_paise integer not null default 0;
 alter table orders add column if not exists delivery_instructions text;
+alter table orders add column if not exists wallet_applied_paise integer not null default 0;
 alter table orders alter column delivery_address drop not null;
 alter table orders alter column delivery_lat drop not null;
 alter table orders alter column delivery_lng drop not null;

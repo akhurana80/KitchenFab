@@ -257,6 +257,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       notes: z.string().trim().max(500).optional(),
       tipPaise: z.number().int().min(0).max(100000).optional(),
       deliveryInstructions: z.string().trim().max(300).optional(),
+      walletApplyPaise: z.number().int().min(0).optional(),
       items: z.array(orderItemInput).default([])
     }).parse(req.body);
 
@@ -334,17 +335,42 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
+
+      // Wallet redemption: apply requested credit, capped at the live balance
+      // and the order total. Row-locked so concurrent orders can't double-spend.
+      let walletAppliedPaise = 0;
+      const walletRequested = Math.max(0, body.walletApplyPaise ?? 0);
+      if (walletRequested > 0) {
+        await client.query(
+          `insert into wallet_accounts (user_id) values ($1) on conflict (user_id) do nothing`,
+          [req.user!.id]
+        );
+        const bal = await client.query<{ balance_paise: number }>(
+          "select balance_paise from wallet_accounts where user_id = $1 for update",
+          [req.user!.id]
+        );
+        const available = Number(bal.rows[0]?.balance_paise ?? 0);
+        walletAppliedPaise = Math.min(walletRequested, available, pricing.totalPaise);
+        if (walletAppliedPaise > 0) {
+          await client.query(
+            `update wallet_accounts set balance_paise = balance_paise - $2, updated_at = now()
+             where user_id = $1`,
+            [req.user!.id, walletAppliedPaise]
+          );
+        }
+      }
+
       const order = await client.query<{ id: string; estimated_delivery_at: string }>(
         `insert into orders (
            customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
            tax_paise, gst_food_paise, gst_services_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
            party_size, scheduled_at, notes,
-           tip_paise, packaging_paise, delivery_instructions,
+           tip_paise, packaging_paise, delivery_instructions, wallet_applied_paise,
            auto_cancel_at, estimated_delivery_at
          )
          values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-           $18, $19, $20, $21, $22,
+           $18, $19, $20, $21, $22, $23,
            now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
@@ -370,8 +396,18 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           tipPaise,
           packagingPaise,
           body.deliveryInstructions ?? null,
+          walletAppliedPaise,
         ]
       );
+
+      // Ledger entry for the wallet spend (negative amount, keyed to the order).
+      if (walletAppliedPaise > 0) {
+        await client.query(
+          `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
+           values ($1, 'adjustment', $2, 'order_wallet_spend', $3, 'posted')`,
+          [req.user!.id, -walletAppliedPaise, order.rows[0].id]
+        );
+      }
 
       await insertOrderItems(client, order.rows[0].id, orderItems);
 
@@ -421,7 +457,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
         }
       }
 
-      return { statusCode: 201, body: { id: order.rows[0].id, ...pricing, status: initialStatus, estimatedDeliveryAt: order.rows[0].estimated_delivery_at } };
+      return { statusCode: 201, body: { id: order.rows[0].id, ...pricing, walletAppliedPaise, amountPayablePaise: pricing.totalPaise - walletAppliedPaise, status: initialStatus, estimatedDeliveryAt: order.rows[0].estimated_delivery_at } };
     });
 
     if (idempotencyKey) {
@@ -1511,6 +1547,43 @@ async function checkAndAwardFirstOrderReferral(customerId: string) {
 // expected/benign here, so swallow and move on rather than failing the
 // cancellation itself.
 async function createRefundForPaidOrder(orderId: string, reason: string) {
+  // 1) Refund the wallet-paid portion back to the wallet (independent of any
+  //    gateway payment — an order paid entirely from wallet has no payments row).
+  //    Idempotent: guarded by the absence of a prior reversal transaction.
+  try {
+    const walletPaid = await query<{ customer_id: string; wallet_applied_paise: number }>(
+      "select customer_id, wallet_applied_paise from orders where id = $1",
+      [orderId]
+    );
+    const row = walletPaid.rows[0];
+    if (row && Number(row.wallet_applied_paise) > 0) {
+      const already = await query<{ n: string }>(
+        `select count(*) as n from wallet_transactions
+         where reference_id = $1 and reference_type = 'order_wallet_refund'`,
+        [orderId]
+      );
+      if (Number(already.rows[0]?.n ?? 0) === 0) {
+        const amt = Number(row.wallet_applied_paise);
+        await query(
+          `update wallet_accounts set balance_paise = balance_paise + $2, updated_at = now() where user_id = $1`,
+          [row.customer_id, amt]
+        );
+        await query(
+          `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
+           values ($1, 'refund', $2, 'order_wallet_refund', $3, 'posted')`,
+          [row.customer_id, amt, orderId]
+        );
+        sendPushToUser(row.customer_id, "Refund credited",
+          `₹${Math.round(amt / 100)} has been returned to your OG wallet.`,
+          { orderId, type: "refund_credited" }).catch(() => {});
+      }
+    }
+  } catch (error) {
+    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "wallet_refund_skipped", orderId, reason: String(error) }));
+  }
+
+  // 2) Refund any gateway-paid portion (instant wallet-credit refund). Cash
+  //    orders and already-fully-refunded orders throw there — benign here.
   try {
     await createRefund(orderId, reason);
   } catch (error) {

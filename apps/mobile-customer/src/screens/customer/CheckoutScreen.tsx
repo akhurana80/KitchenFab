@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import {
   AppState, KeyboardAvoidingView, Linking, Modal, Platform,
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -126,8 +126,24 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   // (restaurant supply), gst_services % on platform + delivery fees. Tip untaxed.
   const taxPaise = Math.round((totalPaise + packagingCharge) * gstFoodPct / 100) + Math.round((platformFee + deliveryFee) * gstServicesPct / 100);
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee + packagingCharge + tipCharge;
+
+  // OG wallet: auto-apply available balance against the order total (toggleable).
+  // Not offered on dine-in (deposit-based bill settled at the table).
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    api.getWalletSummary()
+      .then(s => { if (alive) setWalletBalance(Number(s?.wallet?.balance_paise ?? 0)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const walletEligible = !isDineIn && walletBalance > 0;
+  const walletApplied = walletEligible && useWallet ? Math.min(walletBalance, grandTotal) : 0;
+  const payableTotal = grandTotal - walletApplied;
+
   // Dine-in: 50% deposit. Pickup: 25% deposit now, remaining 75% at the counter.
-  const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(grandTotal * 0.25) : 0;
+  const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(payableTotal * 0.25) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
   const dateSlots = useMemo(() => {
@@ -221,13 +237,19 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         notes: notes.trim() || undefined,
         tipPaise: tipCharge > 0 ? tipCharge : undefined,
         deliveryInstructions: (!isPickup && !isDineIn && !isQuickDineIn && deliveryInstructions.trim()) ? deliveryInstructions.trim() : undefined,
+        walletApplyPaise: walletApplied > 0 ? walletApplied : undefined,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      if (!isPickup && !isDineIn && !isQuickDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop' && paymentMethod !== 'coc') {
+      // Server is authoritative on how much the wallet actually covered.
+      const payableAfterWallet = order.amountPayablePaise ?? order.totalPaise;
+
+      // Wallet covered the whole order → no gateway charge needed.
+      if (!isPickup && !isDineIn && !isQuickDineIn && payableAfterWallet > 0
+          && paymentMethod !== 'cod' && paymentMethod !== 'cop' && paymentMethod !== 'coc') {
         try {
-          const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
+          const payment = await api.createPayment(paymentMethod, order.id, payableAfterWallet);
           if (payment.simulated && payment.transactionId) {
             // No live gateway credentials configured — resolve via the in-app
             // sandbox simulator instead of a real checkout redirect.
@@ -440,6 +462,29 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
             <View style={styles.divider} />
             <PricingRow label="Total" value={grandTotal} bold />
+            {walletEligible && (
+              <View style={styles.walletRow}>
+                <View style={styles.walletRowLeft}>
+                  <Ionicons name="wallet-outline" size={16} color={colors.success} />
+                  <View>
+                    <Text style={styles.walletRowLabel}>Use OG wallet</Text>
+                    <Text style={styles.walletRowSub}>Balance {formatCurrency(walletBalance)}</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={useWallet}
+                  onValueChange={setUseWallet}
+                  trackColor={{ false: colors.border, true: colors.success }}
+                  thumbColor="#fff"
+                />
+              </View>
+            )}
+            {walletApplied > 0 && (
+              <>
+                <PricingRow label="Wallet credit" value={-walletApplied} note="Applied to this order" />
+                <PricingRow label="To pay" value={payableTotal} bold />
+              </>
+            )}
             {grandTotal >= 1000 && (
               <View style={styles.pointsRow}>
                 <Ionicons name="star" size={12} color={colors.primary} />
@@ -640,10 +685,11 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
                 ? scheduledAt
                   ? `Book ${selectedTime} Table · Deposit after confirm`
                   : `Request Table · Deposit after confirm`
-                : isQuickDineIn ? `Place Instant Table Order · ${formatCurrency(grandTotal)}`
-                : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
-                : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
-                : `Pay ${formatCurrency(grandTotal)}`
+                : isQuickDineIn ? `Place Instant Table Order · ${formatCurrency(payableTotal)}`
+                : isPickup ? `Place Pickup Order · ${formatCurrency(payableTotal)}`
+                : payableTotal === 0 ? `Place Order · Paid by wallet`
+                : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(payableTotal)}`
+                : `Pay ${formatCurrency(payableTotal)}`
             }
           />
 
@@ -823,8 +869,8 @@ function PricingRow({ label, value, bold, note, free }: { label: string; value: 
       {free ? (
         <Badge label="FREE" color={colors.success} size="sm" />
       ) : (
-        <Text style={[styles.pricingValue, bold && styles.pricingValueBold]}>
-          {value === 0 && note ? '—' : formatCurrency(value)}
+        <Text style={[styles.pricingValue, bold && styles.pricingValueBold, value < 0 && { color: colors.success }]}>
+          {value === 0 && note ? '—' : value < 0 ? `− ${formatCurrency(-value)}` : formatCurrency(value)}
         </Text>
       )}
     </View>
@@ -886,6 +932,10 @@ const styles = StyleSheet.create({
   pricingValueBold: { color: colors.primary, fontWeight: fontWeights.black, fontSize: 16 },
   bold: { fontWeight: fontWeights.bold, color: colors.text },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
+  walletRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs, marginTop: spacing.xs },
+  walletRowLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  walletRowLabel: { color: colors.text, fontSize: 14, fontWeight: fontWeights.semibold },
+  walletRowSub: { ...typography.xs, color: colors.textSub, marginTop: 1 },
   pointsRow: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     backgroundColor: colors.primaryFaded,
