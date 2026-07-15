@@ -9,7 +9,7 @@ import { emitOrderUpdate } from "../realtime";
 import { sendPushToUser } from "../services/push.service";
 import { sendInvoiceEmail } from "../services/invoice.service";
 import { resolveCharges, DEFAULT_CHARGES, ResolvedCharges } from "../services/charge-config.service";
-import { createRefund } from "../services/payment.service";
+import { createRefundForPaidOrder } from "../services/payment.service";
 
 export const orderRoutes = Router();
 
@@ -1541,52 +1541,3 @@ async function checkAndAwardFirstOrderReferral(customerId: string) {
   await awardLoyaltyPoints(customerId, 50, "referral_received", referrerId, "Welcome bonus from referral 🎉");
 }
 
-// Delegates to payment.service's createRefund (instant wallet-credit refund),
-// which also enforces the over-refund cap. Cash orders (no completed
-// payment) and already-fully-refunded orders throw there — both are
-// expected/benign here, so swallow and move on rather than failing the
-// cancellation itself.
-async function createRefundForPaidOrder(orderId: string, reason: string) {
-  // 1) Refund the wallet-paid portion back to the wallet (independent of any
-  //    gateway payment — an order paid entirely from wallet has no payments row).
-  //    Idempotent: guarded by the absence of a prior reversal transaction.
-  try {
-    const walletPaid = await query<{ customer_id: string; wallet_applied_paise: number }>(
-      "select customer_id, wallet_applied_paise from orders where id = $1",
-      [orderId]
-    );
-    const row = walletPaid.rows[0];
-    if (row && Number(row.wallet_applied_paise) > 0) {
-      const already = await query<{ n: string }>(
-        `select count(*) as n from wallet_transactions
-         where reference_id = $1 and reference_type = 'order_wallet_refund'`,
-        [orderId]
-      );
-      if (Number(already.rows[0]?.n ?? 0) === 0) {
-        const amt = Number(row.wallet_applied_paise);
-        await query(
-          `update wallet_accounts set balance_paise = balance_paise + $2, updated_at = now() where user_id = $1`,
-          [row.customer_id, amt]
-        );
-        await query(
-          `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
-           values ($1, 'refund', $2, 'order_wallet_refund', $3, 'posted')`,
-          [row.customer_id, amt, orderId]
-        );
-        sendPushToUser(row.customer_id, "Refund credited",
-          `₹${Math.round(amt / 100)} has been returned to your OG wallet.`,
-          { orderId, type: "refund_credited" }).catch(() => {});
-      }
-    }
-  } catch (error) {
-    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "wallet_refund_skipped", orderId, reason: String(error) }));
-  }
-
-  // 2) Refund any gateway-paid portion (instant wallet-credit refund). Cash
-  //    orders and already-fully-refunded orders throw there — benign here.
-  try {
-    await createRefund(orderId, reason);
-  } catch (error) {
-    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "refund_skipped", orderId, reason: String(error) }));
-  }
-}

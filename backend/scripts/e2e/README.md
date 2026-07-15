@@ -1,9 +1,9 @@
 # KitchenFab E2E API suite
 
 Full end-to-end test of the shared backend that OG (customer) and KREW
-(restaurant/driver/admin/super_admin/delivery_admin) drive. 85 checks across 10
+(restaurant/driver/admin/super_admin/delivery_admin) drive. 89 checks across 11
 suites — every role, core CRUD, the order lifecycle, sandbox payment + refund →
-wallet, admin reports, and RBAC negatives.
+wallet, auto-cancel → wallet refund, admin reports, and RBAC negatives.
 
 - `run.ts` — the suite (sequential, shares state across role flows)
 - `framework.ts` — tiny HTTP + assertion helpers, JWT minting

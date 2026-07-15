@@ -26,6 +26,7 @@ import { integrationRoutes } from "./routes/integration.routes";
 import { auditLog, rateLimit, requestId } from "./middleware/security";
 import { attachRealtime } from "./realtime";
 import { sendPushToUser } from "./services/push.service";
+import { createRefundForPaidOrder } from "./services/payment.service";
 
 const app = express();
 
@@ -197,11 +198,16 @@ setInterval(async () => {
          values ($1, 'cancelled', null, 'Auto-cancelled: restaurant did not accept in time')`,
         [order.id]
       );
+      // Refund whatever was paid (wallet credits + any online payment) back to
+      // the wallet. Runs AFTER the cancel UPDATE has committed (autocommit), so
+      // no FK-lock deadlock. No-op for unpaid/COD orders. Covers delivery,
+      // pickup and quick dine-in (instant table) — every 'created' order type.
+      await createRefundForPaidOrder(order.id, "Auto-cancel refund: restaurant did not accept in time");
       emitOrderUpdate(order.id, { id: order.id, status: "cancelled" });
       sendPushToUser(
         order.customer_id,
         "Order Cancelled",
-        "The restaurant couldn't accept your order in time. You won't be charged.",
+        "The restaurant couldn't accept your order in time. Any amount paid has been refunded to your OG wallet.",
         { orderId: order.id, type: "auto_cancelled" }
       ).catch(() => {});
     }

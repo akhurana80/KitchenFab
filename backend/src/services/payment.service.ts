@@ -274,6 +274,59 @@ export async function createRefund(orderId: string, reason: string, amountPaise?
   };
 }
 
+/**
+ * Refund whatever a cancelled order actually paid — the wallet-applied portion
+ * AND any gateway-paid portion — back to the customer's OG wallet. Idempotent
+ * and safe to call after any cancellation path (manual cancel, auto-cancel
+ * cron): cash orders and already-refunded orders are benign no-ops. MUST be
+ * called AFTER the cancel has committed (createRefund takes an FK lock on the
+ * orders row; calling it inside the cancel transaction deadlocks the pool).
+ */
+export async function createRefundForPaidOrder(orderId: string, reason: string) {
+  // 1) Refund the wallet-paid portion back to the wallet (independent of any
+  //    gateway payment — an order paid entirely from wallet has no payments row).
+  //    Idempotent: guarded by the absence of a prior reversal transaction.
+  try {
+    const walletPaid = await query<{ customer_id: string; wallet_applied_paise: number }>(
+      "select customer_id, wallet_applied_paise from orders where id = $1",
+      [orderId]
+    );
+    const row = walletPaid.rows[0];
+    if (row && Number(row.wallet_applied_paise) > 0) {
+      const already = await query<{ n: string }>(
+        `select count(*) as n from wallet_transactions
+         where reference_id = $1 and reference_type = 'order_wallet_refund'`,
+        [orderId]
+      );
+      if (Number(already.rows[0]?.n ?? 0) === 0) {
+        const amt = Number(row.wallet_applied_paise);
+        await query(
+          `update wallet_accounts set balance_paise = balance_paise + $2, updated_at = now() where user_id = $1`,
+          [row.customer_id, amt]
+        );
+        await query(
+          `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
+           values ($1, 'refund', $2, 'order_wallet_refund', $3, 'posted')`,
+          [row.customer_id, amt, orderId]
+        );
+        sendPushToUser(row.customer_id, "Refund credited",
+          `₹${Math.round(amt / 100)} has been returned to your OG wallet.`,
+          { orderId, type: "refund_credited" }).catch(() => {});
+      }
+    }
+  } catch (error) {
+    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "wallet_refund_skipped", orderId, reason: String(error) }));
+  }
+
+  // 2) Refund any gateway-paid portion (instant wallet-credit refund). Cash
+  //    orders and already-fully-refunded orders throw there — benign here.
+  try {
+    await createRefund(orderId, reason);
+  } catch (error) {
+    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "refund_skipped", orderId, reason: String(error) }));
+  }
+}
+
 export async function verifyPhonePeTransaction(transactionId: string) {
   const path = `/pg/v1/status/${config.phonePe.merchantId}/${transactionId}`;
   const checksum = sha256(path + config.phonePe.saltKey) + "###" + config.phonePe.saltIndex;

@@ -29,6 +29,22 @@ const RID = RESTAURANTS.delhi;
 const DATE = { from: "2026-01-01", to: "2026-12-31", effFrom: "2026-07-01" };
 const item = (name: string, pricePaise: number) => ({ name, quantity: 1, pricePaise, modifiers: [] });
 
+// The 10-minute auto-cancel deadline is time-based; to test the sweep without
+// waiting, backdate auto_cancel_at directly. Only used by the auto-cancel suite.
+async function backdateAutoCancel(orderId: string): Promise<boolean> {
+  const url = process.env.DATABASE_URL;
+  if (!url) return false;
+  const { Client } = await import("pg");
+  const c = new Client({ connectionString: url });
+  try {
+    await c.connect();
+    await c.query("update orders set auto_cancel_at = now() - interval '1 minute' where id = $1", [orderId]);
+    return true;
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
 async function main() {
   // ── 1. Health + Auth (OG + KREW share this) ──────────────────────────────
   suite("Health & Auth");
@@ -123,6 +139,33 @@ async function main() {
     ok2xx("wallet balance credited by refund", after, b => (b.wallet?.balance_paise ?? 0) > walletBefore);
     ok2xx("wallet 'Earned' total reflects refund", after, b => (b.wallet?.total_earnings_paise ?? 0) > 0);
     ok2xx("GET /wallet/transactions shows refund", await api("GET", "/wallet/transactions", { token: T.customer2 }), b => Array.isArray(b) && b.some((t: any) => t.type === "refund"));
+  }
+
+  // ── 4b. Auto-cancel (restaurant didn't accept) refunds paid amount to wallet ─
+  // The 10-min auto-cancel is time-based; backdate the deadline via SQL, then run
+  // the same sweep the cron runs (POST /orders/auto-cancel shares the exact
+  // createRefundForPaidOrder path). Covers delivery/pickup/quick-dine-in.
+  suite("Auto-cancel → Wallet refund");
+  {
+    const create = await api("POST", "/orders", {
+      token: T.customer2,
+      body: { restaurantId: RID, orderType: "pickup", items: [item("Auto-cancel Combo", 30000)] },
+    });
+    ok2xx("create paid pickup order (stays 'created')", create, b => !!b.id);
+    const o = create.body?.id, total = create.body?.totalPaise;
+    if (o) {
+      const pay = await api("POST", "/payments/create", { token: T.customer2, body: { provider: "razorpay", orderId: o, amountPaise: total } });
+      if (pay.body?.transactionId) await api("POST", `/payments/${pay.body.transactionId}/simulate`, { token: T.customer2, body: { outcome: "success" } });
+      const before = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      const backdated = await backdateAutoCancel(o); // SQL: set auto_cancel_at into the past
+      check("backdate auto_cancel_at (setup)", backdated, "needs DATABASE_URL");
+      const sweep = await api("POST", "/orders/auto-cancel", { token: T.superAdmin });
+      ok2xx("sweep cancels the overdue order", sweep, b => Array.isArray(b.orderIds) && b.orderIds.includes(o));
+      const orderAfter = await api("GET", `/orders/${o}`, { token: T.customer2 });
+      ok2xx("order is cancelled", orderAfter, b => b.status === "cancelled");
+      const walletAfter = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      check("full paid amount refunded to wallet", walletAfter - before === total, `expected +${total}, got +${walletAfter - before}`);
+    }
   }
 
   // ── 5. Restaurant / KREW — menu + drivers + profile CRUD ──────────────────

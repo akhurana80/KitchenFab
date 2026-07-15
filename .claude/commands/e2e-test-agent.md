@@ -6,11 +6,12 @@ When triggered, you run the full end-to-end API suite that exercises every role
 (customer/OG, restaurant, driver, admin, super_admin, delivery_admin) and the
 core CRUD + lifecycle flows the three apps drive, against a fresh local backend.
 
-## What it covers (85 checks across 10 suites)
+## What it covers (89 checks across 11 suites)
 - **Health & Auth** — health, OTP request→verify (pilot devCode), guest login, refresh, profile get/update
 - **Customer / OG** — search, trending, menu, favorites CRUD, offers, reviews create/list
 - **Order lifecycle (delivery)** — customer create → restaurant accept/prep → driver assign → location/eta → picked_up → out_for_delivery → delivered
 - **Payment + Refund → Wallet** — sandbox payment create → simulate success → cancel → wallet balance + Earned total + refund transaction
+- **Auto-cancel → Wallet refund** — paid order + backdated deadline → sweep cancels it → full amount refunded to wallet (delivery/pickup/quick-dine-in)
 - **Restaurant / KREW** — menu create/update/delete, drivers add/approve/remove, active toggle, order-types, earnings, finance payouts/invoices
 - **Driver / KREW** — onboarding, wallet, incentives
 - **Admin / Super Admin** — dashboard, users list, ban toggle **+ enforcement**, charges CRUD, offers, analytics, payment-reports
@@ -42,9 +43,12 @@ export JWT_SECRET="e2e-test-secret-1234567890-abcdefghij" APP_PROFILE="fnf" PORT
 node -e "require('ts-node/register'); require('./src/server.ts')" > /tmp/e2e-backend.log 2>&1 &
 sleep 7; curl -s http://localhost:8099/health   # expect {"ok":true,...}
 
-# 4. Run the suite (JWT_SECRET must match the backend's)
+# 4. Run the suite (JWT_SECRET must match the backend's; DATABASE_URL lets the
+#    auto-cancel suite backdate the deadline instead of waiting 10 min)
 JWT_SECRET="e2e-test-secret-1234567890-abcdefghij" \
-  E2E_BASE_URL="http://localhost:8099/api/v1" npx ts-node scripts/e2e/run.ts
+  E2E_BASE_URL="http://localhost:8099/api/v1" \
+  DATABASE_URL="postgres://ogapp:password@localhost:5432/ogapp" \
+  npx ts-node scripts/e2e/run.ts
 ```
 Exit code 0 = all green; 1 = failures (printed under FAILURES); 2 = runner crash.
 
