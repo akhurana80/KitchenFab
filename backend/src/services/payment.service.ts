@@ -36,6 +36,30 @@ export async function createPayment(provider: PaymentProvider, orderId: string, 
   return { ...result, simulated: isSandboxProvider(provider) };
 }
 
+// Wallet top-up: a payment with no order. Reuses the exact provider launch +
+// callback path createPayment() uses, so sandbox simulation and (later) live
+// webhooks credit the wallet identically. The wallet is credited only when the
+// payment succeeds (see creditWalletForTopUpIfPending in recordPaymentCallback).
+export async function createTopUpPayment(provider: PaymentProvider, userId: string, amountPaise: number) {
+  const transactionId = uuid();
+
+  await query(
+    `insert into payments (id, order_id, user_id, purpose, provider, amount_paise, status)
+     values ($1, null, $2, 'wallet_topup', $3, $4, 'pending')`,
+    [transactionId, userId, provider, amountPaise]
+  );
+
+  // orderId doubles as the gateway "receipt" in the launch payloads; for a
+  // top-up we pass the transactionId itself so returns/callbacks still resolve.
+  const result = provider === "phonepe"
+    ? await createPhonePePayment(transactionId, transactionId, amountPaise)
+    : provider === "razorpay"
+      ? await createRazorpayPayment(transactionId, transactionId, amountPaise)
+      : await createPaytmPayment(transactionId, transactionId, amountPaise);
+
+  return { ...result, orderId: undefined, purpose: "wallet_topup", simulated: isSandboxProvider(provider) };
+}
+
 function appendQuery(url: string, params: Record<string, string>) {
   if (!url) {
     return "";
@@ -153,6 +177,10 @@ async function createRazorpayPayment(transactionId: string, orderId: string, amo
   };
 }
 
+const PAYMENT_SUCCESS_STATES = [
+  "paid", "success", "txn_success", "payment_success", "completed", "captured", "authorized"
+];
+
 export async function recordPaymentCallback(provider: string, transactionId: string, status: string, rawPayload: unknown) {
   await query(
     `update payments
@@ -160,6 +188,52 @@ export async function recordPaymentCallback(provider: string, transactionId: str
      where id = $3 and provider = $4`,
     [status, rawPayload, transactionId, provider]
   );
+
+  // If this payment is a wallet top-up that just succeeded, credit the wallet.
+  // Idempotent: guarded by the absence of a prior wallet_topup transaction for
+  // this payment id, so a duplicate/retried webhook can't double-credit.
+  if (PAYMENT_SUCCESS_STATES.includes((status ?? "").toLowerCase())) {
+    await creditWalletForTopUpIfPending(transactionId);
+  }
+}
+
+async function creditWalletForTopUpIfPending(paymentId: string) {
+  const row = await query<{ user_id: string; amount_paise: number }>(
+    `select user_id, amount_paise from payments
+     where id = $1 and purpose = 'wallet_topup' and user_id is not null`,
+    [paymentId]
+  );
+  const topup = row.rows[0];
+  if (!topup) {
+    return;
+  }
+  const already = await query<{ n: string }>(
+    `select count(*) as n from wallet_transactions
+     where reference_id = $1 and reference_type = 'wallet_topup'`,
+    [paymentId]
+  );
+  if (Number(already.rows[0]?.n ?? 0) > 0) {
+    return; // already credited — duplicate webhook / repeat simulate
+  }
+  const amt = Number(topup.amount_paise);
+  await query(`insert into wallet_accounts (user_id) values ($1) on conflict (user_id) do nothing`, [topup.user_id]);
+  await query(
+    `update wallet_accounts
+     set balance_paise = balance_paise + $2, updated_at = now()
+     where user_id = $1`,
+    [topup.user_id, amt]
+  );
+  await query(
+    `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
+     values ($1, 'adjustment', $2, 'wallet_topup', $3, 'posted')`,
+    [topup.user_id, amt, paymentId]
+  );
+  sendPushToUser(
+    topup.user_id,
+    "Money added",
+    `₹${Math.round(amt / 100)} has been added to your OG Money wallet.`,
+    { type: "wallet_topup" }
+  ).catch(() => {});
 }
 
 export function verifyRazorpayWebhook(rawBody: Buffer | undefined, signature: string | undefined) {

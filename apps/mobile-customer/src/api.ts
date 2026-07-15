@@ -211,6 +211,10 @@ class ApiClient {
   requestRefund(orderId: string, reason: string) {
     return this.post<{ id: string }>('/api/v1/payments/refunds', { orderId, reason });
   }
+  /** Add money to OG Money wallet. Returns a payment to resolve (simulatePayment in sandbox). */
+  walletTopup(amountPaise: number, provider = 'razorpay') {
+    return this.post<PaymentStart>('/api/v1/payments/wallet/topup', { amountPaise, provider });
+  }
 
   // Tracking & ETA
   orderEta(orderId: string) {

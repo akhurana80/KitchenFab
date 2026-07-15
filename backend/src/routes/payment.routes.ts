@@ -4,6 +4,7 @@ import { requireAuth, requireRole } from "../auth";
 import {
   createPayment,
   createRefund,
+  createTopUpPayment,
   isSandboxProvider,
   PaymentProvider,
   recordPaymentCallback,
@@ -96,6 +97,24 @@ paymentRoutes.post("/create", requireAuth, async (req, res, next) => {
   }
 });
 
+// Add money to the caller's own OG Money wallet. Real money via card/UPI/bank —
+// sandbox now (resolve with /:transactionId/simulate), live gateway later. The
+// wallet is credited only when the payment succeeds (recordPaymentCallback).
+paymentRoutes.post("/wallet/topup", requireAuth, async (req, res, next) => {
+  try {
+    const body = z.object({
+      provider: z.enum(["paytm", "phonepe", "razorpay"]).optional(),
+      // ₹1 to ₹10,000 per top-up (100 to 10,00,000 paise).
+      amountPaise: z.number().int().min(100).max(1_000_000)
+    }).parse(req.body);
+
+    const provider = (body.provider ?? "razorpay") as PaymentProvider;
+    res.status(201).json(await createTopUpPayment(provider, req.user!.id, body.amountPaise));
+  } catch (error) {
+    next(error);
+  }
+});
+
 paymentRoutes.get("/orders/:orderId/status", requireAuth, async (req, res, next) => {
   try {
     const orderId = routeParam(req.params.orderId);
@@ -147,10 +166,10 @@ paymentRoutes.post("/:transactionId/simulate", requireAuth, async (req, res, nex
     const transactionId = routeParam(req.params.transactionId);
     const body = z.object({ outcome: z.enum(["success", "failure"]) }).parse(req.body);
 
-    const row = await query<{ id: string; provider: PaymentProvider; customer_id: string }>(
-      `select p.id, p.provider, o.customer_id
+    const row = await query<{ id: string; provider: PaymentProvider; owner_id: string }>(
+      `select p.id, p.provider, coalesce(o.customer_id, p.user_id) as owner_id
        from payments p
-       join orders o on o.id = p.order_id
+       left join orders o on o.id = p.order_id
        where p.id = $1`,
       [transactionId]
     );
@@ -158,7 +177,7 @@ paymentRoutes.post("/:transactionId/simulate", requireAuth, async (req, res, nex
     if (!payment) {
       return res.status(404).json({ error: "Payment not found" });
     }
-    if (payment.customer_id !== req.user!.id && !["admin", "super_admin"].includes(req.user!.role)) {
+    if (payment.owner_id !== req.user!.id && !["admin", "super_admin"].includes(req.user!.role)) {
       return res.status(403).json({ error: "Forbidden" });
     }
     if (!isSandboxProvider(payment.provider)) {

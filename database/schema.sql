@@ -205,7 +205,9 @@ create table if not exists order_status_history (
 
 create table if not exists payments (
   id uuid primary key,
-  order_id uuid not null references orders(id),
+  order_id uuid references orders(id),
+  user_id uuid references users(id),
+  purpose text not null default 'order' check (purpose in ('order', 'wallet_topup')),
   provider text not null check (provider in ('paytm', 'phonepe', 'razorpay')),
   amount_paise integer not null,
   status text not null,
@@ -213,6 +215,10 @@ create table if not exists payments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Backfill for pre-existing DBs (migration 035): order_id was NOT NULL before.
+alter table payments alter column order_id drop not null;
+alter table payments add column if not exists user_id uuid references users(id);
+alter table payments add column if not exists purpose text not null default 'order';
 
 create table if not exists refunds (
   id uuid primary key default uuid_generate_v4(),
@@ -232,7 +238,15 @@ do $$ begin
   alter table payments add constraint payments_provider_check check (provider in ('paytm', 'phonepe', 'razorpay'));
   alter table refunds drop constraint if exists refunds_provider_check;
   alter table refunds add constraint refunds_provider_check check (provider in ('paytm', 'phonepe', 'razorpay'));
+  alter table payments drop constraint if exists payments_purpose_check;
+  alter table payments add constraint payments_purpose_check check (purpose in ('order', 'wallet_topup'));
+  alter table payments drop constraint if exists payments_target_check;
+  alter table payments add constraint payments_target_check check (
+    (purpose = 'order' and order_id is not null)
+    or (purpose = 'wallet_topup' and user_id is not null)
+  );
 end $$;
+create index if not exists payments_user_purpose_idx on payments (user_id, purpose);
 
 create table if not exists driver_locations (
   id uuid primary key default uuid_generate_v4(),

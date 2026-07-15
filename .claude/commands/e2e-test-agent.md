@@ -58,7 +58,18 @@ Exit code 0 = all green; 1 = failures (printed under FAILURES); 2 = runner crash
   Always drop→create→migrate→seed first.
 - **Never `pkill -f "server.ts"`** — the pattern matches the pkill command's own
   line and SIGTERMs the shell (exit 144). Stop the backend with `fuser -k 8099/tcp`
-  or kill the specific PID.
+  (Linux) or, on macOS where fuser lacks -k, `kill $(lsof -nP -tiTCP:8099 -sTCP:LISTEN)`.
+- **macOS / live-machine variant (verified 2026-07-13):** never drop the live DB.
+  Create an isolated throwaway DB and point a second backend at it:
+  `createdb ogapp_e2e && DATABASE_URL=postgres://$USER@localhost:5432/ogapp_e2e node scripts/migrate.js && DATABASE_URL=... node scripts/seed.js`,
+  then boot on PORT=8099 with that DATABASE_URL + the JWT_SECRET/PILOT_OTP_PHONES
+  from step 3. The live 8081 backend, tunnels and data stay untouched. Drop
+  ogapp_e2e afterwards.
+- **Run the suite ONCE per seeded DB.** A second immediate run trips the 30s OTP
+  resend cooldown → 2 false-negative 429s in Health&Auth + ban-setup. If you must
+  re-run: `psql ogapp_e2e -c "delete from otp_codes;"` and wait 30s first.
+- **Restaurant decision endpoint is `/restaurants/orders/:id/decision`** (not
+  `/orders/:id/decision`) — a 404 there is usually the wrong path, not ownership.
 - **A red check is a real finding.** When the suite fails, root-cause it in the
   backend (`/tmp/e2e-backend.log` has the stack trace), fix the code, re-run.
   Do not weaken an assertion to make it pass unless the assertion itself was wrong.
@@ -67,6 +78,12 @@ Exit code 0 = all green; 1 = failures (printed under FAILURES); 2 = runner crash
 - Known real bug this suite caught and fixed: `users.is_banned` column was
   missing (admin Users list + ban 500'd) — migration `033_user_ban` + login
   enforcement in `auth.routes.ts`.
+
+## Known coverage gaps (add when touched)
+- Wallet spend at checkout (`walletApplyPaise`, amountPayablePaise, cancel returns
+  wallet portion) — verified manually 2026-07-13, not yet a permanent suite case.
+- Pickup / dine-in / quick-dine-in lifecycles (create → accept → ready / table
+  confirm) — verified manually 2026-07-13; suite only covers the delivery lifecycle.
 
 ## Scope note
 This is **API-level** end-to-end (the shared backend all 3 apps drive). It does
