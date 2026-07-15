@@ -674,7 +674,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
             <View style={{ flex: 1 }}>
               <Text style={styles.refundTitle}>
                 {refund.status === 'completed'
-                  ? `₹${Math.round(refund.amount_paise / 100)} refunded to your OG wallet`
+                  ? `₹${Math.round(refund.amount_paise / 100)} refunded to your OG Money`
                   : 'Refund is being processed'}
               </Text>
               <Text style={styles.refundSub}>
@@ -687,9 +687,9 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
               <PressableScale
                 haptic
                 style={styles.refundLink}
-                onPress={() => navigation.getParent()?.navigate('WalletTab')}
+                onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'OGMoney' })}
               >
-                <Text style={styles.refundLinkText}>View Wallet</Text>
+                <Text style={styles.refundLinkText}>OG Money</Text>
               </PressableScale>
             )}
           </View>

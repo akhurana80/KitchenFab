@@ -34,11 +34,16 @@ export type TrackExploreStackParamList = {
   OrderDetail: { orderId: string };
 };
 
+export type ProfileStackParamList = {
+  ProfileHome: undefined;
+  OGMoney: undefined;
+};
+
 export type MainTabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
   WalletTab: undefined;
   TrackExploreTab: NavigatorScreenParams<TrackExploreStackParamList> | undefined;
-  ProfileTab: undefined;
+  ProfileTab: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };
 
 export type HomeScreenProps = NativeStackScreenProps<HomeStackParamList, 'Home'>;
@@ -47,4 +52,5 @@ export type CheckoutScreenProps = NativeStackScreenProps<HomeStackParamList, 'Ch
 export type QuickDineInTableScreenProps = NativeStackScreenProps<HomeStackParamList, 'QuickDineInTable'>;
 export type TrackExploreScreenProps = NativeStackScreenProps<TrackExploreStackParamList, 'TrackExplore'>;
 export type OrderDetailScreenProps = NativeStackScreenProps<TrackExploreStackParamList, 'OrderDetail'>;
-export type ProfileScreenProps = BottomTabScreenProps<MainTabParamList, 'ProfileTab'>;
+export type ProfileScreenProps = NativeStackScreenProps<ProfileStackParamList, 'ProfileHome'>;
+export type OGMoneyScreenProps = NativeStackScreenProps<ProfileStackParamList, 'OGMoney'>;

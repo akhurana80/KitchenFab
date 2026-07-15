@@ -415,7 +415,9 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
         {/* Quick actions */}
         <FadeSlideIn delay={120}>
           <Card elevation="sm" noPadding style={styles.actionsCard}>
-            <ActionRow icon="📦" label="My Orders" sub="View order history & tracking" onPress={() => navigation.navigate('TrackExploreTab', { screen: 'TrackExplore' })} />
+            <ActionRow icon="💰" label="OG Money" sub="Wallet balance, refunds & credits" onPress={() => navigation.navigate('OGMoney')} />
+            <View style={styles.rowDivider} />
+            <ActionRow icon="📦" label="My Orders" sub="View order history & tracking" onPress={() => navigation.getParent()?.navigate('TrackExploreTab', { screen: 'TrackExplore' })} />
             <View style={styles.rowDivider} />
             <ActionRow icon="💳" label="Payment Methods" sub="Manage saved cards" onPress={() => setShowPayments(true)} />
             <View style={styles.rowDivider} />

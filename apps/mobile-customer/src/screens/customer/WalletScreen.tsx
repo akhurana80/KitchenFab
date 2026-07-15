@@ -74,11 +74,7 @@ export default function WalletScreen() {
   const balancePaise = summary?.wallet?.balance_paise ?? 0;
 
   return (
-    <SafeAreaView style={s.root} edges={['top']}>
-      <View style={s.header}>
-        <Text style={s.title}>Wallet & Rewards</Text>
-      </View>
-
+    <SafeAreaView style={s.root} edges={[]}>
       <ScrollView
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
@@ -92,7 +88,7 @@ export default function WalletScreen() {
                 <Ionicons name="wallet" size={28} color={colors.primary} />
               </View>
               <View style={s.balanceInfo}>
-                <Text style={s.balanceLabel}>Amber Credits</Text>
+                <Text style={s.balanceLabel}>OG Money</Text>
                 <Text style={s.balanceAmount}>{loading ? '—' : formatCurrency(balancePaise)}</Text>
                 <Text style={s.balanceSub}>Applied automatically at checkout</Text>
               </View>
@@ -219,8 +215,6 @@ export default function WalletScreen() {
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  title: { fontSize: 26, fontWeight: fontWeights.black, color: colors.text, letterSpacing: letterSpacing.tight },
   content: { padding: spacing.lg, paddingBottom: 48, gap: spacing.xl },
 
   // Balance card
