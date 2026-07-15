@@ -4,13 +4,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { api, Offer, WalletSummary, WalletTransaction } from '../../api';
+import { api, WalletSummary, WalletTransaction } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
-import { Badge, Card, EmptyState, FadeSlideIn } from '../../components/ui';
-import { EarnAnywhereStrip } from '../../components/EarnAnywhereStrip';
+import { Card, EmptyState, FadeSlideIn } from '../../components/ui';
 import { lightImpact } from '../../utils/haptics';
 
+// OG Money is the customer's REAL-money wallet: refunds land here, and money
+// the customer tops up (card / UPI / bank) will too. It's spent automatically
+// at checkout. Promotional credit (coupons/points) is a separate thing — it
+// lives on the Rewards tab, not here.
 function formatCurrency(paise: number) {
   return `₹${Math.round(Math.abs(paise) / 100)}`;
 }
@@ -24,40 +27,28 @@ function formatDate(iso: string) {
 function txLabel(tx: WalletTransaction): string {
   const ref = tx.reference_type ?? tx.type;
   if (tx.note) return tx.note;
-  if (ref === 'cashback') return 'Cashback earned';
-  if (ref === 'refund') return 'Order refund';
+  if (ref === 'refund' || ref === 'order_wallet_refund') return 'Order refund';
+  if (ref === 'topup') return 'Money added';
   if (ref === 'payout') return 'Withdrawal';
-  if (ref === 'order') return 'Order payment';
-  if (ref === 'bonus') return 'Bonus credit';
-  if (ref === 'referral') return 'Referral reward';
-  return 'Credit adjustment';
+  if (ref === 'order') return 'Paid for order';
+  return 'Adjustment';
 }
-
-const EARN_WAYS = [
-  { icon: 'repeat-outline' as const, label: 'Reorder any past order', reward: '2% cashback' },
-  { icon: 'people-outline' as const, label: 'Refer a friend', reward: '₹100 each' },
-  { icon: 'restaurant-outline' as const, label: 'Dine-In booking', reward: '5% cashback' },
-  { icon: 'star-outline' as const, label: 'Leave a review', reward: '₹10 credit' },
-];
 
 export default function WalletScreen() {
   const { token } = useAuth();
   const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
-  const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) return;
-    const [sRes, tRes, oRes] = await Promise.allSettled([
+    const [sRes, tRes] = await Promise.allSettled([
       api.getWalletSummary(),
       api.getWalletTransactions(),
-      api.marketplaceOffers(),
     ]);
     if (sRes.status === 'fulfilled') setSummary(sRes.value);
-    if (tRes.status === 'fulfilled') setTransactions(tRes.value.slice(0, 15));
-    if (oRes.status === 'fulfilled') setOffers(oRes.value);
+    if (tRes.status === 'fulfilled') setTransactions(tRes.value.slice(0, 25));
   }, [token]);
 
   useEffect(() => {
@@ -90,7 +81,7 @@ export default function WalletScreen() {
               <View style={s.balanceInfo}>
                 <Text style={s.balanceLabel}>OG Money</Text>
                 <Text style={s.balanceAmount}>{loading ? '—' : formatCurrency(balancePaise)}</Text>
-                <Text style={s.balanceSub}>Applied automatically at checkout</Text>
+                <Text style={s.balanceSub}>Real money — spent automatically at checkout</Text>
               </View>
             </View>
 
@@ -99,7 +90,7 @@ export default function WalletScreen() {
             <View style={s.balanceStats}>
               <View style={s.balanceStat}>
                 <Ionicons name="arrow-down-circle-outline" size={16} color={colors.success} />
-                <Text style={s.balanceStatLabel}>Earned</Text>
+                <Text style={s.balanceStatLabel}>Credited</Text>
                 <Text style={[s.balanceStatValue, { color: colors.success }]}>
                   {loading ? '—' : formatCurrency(summary?.wallet?.total_earnings_paise ?? 0)}
                 </Text>
@@ -107,7 +98,7 @@ export default function WalletScreen() {
               <View style={s.balanceStatDivider} />
               <View style={s.balanceStat}>
                 <Ionicons name="arrow-up-circle-outline" size={16} color={colors.textMuted} />
-                <Text style={s.balanceStatLabel}>Used</Text>
+                <Text style={s.balanceStatLabel}>Spent</Text>
                 <Text style={s.balanceStatValue}>
                   {loading ? '—' : formatCurrency(summary?.wallet?.total_payouts_paise ?? 0)}
                 </Text>
@@ -116,58 +107,15 @@ export default function WalletScreen() {
           </Card>
         </FadeSlideIn>
 
-        {/* Unified rewards strip */}
+        {/* What OG Money is — keeps it distinct from promotional Rewards */}
         <FadeSlideIn delay={40}>
-          <EarnAnywhereStrip />
+          <View style={s.infoRow}>
+            <Ionicons name="information-circle-outline" size={16} color={colors.textMuted} />
+            <Text style={s.infoText}>
+              Cancelled-order refunds are credited here instantly. Promo credits and points live on the Rewards tab.
+            </Text>
+          </View>
         </FadeSlideIn>
-
-        {/* How to earn */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Earn More Credits</Text>
-          <View style={s.earnGrid}>
-            {EARN_WAYS.map((w, i) => (
-              <FadeSlideIn key={i} delay={Math.min(i, 8) * 60} style={s.earnCardWrap}>
-                <Card elevation="sm" style={s.earnCard}>
-                  <View style={s.earnIconWrap}>
-                    <Ionicons name={w.icon} size={20} color={colors.primary} />
-                  </View>
-                  <Text style={s.earnAction}>{w.label}</Text>
-                  <Badge label={w.reward} color={colors.primary} size="sm" uppercase={false} />
-                </Card>
-              </FadeSlideIn>
-            ))}
-          </View>
-        </View>
-
-        {/* Available offers */}
-        {offers.length > 0 && (
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>Your Coupons</Text>
-            {offers.map((o, i) => (
-              <FadeSlideIn key={o.id} delay={Math.min(i, 8) * 60}>
-                <Card elevation="sm" style={s.couponCard}>
-                  <View style={s.couponLeft}>
-                    <View style={s.couponTag}>
-                      <Ionicons name="pricetag" size={12} color={colors.primary} />
-                      <Text style={s.couponCode}>{o.code}</Text>
-                    </View>
-                    <Text style={s.couponTitle}>{o.title}</Text>
-                    {o.min_order_paise > 0 && (
-                      <Text style={s.couponMin}>Min. order {formatCurrency(o.min_order_paise)}</Text>
-                    )}
-                  </View>
-                  <View style={s.couponRight}>
-                    <Text style={s.couponValue}>
-                      {o.discount_type === 'percent'
-                        ? `${o.discount_value}% off`
-                        : formatCurrency(o.discount_value * 100)}
-                    </Text>
-                  </View>
-                </Card>
-              </FadeSlideIn>
-            ))}
-          </View>
-        )}
 
         {/* Transaction history */}
         <View style={s.section}>
@@ -180,7 +128,7 @@ export default function WalletScreen() {
             <EmptyState
               icon={<Ionicons name="receipt-outline" size={36} color={colors.primary} />}
               title="No transactions yet"
-              subtitle="Credits earned on orders will appear here"
+              subtitle="Refunds and money you add will appear here"
             />
           ) : (
             transactions.map((tx, i) => {
@@ -263,30 +211,12 @@ const s = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
   },
 
-  // Earn grid
-  earnGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  earnCardWrap: { width: '48%' },
-  earnCard: {
-    padding: spacing.md, gap: spacing.sm, alignItems: 'flex-start',
+  // Info row
+  infoRow: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
-  earnIconWrap: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: colors.primaryFaded, alignItems: 'center', justifyContent: 'center',
-  },
-  earnAction: { fontSize: 12, fontWeight: fontWeights.semibold, color: colors.text, lineHeight: 16 },
-
-  // Coupons
-  couponCard: {
-    flexDirection: 'row', alignItems: 'center',
-    borderStyle: 'dashed', padding: spacing.md, gap: spacing.md,
-  },
-  couponLeft: { flex: 1, gap: 3 },
-  couponTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
-  couponCode: { fontSize: 13, fontWeight: fontWeights.black, color: colors.primary, letterSpacing: letterSpacing.wide },
-  couponTitle: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.text },
-  couponMin: { ...typography.xs, color: colors.textMuted },
-  couponRight: { alignItems: 'flex-end' },
-  couponValue: { fontSize: 16, fontWeight: fontWeights.black, color: colors.primary },
+  infoText: { flex: 1, ...typography.xs, color: colors.textMuted, lineHeight: 16 },
 
   // Transactions
   txRow: {
