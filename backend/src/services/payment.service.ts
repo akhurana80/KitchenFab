@@ -383,6 +383,14 @@ export async function createRefundForPaidOrder(orderId: string, reason: string) 
            values ($1, 'refund', $2, 'order_wallet_refund', $3, 'posted')`,
           [row.customer_id, amt, orderId]
         );
+        // Record the refund so the wallet-paid portion is visible in the admin
+        // Refund Statement (which reads only the `refunds` table). No payment_id
+        // — this portion never had a gateway payment. provider='wallet'.
+        await query(
+          `insert into refunds (order_id, payment_id, provider, amount_paise, status, reason)
+           values ($1, null, 'wallet', $2, 'completed', $3)`,
+          [orderId, amt, reason]
+        );
         sendPushToUser(row.customer_id, "Refund credited",
           `₹${Math.round(amt / 100)} has been returned to your OG wallet.`,
           { orderId, type: "refund_credited" }).catch(() => {});
