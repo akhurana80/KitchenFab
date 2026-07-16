@@ -237,7 +237,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         notes: notes.trim() || undefined,
         tipPaise: tipCharge > 0 ? tipCharge : undefined,
         deliveryInstructions: (!isPickup && !isDineIn && !isQuickDineIn && deliveryInstructions.trim()) ? deliveryInstructions.trim() : undefined,
-        walletApplyPaise: walletApplied > 0 ? walletApplied : undefined,
+        // Send the FULL available balance as intent; the server caps it at the
+        // authoritative order total (min(balance, total)). Capping here by the
+        // client's own grandTotal under-applied the wallet whenever the client
+        // estimate was lower than the server's real total — leaving a phantom
+        // COD remainder and a cancel-refund smaller than the order total.
+        walletApplyPaise: walletEligible && useWallet ? walletBalance : undefined,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
