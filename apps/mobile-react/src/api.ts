@@ -12,6 +12,7 @@ import {
   OrderSummary,
   PaymentProvider,
   PayoutCycle,
+  PayoutCycleDetail,
   PayoutRow,
   RestaurantInvoice,
   RestaurantSearchResult,
@@ -457,6 +458,9 @@ export class ApiClient {
   // ── Weekly restaurant payouts (admin) ──
   async duePayouts(token: string) {
     return this.get<{ due: DuePayout[] }>("/api/v1/reports/payouts/due", { token });
+  }
+  async payoutCycleDetail(token: string, restaurantId: string, cycleStart: string) {
+    return this.get<PayoutCycleDetail>(`/api/v1/reports/payouts/cycle?restaurantId=${restaurantId}&cycleStart=${cycleStart}`, { token });
   }
   async payoutHistory(token: string, limit = 100) {
     return this.get<{ payouts: PayoutRow[] }>(`/api/v1/reports/payouts?limit=${limit}`, { token });

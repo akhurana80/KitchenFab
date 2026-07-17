@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
-import { Banknote, RefreshCw, Check, X, AlertTriangle } from '../../components/icons';
-import type { DuePayout, PayoutRow, PayoutStatus } from '../../types';
+import { Banknote, RefreshCw, Check, X, AlertTriangle, ArrowLeft } from '../../components/icons';
+import type { DuePayout, PayoutCycleDetail, PayoutRow, PayoutStatus } from '../../types';
 
-// Admin Payouts console (under Financials). Shows the weekly cycles OG owes
-// restaurants ("Due"), lets an admin run the batch (OG bank → restaurant bank),
-// and — in sandbox — resolve each processing payout to paid/failed, mirroring
-// the order-payment simulator. History carries the UTR of every payout.
+// Admin Payouts console (under Financials). Payouts are run PER RESTAURANT with
+// a manual review step: pick a restaurant's due cycle → see every completed
+// order + the verified total → click "Pay this restaurant". OG bank → the
+// restaurant's bank. In sandbox each processing payout resolves to paid/failed.
 
 const rupees = (paise: number) =>
   `₹${(paise / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const fmtDateTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 const STATUS_STYLE: Record<PayoutStatus, string> = {
   pending:    'bg-sub/10 text-sub',
@@ -36,10 +38,11 @@ export default function PayoutsScreen() {
   const [due, setDue] = useState<DuePayout[]>([]);
   const [history, setHistory] = useState<PayoutRow[]>([]);
   const [loading, setLoading] = useState(false);
-  const [running, setRunning] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const keyOf = (d: DuePayout) => `${d.restaurantId}|${d.cycle.cycleStart}`;
+  // Per-restaurant review modal
+  const [review, setReview] = useState<PayoutCycleDetail | null>(null);
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [paying, setPaying] = useState(false);
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -48,8 +51,6 @@ export default function PayoutsScreen() {
       const [d, h] = await Promise.all([api.duePayouts(token), api.payoutHistory(token)]);
       setDue(d.due);
       setHistory(h.payouts);
-      // Default-select every runnable (non-blocked) due row.
-      setSelected(new Set(d.due.filter(x => !x.blocked).map(keyOf)));
     } catch (err) {
       show(err instanceof Error ? err.message : 'Failed to load payouts', 'error');
     } finally {
@@ -59,35 +60,36 @@ export default function PayoutsScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const runnable = useMemo(() => due.filter(d => !d.blocked), [due]);
-  const selectedRows = useMemo(() => runnable.filter(d => selected.has(keyOf(d))), [runnable, selected]);
-  const selectedTotal = useMemo(() => selectedRows.reduce((s, d) => s + d.cycle.netPayoutPaise, 0), [selectedRows]);
+  const runnable = due.filter(d => !d.blocked);
+  const blocked = due.filter(d => d.blocked);
 
-  const toggle = (d: DuePayout) => {
-    setSelected(prev => {
-      const next = new Set(prev);
-      const k = keyOf(d);
-      next.has(k) ? next.delete(k) : next.add(k);
-      return next;
-    });
-  };
-  const toggleAll = () => {
-    setSelected(prev => (prev.size === runnable.length ? new Set() : new Set(runnable.map(keyOf))));
-  };
-
-  const runBatch = async () => {
-    if (!token || selectedRows.length === 0) return;
-    setRunning(true);
+  const openReview = async (d: DuePayout) => {
+    if (!token) return;
+    setReviewLoading(true);
+    setReview(null);
     try {
-      const cycles = selectedRows.map(d => ({ restaurantId: d.restaurantId, cycleStart: d.cycle.cycleStart }));
-      const r = await api.runPayouts(token, cycles);
-      show(`Ran ${r.ran} payout${r.ran === 1 ? '' : 's'} · ${r.paid} paid · ${r.processing} processing · ${r.failed} failed${r.skipped ? ` · ${r.skipped} skipped` : ''}`, r.failed ? 'error' : 'success');
+      setReview(await api.payoutCycleDetail(token, d.restaurantId, d.cycle.cycleStart));
+    } catch (err) {
+      show(err instanceof Error ? err.message : 'Failed to load cycle', 'error');
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
+  const payReviewed = async () => {
+    if (!token || !review) return;
+    setPaying(true);
+    try {
+      const r = await api.runPayouts(token, [{ restaurantId: review.restaurantId, cycleStart: review.cycle.cycleStart }]);
+      if (r.failed) show(`Payout failed for ${review.restaurantName}`, 'error');
+      else show(`Payout ${r.paid ? 'sent' : 'processing'} for ${review.restaurantName}`, 'success');
+      setReview(null);
       await load();
       setTab('history');
     } catch (err) {
-      show(err instanceof Error ? err.message : 'Payout run failed', 'error');
+      show(err instanceof Error ? err.message : 'Payout failed', 'error');
     } finally {
-      setRunning(false);
+      setPaying(false);
     }
   };
 
@@ -113,11 +115,94 @@ export default function PayoutsScreen() {
     }
   };
 
-  const blocked = due.filter(d => d.blocked);
+  // ── Review view (per restaurant) ──
+  if (review || reviewLoading) {
+    return (
+      <div className="px-4 py-5 space-y-4">
+        <button onClick={() => setReview(null)} className="inline-flex items-center gap-1.5 text-sm text-sub hover:text-text">
+          <ArrowLeft size={15} /> Back to due list
+        </button>
+        {reviewLoading || !review ? (
+          <p className="text-sm text-sub py-8 text-center">Loading cycle…</p>
+        ) : (
+          <>
+            <div className="p-4 bg-surface border border-border rounded-xl">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-text">{review.restaurantName}</h2>
+                  <p className="text-sm text-sub mt-0.5">Cycle {review.cycle.label} · {review.orders.length} completed order{review.orders.length === 1 ? '' : 's'}</p>
+                  <p className="text-xs text-sub mt-1">To {review.bankName ?? 'bank'} {review.accountLast4 ? `••••${review.accountLast4}` : ''} · {review.ifscCode ?? '—'}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs text-muted font-semibold uppercase tracking-wider">Net payout</p>
+                  <p className="text-2xl font-black text-text tabular-nums">{rupees(review.cycle.netPayoutPaise)}</p>
+                </div>
+              </div>
+            </div>
 
+            {/* Order verification table */}
+            <div className="overflow-x-auto border border-border rounded-xl">
+              <table className="w-full text-sm">
+                <thead className="bg-surface text-sub">
+                  <tr>
+                    <th className="p-3 text-left font-semibold">Order</th>
+                    <th className="p-3 text-left font-semibold">When (IST)</th>
+                    <th className="p-3 text-left font-semibold">Type</th>
+                    <th className="p-3 text-right font-semibold">Items</th>
+                    <th className="p-3 text-right font-semibold">Packaging</th>
+                    <th className="p-3 text-right font-semibold">Gross</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {review.orders.map(o => (
+                    <tr key={o.id} className="border-t border-border">
+                      <td className="p-3 font-mono text-xs text-sub">{o.id.slice(0, 8).toUpperCase()}</td>
+                      <td className="p-3 text-sub">{fmtDateTime(o.createdAt)}</td>
+                      <td className="p-3 text-sub capitalize">{o.orderType.replace(/_/g, ' ')}</td>
+                      <td className="p-3 text-right text-text">{rupees(o.itemsPaise)}</td>
+                      <td className="p-3 text-right text-text">{rupees(o.packagingPaise)}</td>
+                      <td className="p-3 text-right font-semibold text-text">{rupees(o.grossPaise)}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-border bg-surface/50 font-semibold">
+                    <td className="p-3 text-text" colSpan={5}>Total gross ({review.orders.length} orders)</td>
+                    <td className="p-3 text-right text-text">{rupees(review.ordersGrossPaise)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Deductions → net */}
+            <div className="p-4 bg-surface border border-border rounded-xl text-sm space-y-1.5">
+              <div className="flex justify-between"><span className="text-sub">Gross</span><span className="text-text">{rupees(review.cycle.grossPaise)}</span></div>
+              <div className="flex justify-between"><span className="text-sub">Commission</span><span className="text-red-600">− {rupees(review.cycle.commissionPaise)}</span></div>
+              <div className="flex justify-between"><span className="text-sub">Convenience fee</span><span className="text-red-600">− {rupees(review.cycle.convenienceFeePaise)}</span></div>
+              <div className="flex justify-between"><span className="text-sub">GST on charges (18%)</span><span className="text-red-600">− {rupees(review.cycle.gstOnChargesPaise)}</span></div>
+              <div className="flex justify-between pt-1.5 border-t border-border font-bold"><span className="text-text">Net payout</span><span className="text-text">{rupees(review.cycle.netPayoutPaise)}</span></div>
+            </div>
+
+            {review.existingStatus && review.existingStatus !== 'failed' ? (
+              <p className="text-sm text-sub">This cycle is already <StatusPill status={review.existingStatus} /> — see History.</p>
+            ) : !review.hasBankDetails ? (
+              <p className="text-sm text-amber-600 flex items-center gap-1.5"><AlertTriangle size={15} /> No bank details on file — add them before paying.</p>
+            ) : (
+              <button
+                onClick={() => void payReviewed()}
+                disabled={paying}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-purple text-white text-sm font-semibold disabled:opacity-40"
+              >
+                <Banknote size={16} /> {paying ? 'Paying…' : `Pay ${review.restaurantName} · ${rupees(review.cycle.netPayoutPaise)}`}
+              </button>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
+
+  // ── Main (due list + history) ──
   return (
     <div className="px-4 py-5 space-y-4">
-      {/* Sub-tab switch */}
       <div className="flex items-center justify-between">
         <div className="inline-flex items-center gap-1 p-1 bg-surface border border-border rounded-xl">
           {(['due', 'history'] as const).map(t => (
@@ -128,7 +213,7 @@ export default function PayoutsScreen() {
                 tab === t ? 'bg-purple/10 text-purple' : 'text-sub hover:text-text'
               }`}
             >
-              {t === 'due' ? `Due this week${runnable.length ? ` (${runnable.length})` : ''}` : 'History'}
+              {t === 'due' ? `Due${runnable.length ? ` (${runnable.length})` : ''}` : 'History'}
             </button>
           ))}
         </div>
@@ -139,23 +224,7 @@ export default function PayoutsScreen() {
 
       {tab === 'due' ? (
         <>
-          {/* Run bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-4 bg-surface border border-border rounded-xl">
-            <div>
-              <div className="text-sm font-semibold text-text">
-                {selectedRows.length} restaurant{selectedRows.length === 1 ? '' : 's'} selected · {rupees(selectedTotal)}
-              </div>
-              <div className="text-xs text-sub mt-0.5">Paid from OG's bank account to each restaurant's account for the cycle shown.</div>
-            </div>
-            <button
-              onClick={() => void runBatch()}
-              disabled={running || selectedRows.length === 0}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-purple text-white text-sm font-semibold disabled:opacity-40"
-            >
-              <Banknote size={16} /> {running ? 'Running…' : 'Run payouts'}
-            </button>
-          </div>
-
+          <p className="text-sm text-sub">Review each restaurant's completed orders, then pay it individually from OG's bank account.</p>
           {loading && due.length === 0 ? (
             <p className="text-sm text-sub py-8 text-center">Loading…</p>
           ) : runnable.length === 0 && blocked.length === 0 ? (
@@ -165,35 +234,40 @@ export default function PayoutsScreen() {
               <table className="w-full text-sm">
                 <thead className="bg-surface text-sub">
                   <tr>
-                    <th className="p-3 text-left w-8">
-                      <input type="checkbox" checked={runnable.length > 0 && selected.size === runnable.length} onChange={toggleAll} />
-                    </th>
                     <th className="p-3 text-left font-semibold">Restaurant</th>
                     <th className="p-3 text-left font-semibold">Cycle</th>
+                    <th className="p-3 text-right font-semibold">Orders</th>
                     <th className="p-3 text-left font-semibold">Account</th>
                     <th className="p-3 text-right font-semibold">Net payout</th>
+                    <th className="p-3 text-right font-semibold"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {runnable.map(d => (
-                    <tr key={keyOf(d)} className="border-t border-border">
-                      <td className="p-3"><input type="checkbox" checked={selected.has(keyOf(d))} onChange={() => toggle(d)} /></td>
+                    <tr key={`${d.restaurantId}|${d.cycle.cycleStart}`} className="border-t border-border">
                       <td className="p-3 font-medium text-text">
                         {d.restaurantName}
                         {d.existingStatus === 'failed' && <span className="ml-2 text-xs text-red-600">(retry)</span>}
                       </td>
                       <td className="p-3 text-sub">{d.cycle.label}</td>
+                      <td className="p-3 text-right text-sub">{d.cycle.orders}</td>
                       <td className="p-3 text-sub">{d.accountLast4 ? `••••${d.accountLast4}` : '—'}</td>
                       <td className="p-3 text-right font-semibold text-text">{rupees(d.cycle.netPayoutPaise)}</td>
+                      <td className="p-3 text-right">
+                        <button onClick={() => void openReview(d)} className="px-3 py-1.5 rounded-lg bg-purple/10 text-purple text-xs font-semibold">
+                          Review &amp; pay
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {blocked.map(d => (
-                    <tr key={keyOf(d)} className="border-t border-border opacity-60">
-                      <td className="p-3"><AlertTriangle size={15} className="text-amber-500" /></td>
-                      <td className="p-3 font-medium text-text">{d.restaurantName}</td>
+                    <tr key={`${d.restaurantId}|${d.cycle.cycleStart}`} className="border-t border-border opacity-60">
+                      <td className="p-3 font-medium text-text flex items-center gap-1.5"><AlertTriangle size={14} className="text-amber-500" /> {d.restaurantName}</td>
                       <td className="p-3 text-sub">{d.cycle.label}</td>
-                      <td className="p-3 text-amber-600 text-xs">No bank details — add to pay</td>
+                      <td className="p-3 text-right text-sub">{d.cycle.orders}</td>
+                      <td className="p-3 text-amber-600 text-xs">No bank details</td>
                       <td className="p-3 text-right font-semibold text-text">{rupees(d.cycle.netPayoutPaise)}</td>
+                      <td className="p-3" />
                     </tr>
                   ))}
                 </tbody>

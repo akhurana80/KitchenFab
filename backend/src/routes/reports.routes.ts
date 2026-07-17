@@ -8,7 +8,7 @@ import {
 } from "../services/admin-reports.service";
 import { todayIST } from "../services/restaurant-finance.service";
 import {
-  getDuePayouts, runPayoutBatch, simulatePayout, retryPayout, listPayouts,
+  getDuePayouts, getPayoutCycleDetail, runPayoutBatch, simulatePayout, retryPayout, listPayouts,
 } from "../services/payout.service";
 
 export const reportsRoutes = Router();
@@ -240,7 +240,17 @@ reportsRoutes.get("/payouts", async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-/** Run the batch — money only moves on this explicit admin action. */
+/** Review payload: one restaurant's cycle — every completed order + totals,
+ *  so an admin can verify before paying that restaurant individually. */
+reportsRoutes.get("/payouts/cycle", async (req, res, next) => {
+  try {
+    const q = z.object({ restaurantId: z.string().uuid(), cycleStart: DATE }).parse(req.query);
+    res.json(await getPayoutCycleDetail(q.restaurantId, q.cycleStart));
+  } catch (e) { next(e); }
+});
+
+/** Run the batch — money only moves on this explicit admin action. Pass a
+ *  single cycle to pay one restaurant after review; omit to pay all due. */
 reportsRoutes.post("/payouts/run", async (req, res, next) => {
   try {
     const body = z.object({

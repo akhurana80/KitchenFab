@@ -145,6 +145,31 @@ export type DuePayout = {
   blocked: boolean;
 };
 
+/** One completed order inside a payout cycle (admin review list). */
+export type PayoutCycleOrder = {
+  id: string;
+  createdAt: string;
+  orderType: string;
+  status: string;
+  itemsPaise: number;
+  packagingPaise: number;
+  grossPaise: number;
+};
+
+/** Full review payload for one restaurant's one weekly cycle. */
+export type PayoutCycleDetail = {
+  restaurantId: string;
+  restaurantName: string;
+  cycle: PayoutCycle;
+  bankName: string | null;
+  ifscCode: string | null;
+  accountLast4: string | null;
+  hasBankDetails: boolean;
+  existingStatus: PayoutStatus | null;
+  orders: PayoutCycleOrder[];
+  ordersGrossPaise: number;
+};
+
 /** A persisted payout record. */
 export type PayoutRow = {
   id: string;

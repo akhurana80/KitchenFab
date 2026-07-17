@@ -1,7 +1,7 @@
 import { config } from './config';
 import type {
   AdminChargesResponse, AdminDashboard, ChargeConfigRow, ChargeType,
-  DriverOnboardingApplication, DriverOrder, DuePayout, PayoutRow,
+  DriverOnboardingApplication, DriverOrder, DuePayout, PayoutCycleDetail, PayoutRow,
   OrderSummary, PaymentProvider, PayoutCycle, Restaurant, RestaurantInvoice, RestaurantOrder,
   MenuItem, Role, WalletSummary,
 } from './types';
@@ -277,6 +277,9 @@ export class ApiClient {
   // ── Weekly restaurant payouts (OG bank → restaurant bank) ──
   duePayouts(token: string) {
     return this.get<{ due: DuePayout[] }>('/api/v1/reports/payouts/due', { token });
+  }
+  payoutCycleDetail(token: string, restaurantId: string, cycleStart: string) {
+    return this.get<PayoutCycleDetail>(`/api/v1/reports/payouts/cycle?restaurantId=${restaurantId}&cycleStart=${cycleStart}`, { token });
   }
   payoutHistory(token: string, limit = 100) {
     return this.get<{ payouts: PayoutRow[] }>(`/api/v1/reports/payouts?limit=${limit}`, { token });

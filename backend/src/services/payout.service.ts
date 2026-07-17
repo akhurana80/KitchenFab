@@ -3,6 +3,7 @@ import { sendPushToUser } from "./push.service";
 import {
   getFinanceConfig,
   getPayoutCycles,
+  getCycleOrders,
   todayIST,
   type PayoutCycle,
 } from "./restaurant-finance.service";
@@ -152,6 +153,82 @@ export async function getDuePayouts(): Promise<DuePayout[]> {
     }
   }
   return due;
+}
+
+export type PayoutCycleOrder = {
+  id: string;
+  createdAt: string;
+  orderType: string;
+  status: string;
+  itemsPaise: number;
+  packagingPaise: number;
+  grossPaise: number;
+};
+
+export type PayoutCycleDetail = {
+  restaurantId: string;
+  restaurantName: string;
+  cycle: PayoutCycle;
+  bankName: string | null;
+  ifscCode: string | null;
+  accountLast4: string | null;
+  hasBankDetails: boolean;
+  existingStatus: PayoutStatus | null;
+  orders: PayoutCycleOrder[];
+  ordersGrossPaise: number;   // sum of gross across the listed orders (verify vs cycle.grossPaise)
+};
+
+/**
+ * Full review payload for ONE restaurant's ONE weekly cycle: every completed
+ * order in the window with its amount + the cycle totals, so an admin can
+ * verify the orders before paying this restaurant individually.
+ */
+export async function getPayoutCycleDetail(restaurantId: string, cycleStart: string): Promise<PayoutCycleDetail> {
+  const cfg = await getFinanceConfig(restaurantId);
+  if (!cfg) throw Object.assign(new Error("Restaurant not found"), { status: 404 });
+
+  const { currentCycle, pastCycles } = await getPayoutCycles(cfg);
+  const cycle = [currentCycle, ...pastCycles].find(c => c.cycleStart === cycleStart);
+  if (!cycle) throw Object.assign(new Error("No orders in this cycle"), { status: 404 });
+
+  const raw = await getCycleOrders(cfg, cycleStart);
+  const orders: PayoutCycleOrder[] = raw.map(o => {
+    const items = Number(o.subtotal_paise);
+    const pack = Number(o.packaging_paise);
+    return {
+      id: o.id,
+      createdAt: String(o.created_at),
+      orderType: o.order_type,
+      status: o.status,
+      itemsPaise: items,
+      packagingPaise: pack,
+      grossPaise: items + pack,
+    };
+  });
+  const ordersGrossPaise = orders.reduce((s, o) => s + o.grossPaise, 0);
+
+  const bank = await query<{ bank_name: string | null; ifsc_code: string | null; bank_account_number: string | null; bank_account_last4: string | null }>(
+    `select bank_name, ifsc_code, bank_account_number, bank_account_last4 from restaurants where id = $1`,
+    [restaurantId]
+  );
+  const b = bank.rows[0];
+  const existing = await query<{ status: PayoutStatus }>(
+    `select status from restaurant_payouts where restaurant_id = $1 and cycle_start = $2`,
+    [restaurantId, cycleStart]
+  );
+
+  return {
+    restaurantId,
+    restaurantName: cfg.name,
+    cycle,
+    bankName: b?.bank_name ?? null,
+    ifscCode: b?.ifsc_code ?? null,
+    accountLast4: b?.bank_account_last4 ?? last4(b?.bank_account_number ?? null),
+    hasBankDetails: Boolean(b?.ifsc_code && b?.bank_account_number),
+    existingStatus: existing.rows[0]?.status ?? null,
+    orders,
+    ordersGrossPaise,
+  };
 }
 
 export type RunBatchResult = {

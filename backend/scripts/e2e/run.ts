@@ -296,7 +296,13 @@ async function main() {
       const mine = (due.body?.due ?? []).filter((d: any) => d.restaurantId === RID_P && d.cycle.cycleStart === cycleStart);
       ok2xx("GET /reports/payouts/due lists seeded cycle", due, () => mine.length === 1 && mine[0].blocked === false && mine[0].cycle.netPayoutPaise > 0);
 
-      // Run the batch for just this cycle → sandbox returns processing.
+      // Per-restaurant review: the cycle's completed orders + totals, verified
+      // before paying. The seeded order (gross 202000) must appear.
+      const detail = await api("GET", `/reports/payouts/cycle?restaurantId=${RID_P}&cycleStart=${cycleStart}`, { token: T.superAdmin });
+      ok2xx("GET /reports/payouts/cycle → orders + total for review", detail, b =>
+        Array.isArray(b.orders) && b.orders.length === 1 && b.ordersGrossPaise === 202000 && b.cycle.netPayoutPaise > 0 && b.hasBankDetails === true);
+
+      // Run for just this one restaurant/cycle → sandbox returns processing.
       const run1 = await api("POST", "/reports/payouts/run", { token: T.superAdmin, body: { cycles: [{ restaurantId: RID_P, cycleStart }] } });
       ok2xx("POST /reports/payouts/run → processing", run1, b => b.ran === 1 && b.processing === 1 && b.failed === 0);
 
