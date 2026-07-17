@@ -154,9 +154,11 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(payableTotal * 0.25) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
-  // Cash (COD / COP) is only allowed while the cash-payable amount is ≤ ₹500.
-  // Over that, the customer must pick an online method.
-  const cashAllowed = payableTotal <= CASH_LIMIT_PAISE;
+  // Cash on Delivery is only allowed while the ORDER total is ≤ ₹500. Base this
+  // on grandTotal (the order value), NOT payableTotal — otherwise applying OG
+  // wallet credit shrinks the payable amount under the cap and silently re-enables
+  // COD on a large order, which is exactly what the ₹500 cap exists to prevent.
+  const cashAllowed = grandTotal <= CASH_LIMIT_PAISE;
 
   // If the order crosses the cash cap while a cash method is selected, move the
   // customer to the first available online method so the CTA/summary stay honest.
