@@ -198,10 +198,16 @@ export class ApiClient {
     if (opts.limit)  p.set('limit',  String(opts.limit));
     if (opts.search) p.set('search', opts.search);
     const qs = p.toString();
-    return this.get<{ items: Array<{ id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean }>; total: number; page: number; totalPages: number }>(`/api/v1/admin/restaurants${qs ? `?${qs}` : ''}`, { token });
+    return this.get<{ items: Array<{ id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean; cuisine_type?: string | null; owner_phone?: string | null; owner_email?: string | null; supports_delivery?: boolean; supports_pickup?: boolean; supports_dine_in?: boolean; supports_quick_dine_in?: boolean }>; total: number; page: number; totalPages: number }>(`/api/v1/admin/restaurants${qs ? `?${qs}` : ''}`, { token });
   }
   updateRestaurantApproval(token: string, id: string, status: 'approved' | 'rejected' | 'pending', rejectionReason?: string) {
     return this.patch(`/api/v1/admin/restaurants/${id}/approval`, { status, rejectionReason }, { token });
+  }
+  /** Admin toggles order types on any restaurant (mirrors the mobile Manage panel). */
+  adminUpdateRestaurantOrderTypes(token: string, id: string, input: {
+    supportsDelivery?: boolean; supportsPickup?: boolean; supportsDineIn?: boolean; supportsQuickDineIn?: boolean;
+  }) {
+    return this.patch<{ id: string; supports_delivery: boolean; supports_pickup: boolean; supports_dine_in: boolean; supports_quick_dine_in: boolean }>(`/api/v1/admin/restaurants/${id}/order-types`, input, { token });
   }
   adminCharges(token: string, restaurantId: string) {
     return this.get<AdminChargesResponse>(`/api/v1/admin/charges/${restaurantId}`, { token });
