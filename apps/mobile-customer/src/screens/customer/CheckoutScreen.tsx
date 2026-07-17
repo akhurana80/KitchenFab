@@ -154,11 +154,11 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(payableTotal * 0.25) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
-  // Cash on Delivery is only allowed while the ORDER total is ≤ ₹500. Base this
-  // on grandTotal (the order value), NOT payableTotal — otherwise applying OG
-  // wallet credit shrinks the payable amount under the cap and silently re-enables
-  // COD on a large order, which is exactly what the ₹500 cap exists to prevent.
-  const cashAllowed = grandTotal <= CASH_LIMIT_PAISE;
+  // Cash on Delivery is capped by the CASH the rider actually collects at the
+  // door (payableTotal = grand total − OG wallet credit), not the order value.
+  // So a ₹756 order fully covered by wallet (₹0 to pay) allows COD, and ₹300 of
+  // wallet on that order (₹456 cash) also allows it — but ₹756 in cash does not.
+  const cashAllowed = payableTotal <= CASH_LIMIT_PAISE;
 
   // If the order crosses the cash cap while a cash method is selected, move the
   // customer to the first available online method so the CTA/summary stay honest.
@@ -241,7 +241,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     // limit even if state slips through (e.g. total changed after selection).
     if (isCashMethod(paymentMethod) && !cashAllowed) {
       errorFeedback();
-      showToast({ message: `Cash isn't available above ${formatCurrency(CASH_LIMIT_PAISE)}. Please choose an online payment method.`, type: 'error' });
+      showToast({ message: `Cash on Delivery is only for amounts up to ${formatCurrency(CASH_LIMIT_PAISE)}. Please choose an online payment method.`, type: 'error' });
       return;
     }
     if (items.length === 0) return;
@@ -690,7 +690,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
               <View style={styles.cashLimitBanner}>
                 <Ionicons name="information-circle" size={18} color={colors.warning} style={{ marginTop: 1 }} />
                 <Text style={styles.cashLimitText}>
-                  Cash isn't available on orders above {formatCurrency(CASH_LIMIT_PAISE)}. Please pay by UPI, card, or net banking to place this order.
+                  Cash on Delivery is only for amounts up to {formatCurrency(CASH_LIMIT_PAISE)}. This order needs more than that in cash — pay by UPI, card, or net banking (or use OG wallet to bring the cash amount down).
                 </Text>
               </View>
             )}
@@ -708,7 +708,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
                   onPress={() => {
                     if (disabled) {
                       errorFeedback();
-                      showToast({ message: `Cash is only available on orders up to ${formatCurrency(CASH_LIMIT_PAISE)}. Choose an online option to continue.`, type: 'info' });
+                      showToast({ message: `Cash on Delivery is only for amounts up to ${formatCurrency(CASH_LIMIT_PAISE)}. Apply OG wallet or choose an online option to continue.`, type: 'info' });
                       return;
                     }
                     selectionTap();
@@ -719,7 +719,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
                   <View style={styles.methodBody}>
                     <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive, disabled && styles.methodTextDisabled]}>{m.label}</Text>
                     <Text style={[styles.methodSub, disabled && styles.methodTextDisabled]}>
-                      {disabled ? `Not available above ${formatCurrency(CASH_LIMIT_PAISE)}` : m.sub}
+                      {disabled ? `Cash amount over ${formatCurrency(CASH_LIMIT_PAISE)}` : m.sub}
                     </Text>
                   </View>
                   {!disabled && (
