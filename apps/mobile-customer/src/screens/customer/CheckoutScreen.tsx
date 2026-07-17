@@ -44,6 +44,14 @@ const PICKUP_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' &&
 const DINEIN_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop' && m.key !== 'coc');
 const QUICKDINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
+// Cash on Delivery is capped: an order whose cash-payable amount exceeds ₹500
+// must be paid online (UPI / card / net banking). Keeps large sums off doorstep
+// cash. Cash on Pickup ('cop') and Cash at Counter ('coc') are exempt — they are
+// settled at the restaurant, not handed to a rider on the road.
+const CASH_LIMIT_PAISE = 50000;
+const CASH_METHODS: PaymentMethod[] = ['cod'];
+const isCashMethod = (m: PaymentMethod) => CASH_METHODS.includes(m);
+
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports, packagingPaise, charges } = useCart();
   const { profile } = useAuth();
@@ -146,6 +154,19 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(payableTotal * 0.25) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
 
+  // Cash (COD / COP) is only allowed while the cash-payable amount is ≤ ₹500.
+  // Over that, the customer must pick an online method.
+  const cashAllowed = payableTotal <= CASH_LIMIT_PAISE;
+
+  // If the order crosses the cash cap while a cash method is selected, move the
+  // customer to the first available online method so the CTA/summary stay honest.
+  useEffect(() => {
+    if (!cashAllowed && isCashMethod(paymentMethod)) {
+      const firstOnline = availablePaymentMethods.find(m => !isCashMethod(m.key));
+      if (firstOnline) setPaymentMethod(firstOnline.key);
+    }
+  }, [cashAllowed, paymentMethod, availablePaymentMethods]);
+
   const dateSlots = useMemo(() => {
     const slots = [{ key: 'asap', label: 'Today', sub: 'ASAP' }];
     const now = new Date();
@@ -212,6 +233,13 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     if (isDineIn && selectedDate !== 'asap' && !selectedTime) {
       errorFeedback();
       showToast({ message: 'Select a time slot to continue', type: 'error' });
+      return;
+    }
+    // Cash cap guard — the UI blocks this, but never place a cash order over the
+    // limit even if state slips through (e.g. total changed after selection).
+    if (isCashMethod(paymentMethod) && !cashAllowed) {
+      errorFeedback();
+      showToast({ message: `Cash isn't available above ${formatCurrency(CASH_LIMIT_PAISE)}. Please choose an online payment method.`, type: 'error' });
       return;
     }
     if (items.length === 0) return;
@@ -656,22 +684,50 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         <FadeSlideIn delay={360}>
           <Card elevation="sm" style={styles.cardGap}>
             <Text style={styles.sectionLabel}>Payment Method</Text>
-            {availablePaymentMethods.map(m => (
-              <PressableScale
-                key={m.key}
-                style={[styles.methodRow, paymentMethod === m.key && styles.methodRowActive]}
-                onPress={() => { selectionTap(); setPaymentMethod(m.key); }}
-              >
-                <Text style={styles.methodIcon}>{m.icon}</Text>
-                <View style={styles.methodBody}>
-                  <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive]}>{m.label}</Text>
-                  <Text style={styles.methodSub}>{m.sub}</Text>
-                </View>
-                <View style={[styles.radio, paymentMethod === m.key && styles.radioActive]}>
-                  {paymentMethod === m.key && <View style={styles.radioInner} />}
-                </View>
-              </PressableScale>
-            ))}
+            {availablePaymentMethods.some(m => isCashMethod(m.key)) && !cashAllowed && (
+              <View style={styles.cashLimitBanner}>
+                <Ionicons name="information-circle" size={18} color={colors.warning} style={{ marginTop: 1 }} />
+                <Text style={styles.cashLimitText}>
+                  Cash isn't available on orders above {formatCurrency(CASH_LIMIT_PAISE)}. Please pay by UPI, card, or net banking to place this order.
+                </Text>
+              </View>
+            )}
+            {availablePaymentMethods.map(m => {
+              const disabled = isCashMethod(m.key) && !cashAllowed;
+              return (
+                <PressableScale
+                  key={m.key}
+                  disabled={disabled}
+                  style={[
+                    styles.methodRow,
+                    paymentMethod === m.key && styles.methodRowActive,
+                    disabled && styles.methodRowDisabled,
+                  ]}
+                  onPress={() => {
+                    if (disabled) {
+                      errorFeedback();
+                      showToast({ message: `Cash is only available on orders up to ${formatCurrency(CASH_LIMIT_PAISE)}. Choose an online option to continue.`, type: 'info' });
+                      return;
+                    }
+                    selectionTap();
+                    setPaymentMethod(m.key);
+                  }}
+                >
+                  <Text style={[styles.methodIcon, disabled && styles.methodTextDisabled]}>{m.icon}</Text>
+                  <View style={styles.methodBody}>
+                    <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive, disabled && styles.methodTextDisabled]}>{m.label}</Text>
+                    <Text style={[styles.methodSub, disabled && styles.methodTextDisabled]}>
+                      {disabled ? `Not available above ${formatCurrency(CASH_LIMIT_PAISE)}` : m.sub}
+                    </Text>
+                  </View>
+                  {!disabled && (
+                    <View style={[styles.radio, paymentMethod === m.key && styles.radioActive]}>
+                      {paymentMethod === m.key && <View style={styles.radioInner} />}
+                    </View>
+                  )}
+                </PressableScale>
+              );
+            })}
           </Card>
         </FadeSlideIn>
 
@@ -975,11 +1031,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   methodRowActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
+  methodRowDisabled: { opacity: 0.5, backgroundColor: colors.surface },
   methodIcon: { fontSize: 22, width: 32, textAlign: 'center' },
   methodBody: { flex: 1 },
   methodLabel: { fontSize: 14, fontWeight: fontWeights.bold, color: colors.text },
   methodLabelActive: { color: colors.primary },
   methodSub: { ...typography.xs, color: colors.textMuted, marginTop: 2 },
+  methodTextDisabled: { color: colors.textMuted },
+  cashLimitBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
+    padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm,
+    backgroundColor: 'rgba(245,158,11,0.12)',
+    borderWidth: 1, borderColor: 'rgba(245,158,11,0.35)',
+  },
+  cashLimitText: { ...typography.xs, color: colors.text, flex: 1, lineHeight: 17 },
   radio: {
     width: 20, height: 20, borderRadius: 10,
     borderWidth: 2, borderColor: colors.border,
