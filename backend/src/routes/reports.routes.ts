@@ -7,6 +7,9 @@ import {
   settlementRegister, tdsReport, toCsv,
 } from "../services/admin-reports.service";
 import { todayIST } from "../services/restaurant-finance.service";
+import {
+  getDuePayouts, runPayoutBatch, simulatePayout, retryPayout, listPayouts,
+} from "../services/payout.service";
 
 export const reportsRoutes = Router();
 reportsRoutes.use(requireAuth, requireRole("admin", "super_admin"));
@@ -215,5 +218,55 @@ reportsRoutes.post("/cash-deposits", async (req, res, next) => {
     }).parse(req.body);
     const row = await recordCashDeposit(body.driverId, body.amountPaise, req.user!.id, body.note);
     res.status(201).json(row);
+  } catch (e) { next(e); }
+});
+
+// ── Restaurant payouts (OG bank → restaurant bank, weekly) ───────────────────
+// Admin-gated (router-level requireRole above). Sandbox for the FNF pilot;
+// swaps to RazorpayX Payouts when live keys are configured.
+
+/** Due + blocked cycles: what an admin would pay this week. */
+reportsRoutes.get("/payouts/due", async (_req, res, next) => {
+  try {
+    res.json({ due: await getDuePayouts() });
+  } catch (e) { next(e); }
+});
+
+/** Payout history (all statuses), newest first. */
+reportsRoutes.get("/payouts", async (req, res, next) => {
+  try {
+    const limit = z.coerce.number().int().min(1).max(500).optional().parse(req.query.limit) ?? 100;
+    res.json({ payouts: await listPayouts(limit) });
+  } catch (e) { next(e); }
+});
+
+/** Run the batch — money only moves on this explicit admin action. */
+reportsRoutes.post("/payouts/run", async (req, res, next) => {
+  try {
+    const body = z.object({
+      cycles: z.array(z.object({
+        restaurantId: z.string().uuid(),
+        cycleStart: DATE,
+      })).optional(),
+    }).parse(req.body ?? {});
+    const result = await runPayoutBatch(req.user!.id, body.cycles);
+    res.json(result);
+  } catch (e) { next(e); }
+});
+
+/** Sandbox resolution: processing → paid|failed (mirrors payment simulate). */
+reportsRoutes.post("/payouts/:id/simulate", async (req, res, next) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+    const body = z.object({ outcome: z.enum(["success", "failure"]) }).parse(req.body);
+    res.json(await simulatePayout(id, body.outcome));
+  } catch (e) { next(e); }
+});
+
+/** Re-run a failed payout. */
+reportsRoutes.post("/payouts/:id/retry", async (req, res, next) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+    res.json(await retryPayout(id, req.user!.id));
   } catch (e) { next(e); }
 });

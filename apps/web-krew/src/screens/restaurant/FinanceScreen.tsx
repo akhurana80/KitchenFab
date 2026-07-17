@@ -221,6 +221,12 @@ export default function RestaurantFinanceScreen() {
                         <p className="text-xs text-muted font-semibold uppercase tracking-wider">Payout date</p>
                         <p className="text-sm font-bold text-text mt-1">{fmtDate(selectedPast.payoutDate)}</p>
                       </div>
+                      {selectedPast.payoutStatus === 'paid' && selectedPast.payoutRef && (
+                        <div className="col-span-2">
+                          <p className="text-xs text-muted font-semibold uppercase tracking-wider">UTR / Reference</p>
+                          <p className="text-sm font-bold text-text mt-1 font-mono">{selectedPast.payoutRef}</p>
+                        </div>
+                      )}
                     </div>
                     <CycleBreakdown cycle={selectedPast} />
                   </div>

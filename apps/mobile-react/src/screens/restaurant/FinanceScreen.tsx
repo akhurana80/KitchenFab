@@ -225,6 +225,12 @@ export function RestaurantFinanceScreen() {
                             <Text style={styles.colValue}>{fmtDate(selectedPast.payoutDate)}</Text>
                           </View>
                         </View>
+                        {selectedPast.payoutStatus === "paid" && selectedPast.payoutRef ? (
+                          <View style={{ marginTop: 14 }}>
+                            <Text style={styles.colLabel}>UTR / Reference</Text>
+                            <Text style={[styles.colValue, { fontFamily: "monospace" }]}>{selectedPast.payoutRef}</Text>
+                          </View>
+                        ) : null}
                         <CycleBreakdown cycle={selectedPast} />
                       </Card>
                     </FadeSlideIn>

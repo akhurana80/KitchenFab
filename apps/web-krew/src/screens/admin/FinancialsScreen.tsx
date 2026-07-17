@@ -1,13 +1,14 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { FileText, IndianRupee } from '../../components/icons';
+import { FileText, IndianRupee, Banknote } from '../../components/icons';
 
-// Financials groups Reports and Charges under a single admin nav entry.
-// Each sub-option keeps its own route (/admin/financials/reports|charges)
+// Financials groups Reports, Charges, and Payouts under a single admin nav entry.
+// Each sub-option keeps its own route (/admin/financials/reports|charges|payouts)
 // so deep links and bookmarks keep working.
 
 const SUB_TABS = [
   { to: 'reports', icon: FileText,    label: 'Reports' },
   { to: 'charges', icon: IndianRupee, label: 'Charges' },
+  { to: 'payouts', icon: Banknote,    label: 'Payouts' },
 ];
 
 export default function FinancialsScreen() {

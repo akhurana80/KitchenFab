@@ -20,6 +20,7 @@ import AdminRestaurantsScreen from './screens/admin/RestaurantsScreen';
 import AdminFinancialsScreen from './screens/admin/FinancialsScreen';
 import AdminReportsScreen from './screens/admin/ReportsScreen';
 import AdminChargesScreen from './screens/admin/ChargesScreen';
+import AdminPayoutsScreen from './screens/admin/PayoutsScreen';
 import AdminProfileScreen from './screens/admin/ProfileScreen';
 import OperationsScreen from './screens/admin/OperationsScreen';
 import FleetScreen from './screens/delivery-admin/FleetScreen';
@@ -97,6 +98,7 @@ export default function App() {
             <Route index element={<Navigate to="reports" replace />} />
             <Route path="reports" element={<AdminReportsScreen />} />
             <Route path="charges" element={<AdminChargesScreen />} />
+            <Route path="payouts" element={<AdminPayoutsScreen />} />
           </Route>
           {/* Old bookmarks: Reports and Charges now live under Financials;
               the standalone Refunds tab was folded into the Refund Statement report */}

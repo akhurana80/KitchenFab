@@ -13,6 +13,7 @@ import {
   getMonthlyInvoice, renderInvoiceHtml, renderCycleCsv, weekStart, FinanceConfig,
 } from "../services/restaurant-finance.service";
 import { resolveCharges } from "../services/charge-config.service";
+import { getRestaurantPayoutStatuses } from "../services/payout.service";
 
 export const restaurantRoutes = Router();
 
@@ -316,11 +317,25 @@ restaurantRoutes.get("/:restaurantId/finance/payouts", financeAuth, async (req, 
     const cfg = await financeConfigFor(req, res);
     if (!cfg) return;
     const { currentCycle, pastCycles } = await getPayoutCycles(cfg);
+    // Overlay REAL payout status/UTR (from restaurant_payouts) onto past cycles,
+    // replacing the date-guessed "paid" with what actually moved. Cycles with no
+    // payout row yet keep the computed status (a payout hasn't been run).
+    const statuses = await getRestaurantPayoutStatuses(cfg.id);
+    const pastWithStatus = pastCycles.map(c => {
+      const real = statuses[c.cycleStart];
+      if (!real) return c;
+      return {
+        ...c,
+        status: real.status === "paid" ? "paid" : real.status === "failed" ? "processing" : real.status,
+        payoutStatus: real.status,        // pending|processing|paid|failed (real)
+        payoutRef: real.providerRef,      // UTR once paid
+      };
+    });
     res.json({
       commissionRate: Number(cfg.commission_rate),
       convenienceFeePaise: Number(cfg.convenience_fee_paise),
       currentCycle,
-      pastCycles,
+      pastCycles: pastWithStatus,
     });
   } catch (error) {
     next(error);

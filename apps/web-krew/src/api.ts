@@ -1,7 +1,7 @@
 import { config } from './config';
 import type {
   AdminChargesResponse, AdminDashboard, ChargeConfigRow, ChargeType,
-  DriverOnboardingApplication, DriverOrder,
+  DriverOnboardingApplication, DriverOrder, DuePayout, PayoutRow,
   OrderSummary, PaymentProvider, PayoutCycle, Restaurant, RestaurantInvoice, RestaurantOrder,
   MenuItem, Role, WalletSummary,
 } from './types';
@@ -273,6 +273,22 @@ export class ApiClient {
   }
   recordCashDeposit(token: string, driverId: string, amountPaise: number, note?: string) {
     return this.post('/api/v1/reports/cash-deposits', { driverId, amountPaise, note }, { token });
+  }
+  // ── Weekly restaurant payouts (OG bank → restaurant bank) ──
+  duePayouts(token: string) {
+    return this.get<{ due: DuePayout[] }>('/api/v1/reports/payouts/due', { token });
+  }
+  payoutHistory(token: string, limit = 100) {
+    return this.get<{ payouts: PayoutRow[] }>(`/api/v1/reports/payouts?limit=${limit}`, { token });
+  }
+  runPayouts(token: string, cycles?: { restaurantId: string; cycleStart: string }[]) {
+    return this.post<{ ran: number; paid: number; processing: number; failed: number; skipped: number; results: Array<{ restaurantId: string; cycleStart: string; status: string; reason?: string }> }>('/api/v1/reports/payouts/run', cycles ? { cycles } : {}, { token });
+  }
+  simulatePayout(token: string, id: string, outcome: 'success' | 'failure') {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/simulate`, { outcome }, { token });
+  }
+  retryPayout(token: string, id: string) {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/retry`, {}, { token });
   }
   driverOnboardingApplications(token: string) { return this.get<DriverOnboardingApplication[]>('/api/v1/driver-onboarding/admin/applications', { token }); }
   updateDriverApplicationApproval(token: string, id: string, status: 'approved' | 'rejected' | 'pending', note?: string) {

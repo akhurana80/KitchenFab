@@ -125,6 +125,49 @@ export type PayoutCycle = {
   gstOnChargesPaise: number;
   netPayoutPaise: number;
   status: 'current' | 'processing' | 'paid';
+  payoutStatus?: PayoutStatus;   // real status once a payout row exists
+  payoutRef?: string | null;     // UTR once paid
+};
+
+export type PayoutStatus = 'pending' | 'processing' | 'paid' | 'failed';
+
+/** A weekly cycle OG owes a restaurant, ready to be paid out. */
+export type DuePayout = {
+  restaurantId: string;
+  restaurantName: string;
+  cycle: PayoutCycle;
+  bankName: string | null;
+  ifscCode: string | null;
+  accountLast4: string | null;
+  hasBankDetails: boolean;
+  existingPayoutId: string | null;
+  existingStatus: PayoutStatus | null;
+  blocked: boolean;
+};
+
+/** A persisted payout record. */
+export type PayoutRow = {
+  id: string;
+  restaurantId: string;
+  restaurantName: string;
+  cycleStart: string;
+  cycleEnd: string;
+  payoutDate: string;
+  ordersCount: number;
+  grossPaise: number;
+  commissionPaise: number;
+  convenienceFeePaise: number;
+  gstOnChargesPaise: number;
+  netPaise: number;
+  bankName: string | null;
+  ifscCode: string | null;
+  accountLast4: string | null;
+  status: PayoutStatus;
+  provider: 'sandbox' | 'razorpayx';
+  providerRef: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type RestaurantInvoice = {

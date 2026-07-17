@@ -45,6 +45,40 @@ async function backdateAutoCancel(orderId: string): Promise<boolean> {
   }
 }
 
+// Seed a completed order in a PAST weekly cycle + bank details on a restaurant,
+// so getDuePayouts() returns a runnable due row. Returns the cycle Monday
+// (YYYY-MM-DD) the payout batch will target. DB-direct, like backdateAutoCancel.
+async function seedPastCyclePayout(restaurantId: string, customerId: string): Promise<string | null> {
+  const url = process.env.DATABASE_URL;
+  if (!url) return null;
+  const { Client } = await import("pg");
+  const c = new Client({ connectionString: url });
+  try {
+    await c.connect();
+    // Two Mondays ago at noon IST → firmly a past, already-due cycle.
+    const r = await c.query<{ cycle_start: string; created_at: string }>(
+      `select (date_trunc('week', (now() at time zone 'Asia/Kolkata')) - interval '14 days')::date::text as cycle_start,
+              (date_trunc('week', (now() at time zone 'Asia/Kolkata')) - interval '14 days' + interval '12 hours') as created_at`
+    );
+    const cycleStart = r.rows[0].cycle_start;
+    await c.query(
+      `update restaurants set bank_name='E2E Bank', ifsc_code='HDFC0001234',
+              bank_account_number='000111222333', bank_account_last4='2333' where id=$1`,
+      [restaurantId]
+    );
+    await c.query(
+      `insert into orders (restaurant_id, customer_id, status, order_type, subtotal_paise, packaging_paise, total_paise, created_at)
+       values ($1, $2, 'delivered', 'delivery', 200000, 2000, 202000, $3)`,
+      [restaurantId, customerId, r.rows[0].created_at]
+    );
+    return cycleStart;
+  } catch {
+    return null;
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
 async function main() {
   // ── 1. Health + Auth (OG + KREW share this) ──────────────────────────────
   suite("Health & Auth");
@@ -248,6 +282,60 @@ async function main() {
   ok2xx("GET /delivery-admin/drivers", await api("GET", "/delivery-admin/drivers", { token: T.deliveryAdmin }), b => Array.isArray(b));
   ok2xx("GET /delivery-admin/orders", await api("GET", "/delivery-admin/orders", { token: T.deliveryAdmin }), b => Array.isArray(b));
   ok2xx("POST /marketplace/driver-incentives (create)", await api("POST", "/marketplace/driver-incentives", { token: T.deliveryAdmin, body: { title: "E2E Incentive", targetDeliveries: 10, rewardPaise: 30000 } }));
+
+  // ── 8b. Weekly restaurant payouts (OG bank → restaurant bank, sandbox) ────
+  suite("Restaurant Payouts (sandbox)");
+  {
+    const RID_P = RESTAURANTS.gurgaon;
+    const cycleStart = await seedPastCyclePayout(RID_P, USERS.customer2);
+    check("seeded past-cycle completed order + bank details", !!cycleStart, cycleStart ?? "no DATABASE_URL");
+
+    if (cycleStart) {
+      // The seeded cycle shows up as due, with bank details (not blocked).
+      const due = await api("GET", "/reports/payouts/due", { token: T.superAdmin });
+      const mine = (due.body?.due ?? []).filter((d: any) => d.restaurantId === RID_P && d.cycle.cycleStart === cycleStart);
+      ok2xx("GET /reports/payouts/due lists seeded cycle", due, () => mine.length === 1 && mine[0].blocked === false && mine[0].cycle.netPayoutPaise > 0);
+
+      // Run the batch for just this cycle → sandbox returns processing.
+      const run1 = await api("POST", "/reports/payouts/run", { token: T.superAdmin, body: { cycles: [{ restaurantId: RID_P, cycleStart }] } });
+      ok2xx("POST /reports/payouts/run → processing", run1, b => b.ran === 1 && b.processing === 1 && b.failed === 0);
+
+      // Idempotency: once processing, the cycle is no longer "due", so a second
+      // run finds nothing to send (ran=0) — no double-payment.
+      const run2 = await api("POST", "/reports/payouts/run", { token: T.superAdmin, body: { cycles: [{ restaurantId: RID_P, cycleStart }] } });
+      ok2xx("POST /reports/payouts/run again → nothing due (idempotent)", run2, b => b.ran === 0 && b.processing === 0 && b.paid === 0);
+
+      // Find the processing payout in history.
+      const hist1 = await api("GET", "/reports/payouts", { token: T.superAdmin });
+      const payout = (hist1.body?.payouts ?? []).find((p: any) => p.restaurantId === RID_P && p.cycleStart === cycleStart);
+      check("payout appears in history as processing", !!payout && payout.status === "processing", payout?.status);
+
+      if (payout) {
+        // Simulate failure → status failed.
+        const fail = await api("POST", `/reports/payouts/${payout.id}/simulate`, { token: T.superAdmin, body: { outcome: "failure" } });
+        ok2xx("POST /payouts/:id/simulate failure → failed", fail, b => b.status === "failed");
+
+        // A failed payout is retryable (re-runs the provider → processing again).
+        const retry = await api("POST", `/reports/payouts/${payout.id}/retry`, { token: T.superAdmin });
+        ok2xx("POST /payouts/:id/retry → processing", retry, b => b.status === "processing");
+
+        // Simulate success → paid, with a UTR stamped.
+        const paid = await api("POST", `/reports/payouts/${payout.id}/simulate`, { token: T.superAdmin, body: { outcome: "success" } });
+        ok2xx("POST /payouts/:id/simulate success → paid + UTR", paid, b => b.status === "paid" && !!b.providerRef);
+
+        // The restaurant's own finance screen now reflects the REAL paid status + UTR.
+        const rfin = await api("GET", `/restaurants/${RID_P}/finance/payouts`, { token: T.superAdmin });
+        const past = (rfin.body?.pastCycles ?? []).find((cc: any) => cc.cycleStart === cycleStart);
+        ok2xx("restaurant finance shows real paid status + UTR", rfin, () => !!past && past.payoutStatus === "paid" && !!past.payoutRef);
+
+        // A paid payout can no longer be simulated.
+        expectStatus("simulate a paid payout → 400", await api("POST", `/reports/payouts/${payout.id}/simulate`, { token: T.superAdmin, body: { outcome: "success" } }), 400);
+      }
+
+      // RBAC: restaurant role cannot run payouts.
+      expectStatus("restaurant → POST /reports/payouts/run → 403", await api("POST", "/reports/payouts/run", { token: T.restaurant, body: {} }), 403);
+    }
+  }
 
   // ── 9. Authorization negatives (RBAC) ─────────────────────────────────────
   suite("Authorization (RBAC negatives)");

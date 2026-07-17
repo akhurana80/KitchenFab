@@ -4,13 +4,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, radius } from "../../theme";
 import { AdminReportsScreen } from "./ReportsScreen";
 import { AdminChargesScreen } from "./ChargesScreen";
+import { AdminPayoutsScreen } from "./PayoutsScreen";
 
-// Financials combines Reports and Charges into a single admin tab, mirroring
-// KREW web's /admin/financials with its Reports | Charges sub-options.
+// Financials combines Reports, Charges, and Payouts into a single admin tab,
+// mirroring KREW web's /admin/financials sub-options.
 
 const OPTIONS = [
   { id: "reports", label: "Reports" },
   { id: "charges", label: "Charges" },
+  { id: "payouts", label: "Payouts" },
 ] as const;
 
 type OptionId = (typeof OPTIONS)[number]["id"];
@@ -35,7 +37,9 @@ export function AdminFinancialsScreen() {
           );
         })}
       </View>
-      {active === "reports" ? <AdminReportsScreen embedded /> : <AdminChargesScreen embedded />}
+      {active === "reports" ? <AdminReportsScreen embedded />
+        : active === "charges" ? <AdminChargesScreen embedded />
+        : <AdminPayoutsScreen embedded />}
     </View>
   );
 }

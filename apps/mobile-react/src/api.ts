@@ -8,9 +8,11 @@ import {
   ChargeType,
   DriverOnboardingApplication,
   DriverOrder,
+  DuePayout,
   OrderSummary,
   PaymentProvider,
   PayoutCycle,
+  PayoutRow,
   RestaurantInvoice,
   RestaurantSearchResult,
   Role,
@@ -450,6 +452,23 @@ export class ApiClient {
 
   async restaurantFinanceInvoices(token: string, restaurantId: string) {
     return this.get<{ invoices: RestaurantInvoice[] }>(`/api/v1/restaurants/${restaurantId}/finance/invoices`, { token });
+  }
+
+  // ── Weekly restaurant payouts (admin) ──
+  async duePayouts(token: string) {
+    return this.get<{ due: DuePayout[] }>("/api/v1/reports/payouts/due", { token });
+  }
+  async payoutHistory(token: string, limit = 100) {
+    return this.get<{ payouts: PayoutRow[] }>(`/api/v1/reports/payouts?limit=${limit}`, { token });
+  }
+  async runPayouts(token: string, cycles?: { restaurantId: string; cycleStart: string }[]) {
+    return this.post<{ ran: number; paid: number; processing: number; failed: number; skipped: number }>("/api/v1/reports/payouts/run", cycles ? { cycles } : {}, { token });
+  }
+  async simulatePayout(token: string, id: string, outcome: "success" | "failure") {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/simulate`, { outcome }, { token });
+  }
+  async retryPayout(token: string, id: string) {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/retry`, {}, { token });
   }
 
   async adminDashboard(token: string) {
