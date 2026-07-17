@@ -45,6 +45,7 @@ export function AdminPayoutsScreen({ embedded = false }: { embedded?: boolean })
   const [review, setReview] = useState<PayoutCycleDetail | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);   // order list collapsed by default
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -69,6 +70,7 @@ export function AdminPayoutsScreen({ embedded = false }: { embedded?: boolean })
     if (!token) return;
     setReviewLoading(true);
     setReview(null);
+    setOrdersOpen(false);
     try {
       setReview(await api.payoutCycleDetail(token, d.restaurantId, d.cycle.cycleStart));
     } catch (err) {
@@ -141,20 +143,31 @@ export function AdminPayoutsScreen({ embedded = false }: { embedded?: boolean })
                 <Text style={styles.reviewNetLabel}>Net payout</Text>
               </View>
 
-              <Text style={styles.sectionLabel}>Completed orders</Text>
-              {review.orders.map(o => (
-                <View key={o.id} style={styles.orderRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.orderId}>{o.id.slice(0, 8).toUpperCase()} · {o.orderType.replace(/_/g, " ")}</Text>
-                    <Text style={styles.orderWhen}>{fmtDateTime(o.createdAt)}</Text>
-                  </View>
-                  <Text style={styles.orderAmt}>{rupees(o.grossPaise)}</Text>
+              {/* Collapsible — can be many orders */}
+              <Pressable onPress={() => setOrdersOpen(o => !o)} style={styles.collapseHead}>
+                <Text style={styles.collapseTitle}>Completed orders ({review.orders.length})</Text>
+                <View style={styles.collapseRight}>
+                  <Text style={styles.collapseTotal}>{rupees(review.ordersGrossPaise)}</Text>
+                  <Text style={styles.chevron}>{ordersOpen ? "▲" : "▼"}</Text>
                 </View>
-              ))}
-              <View style={[styles.orderRow, styles.totalRow]}>
-                <Text style={styles.totalLabel}>Total gross ({review.orders.length})</Text>
-                <Text style={styles.totalAmt}>{rupees(review.ordersGrossPaise)}</Text>
-              </View>
+              </Pressable>
+              {ordersOpen && (
+                <>
+                  {review.orders.map(o => (
+                    <View key={o.id} style={styles.orderRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.orderId}>{o.id.slice(0, 8).toUpperCase()} · {o.orderType.replace(/_/g, " ")}</Text>
+                        <Text style={styles.orderWhen}>{fmtDateTime(o.createdAt)}</Text>
+                      </View>
+                      <Text style={styles.orderAmt}>{rupees(o.grossPaise)}</Text>
+                    </View>
+                  ))}
+                  <View style={[styles.orderRow, styles.totalRow]}>
+                    <Text style={styles.totalLabel}>Total gross ({review.orders.length})</Text>
+                    <Text style={styles.totalAmt}>{rupees(review.ordersGrossPaise)}</Text>
+                  </View>
+                </>
+              )}
 
               <View style={styles.deductions}>
                 <Row label="Gross" value={rupees(review.cycle.grossPaise)} />
@@ -316,7 +329,15 @@ const styles = StyleSheet.create({
   reviewBank: { color: colors.sub, fontSize: 11, marginTop: 4 },
   reviewNet: { color: colors.text, fontSize: 26, fontWeight: "900", marginTop: 10 },
   reviewNetLabel: { color: colors.sub, fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5 },
-  sectionLabel: { color: colors.sub, fontSize: 12, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5, marginTop: 4 },
+  collapseHead: {
+    flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+    backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border,
+    paddingHorizontal: 14, paddingVertical: 13, marginTop: 4,
+  },
+  collapseTitle: { color: colors.text, fontSize: 14, fontWeight: "700" },
+  collapseRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+  collapseTotal: { color: colors.text, fontSize: 14, fontWeight: "800" },
+  chevron: { color: colors.sub, fontSize: 11 },
   orderRow: {
     flexDirection: "row", alignItems: "center", backgroundColor: colors.card,
     borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, padding: 12,

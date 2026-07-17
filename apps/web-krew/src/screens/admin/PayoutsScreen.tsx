@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
-import { Banknote, RefreshCw, Check, X, AlertTriangle, ArrowLeft } from '../../components/icons';
+import { Banknote, RefreshCw, Check, X, AlertTriangle, ArrowLeft, ChevronDown, ChevronUp } from '../../components/icons';
 import type { DuePayout, PayoutCycleDetail, PayoutRow, PayoutStatus } from '../../types';
 
 // Admin Payouts console (under Financials). Payouts are run PER RESTAURANT with
@@ -43,6 +43,7 @@ export default function PayoutsScreen() {
   const [review, setReview] = useState<PayoutCycleDetail | null>(null);
   const [reviewLoading, setReviewLoading] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [ordersOpen, setOrdersOpen] = useState(false);   // order list collapsed by default
 
   const load = useCallback(async () => {
     if (!token) return;
@@ -67,6 +68,7 @@ export default function PayoutsScreen() {
     if (!token) return;
     setReviewLoading(true);
     setReview(null);
+    setOrdersOpen(false);
     try {
       setReview(await api.payoutCycleDetail(token, d.restaurantId, d.cycle.cycleStart));
     } catch (err) {
@@ -140,36 +142,52 @@ export default function PayoutsScreen() {
               </div>
             </div>
 
-            {/* Order verification table */}
-            <div className="overflow-x-auto border border-border rounded-xl">
-              <table className="w-full text-sm">
-                <thead className="bg-surface text-sub">
-                  <tr>
-                    <th className="p-3 text-left font-semibold">Order</th>
-                    <th className="p-3 text-left font-semibold">When (IST)</th>
-                    <th className="p-3 text-left font-semibold">Type</th>
-                    <th className="p-3 text-right font-semibold">Items</th>
-                    <th className="p-3 text-right font-semibold">Packaging</th>
-                    <th className="p-3 text-right font-semibold">Gross</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {review.orders.map(o => (
-                    <tr key={o.id} className="border-t border-border">
-                      <td className="p-3 font-mono text-xs text-sub">{o.id.slice(0, 8).toUpperCase()}</td>
-                      <td className="p-3 text-sub">{fmtDateTime(o.createdAt)}</td>
-                      <td className="p-3 text-sub capitalize">{o.orderType.replace(/_/g, ' ')}</td>
-                      <td className="p-3 text-right text-text">{rupees(o.itemsPaise)}</td>
-                      <td className="p-3 text-right text-text">{rupees(o.packagingPaise)}</td>
-                      <td className="p-3 text-right font-semibold text-text">{rupees(o.grossPaise)}</td>
-                    </tr>
-                  ))}
-                  <tr className="border-t-2 border-border bg-surface/50 font-semibold">
-                    <td className="p-3 text-text" colSpan={5}>Total gross ({review.orders.length} orders)</td>
-                    <td className="p-3 text-right text-text">{rupees(review.ordersGrossPaise)}</td>
-                  </tr>
-                </tbody>
-              </table>
+            {/* Order verification — collapsible (can be many rows) */}
+            <div className="border border-border rounded-xl overflow-hidden">
+              <button
+                onClick={() => setOrdersOpen(o => !o)}
+                className="w-full flex items-center justify-between p-3.5 bg-surface hover:bg-surface/70 transition-colors"
+              >
+                <span className="text-sm font-semibold text-text">
+                  Completed orders <span className="text-sub font-normal">({review.orders.length})</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-text tabular-nums">{rupees(review.ordersGrossPaise)}</span>
+                  {ordersOpen ? <ChevronUp size={16} className="text-sub" /> : <ChevronDown size={16} className="text-sub" />}
+                </span>
+              </button>
+              {ordersOpen && (
+                <div className="overflow-x-auto border-t border-border">
+                  <table className="w-full text-sm">
+                    <thead className="bg-surface/60 text-sub">
+                      <tr>
+                        <th className="p-3 text-left font-semibold">Order</th>
+                        <th className="p-3 text-left font-semibold">When (IST)</th>
+                        <th className="p-3 text-left font-semibold">Type</th>
+                        <th className="p-3 text-right font-semibold">Items</th>
+                        <th className="p-3 text-right font-semibold">Packaging</th>
+                        <th className="p-3 text-right font-semibold">Gross</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {review.orders.map(o => (
+                        <tr key={o.id} className="border-t border-border">
+                          <td className="p-3 font-mono text-xs text-sub">{o.id.slice(0, 8).toUpperCase()}</td>
+                          <td className="p-3 text-sub">{fmtDateTime(o.createdAt)}</td>
+                          <td className="p-3 text-sub capitalize">{o.orderType.replace(/_/g, ' ')}</td>
+                          <td className="p-3 text-right text-text">{rupees(o.itemsPaise)}</td>
+                          <td className="p-3 text-right text-text">{rupees(o.packagingPaise)}</td>
+                          <td className="p-3 text-right font-semibold text-text">{rupees(o.grossPaise)}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 border-border bg-surface/50 font-semibold">
+                        <td className="p-3 text-text" colSpan={5}>Total gross ({review.orders.length} orders)</td>
+                        <td className="p-3 text-right text-text">{rupees(review.ordersGrossPaise)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             {/* Deductions → net */}
