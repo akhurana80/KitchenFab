@@ -67,6 +67,7 @@ type CartState = {
   setCharges: (charges: RestaurantCharges | null) => void;
   addItem: (item: Omit<CartLine, 'quantity' | 'lineKey'>) => void;
   addCustomLine: (line: Omit<CartLine, 'quantity' | 'lineKey'> & { modifiers?: CartModifier[] }) => void;
+  incrementItem: (key: string) => void;
   removeItem: (key: string) => void;
   getQty: (menuItemId: string) => number;
   applyCouponCode: (code: string) => void;
@@ -142,6 +143,18 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const addItem = useCallback((item: Omit<CartLine, 'quantity' | 'lineKey'>) => addLine(item), [addLine]);
   const addCustomLine = useCallback((line: Omit<CartLine, 'quantity' | 'lineKey'>) => addLine(line), [addLine]);
 
+  // Bump an existing line's quantity by one. Accepts a lineKey (preferred) or a
+  // bare menuItemId (simple items, lineKey == menuItemId) — mirrors removeItem.
+  // Pure quantity op, so it never re-runs addLine's cross-restaurant guard.
+  const incrementItem = useCallback((key: string) => {
+    setItems(prev => {
+      const line = prev.find(l => l.lineKey === key) ?? prev.find(l => l.menuItemId === key);
+      if (!line) return prev;
+      return prev.map(l => l.lineKey === line.lineKey ? { ...l, quantity: l.quantity + 1 } : l);
+    });
+    lightImpact();
+  }, []);
+
   // Accepts a lineKey (preferred) or a bare menuItemId (simple items, lineKey == menuItemId).
   const removeItem = useCallback((key: string) => {
     setItems(prev => {
@@ -169,7 +182,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       restaurantSupports, setRestaurantSupports,
       packagingPaise, setPackagingPaise,
       charges, setCharges,
-      addItem, addCustomLine, removeItem, getQty,
+      addItem, addCustomLine, incrementItem, removeItem, getQty,
       applyCouponCode, clearCouponCode, clear,
     }}>
       {children}

@@ -26,7 +26,7 @@ type Props = {
 };
 
 export function CartPreviewSheet({ visible, onClose, onCheckout }: Props) {
-  const { items, restaurantName, totalPaise, totalItems, removeItem, clear } = useCart();
+  const { items, restaurantName, totalPaise, totalItems, incrementItem, removeItem, clear } = useCart();
   const slideAnim = useRef(new Animated.Value(700)).current;
   const overlayAnim = useRef(new Animated.Value(0)).current;
 
@@ -81,7 +81,7 @@ export function CartPreviewSheet({ visible, onClose, onCheckout }: Props) {
         {/* Items */}
         <ScrollView style={s.itemsScroll} showsVerticalScrollIndicator={false}>
           {items.map((item, index) => (
-            <FadeSlideIn key={item.menuItemId} delay={Math.min(index, 6) * 45} fromY={10}>
+            <FadeSlideIn key={item.lineKey} delay={Math.min(index, 6) * 45} fromY={10}>
               <View style={s.itemRow}>
                 <View style={[s.vegDot, { borderColor: item.isVeg ? colors.success : colors.error }]}>
                   <View style={[s.vegDotInner, { backgroundColor: item.isVeg ? colors.success : colors.error }]} />
@@ -97,7 +97,7 @@ export function CartPreviewSheet({ visible, onClose, onCheckout }: Props) {
                     <PressableScale
                       style={s.qtyBtn}
                       scaleTo={0.85}
-                      onPress={() => { lightImpact(); removeItem(item.menuItemId); }}
+                      onPress={() => { lightImpact(); removeItem(item.lineKey); }}
                       hitSlop={6}
                     >
                       <Ionicons
@@ -107,9 +107,14 @@ export function CartPreviewSheet({ visible, onClose, onCheckout }: Props) {
                       />
                     </PressableScale>
                     <Text style={s.qtyText}>{item.quantity}</Text>
-                    <View style={[s.qtyBtn, { opacity: 0.3 }]}>
+                    <PressableScale
+                      style={s.qtyBtn}
+                      scaleTo={0.85}
+                      onPress={() => incrementItem(item.lineKey)}
+                      hitSlop={6}
+                    >
                       <Ionicons name="add" size={14} color={colors.primary} />
-                    </View>
+                    </PressableScale>
                   </View>
                 </View>
               </View>
