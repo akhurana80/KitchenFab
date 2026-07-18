@@ -402,10 +402,66 @@ export async function createRefundForPaidOrder(orderId: string, reason: string) 
 
   // 2) Refund any gateway-paid portion (instant wallet-credit refund). Cash
   //    orders and already-fully-refunded orders throw there — benign here.
+  let gatewayRefunded = false;
   try {
     await createRefund(orderId, reason);
+    gatewayRefunded = true;
   } catch (error) {
     console.log(JSON.stringify({ level: "info", service: "og-backend", message: "refund_skipped", orderId, reason: String(error) }));
+  }
+
+  // 3) Sandbox fallback: until a live payment gateway is wired up, orders have
+  //    no captured `payments` row for the non-wallet ("To pay") portion, so
+  //    createRefund found nothing in leg 2. In this sandbox model every order is
+  //    treated as fully prepaid, so a cancel must return the FULL order total.
+  //    Leg 1 already returned the wallet portion; here we return the remaining
+  //    non-wallet balance (total − wallet_applied) to the wallet. This block is
+  //    a no-op once a real gateway exists (gatewayRefunded === true) and is
+  //    idempotent via its own 'order_gateway_refund' ledger guard.
+  if (!gatewayRefunded) {
+    try {
+      const info = await query<{ customer_id: string; total_paise: number; wallet_applied_paise: number }>(
+        "select customer_id, total_paise, wallet_applied_paise from orders where id = $1",
+        [orderId]
+      );
+      const o = info.rows[0];
+      const remaining = o ? Number(o.total_paise) - Number(o.wallet_applied_paise) : 0;
+      if (o && remaining > 0) {
+        const already = await query<{ n: string }>(
+          `select count(*) as n from wallet_transactions
+           where reference_id = $1 and reference_type = 'order_gateway_refund'`,
+          [orderId]
+        );
+        if (Number(already.rows[0]?.n ?? 0) === 0) {
+          await query(
+            `update wallet_accounts
+             set balance_paise = balance_paise + $2,
+                 total_earnings_paise = total_earnings_paise + $2,
+                 updated_at = now()
+             where user_id = $1`,
+            [o.customer_id, remaining]
+          );
+          await query(
+            `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
+             values ($1, 'refund', $2, 'order_gateway_refund', $3, 'posted')`,
+            [o.customer_id, remaining, orderId]
+          );
+          // Surface in the admin Refund Statement. provider='wallet' with a null
+          // payment_id — no gateway payment backed this leg (same shape leg 1
+          // uses; the refunds_provider_check constraint has no 'sandbox' value).
+          await query(
+            `insert into refunds (order_id, payment_id, provider, amount_paise, status, reason)
+             values ($1, null, 'wallet', $2, 'completed', $3)`,
+            [orderId, remaining, reason]
+          );
+          sendPushToUser(o.customer_id, "Refund credited",
+            `₹${Math.round(remaining / 100)} has been returned to your OG wallet.`,
+            { orderId, type: "refund_credited" }).catch(() => {});
+        }
+      }
+    } catch (error) {
+      console.log(JSON.stringify({ level: "info", service: "og-backend", message: "sandbox_refund_skipped", orderId, reason: String(error) }));
+    }
   }
 }
 

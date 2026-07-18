@@ -45,6 +45,23 @@ async function backdateAutoCancel(orderId: string): Promise<boolean> {
   }
 }
 
+// Directly credit a user's wallet (DB-direct, like backdateAutoCancel). Used to
+// give a customer enough balance to partially pay an order from the wallet.
+async function seedWalletBalance(userId: string, paise: number): Promise<boolean> {
+  const url = process.env.DATABASE_URL;
+  if (!url) return false;
+  const { Client } = await import("pg");
+  const c = new Client({ connectionString: url });
+  try {
+    await c.connect();
+    await c.query(`insert into wallet_accounts (user_id) values ($1) on conflict (user_id) do nothing`, [userId]);
+    await c.query(`update wallet_accounts set balance_paise = balance_paise + $2, updated_at = now() where user_id = $1`, [userId, paise]);
+    return true;
+  } finally {
+    await c.end().catch(() => {});
+  }
+}
+
 // Seed a completed order in a PAST weekly cycle + bank details on a restaurant,
 // so getDuePayouts() returns a runnable due row. Returns the cycle Monday
 // (YYYY-MM-DD) the payout batch will target. DB-direct, like backdateAutoCancel.
@@ -199,6 +216,37 @@ async function main() {
       ok2xx("order is cancelled", orderAfter, b => b.status === "cancelled");
       const walletAfter = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
       check("full paid amount refunded to wallet", walletAfter - before === total, `expected +${total}, got +${walletAfter - before}`);
+    }
+  }
+
+  // ── 4c. Cancel refunds the FULL total when the non-wallet leg had no gateway ─
+  // Sandbox reality until a live gateway exists: an order paid PARTLY from the
+  // wallet leaves a "To pay" balance that is never captured as a payments row.
+  // On cancel, leg 1 returns the wallet portion and leg 3 (sandbox fallback)
+  // returns the remaining non-wallet balance — so the customer gets the FULL
+  // order total back, not just the wallet slice. Guards the reported bug where
+  // a ₹950 order paid ₹245 from wallet refunded only ₹245.
+  suite("Cancel → full-total refund (no gateway payment)");
+  {
+    const seeded = await seedWalletBalance(USERS.customer2, 20000); // ₹200 to spend
+    check("seed wallet balance (setup)", seeded, "needs DATABASE_URL");
+    const create = await api("POST", "/orders", {
+      token: T.customer2,
+      body: { restaurantId: RID, orderType: "delivery", deliveryAddress: "A-1 Test Rd", deliveryLat: 28.6, deliveryLng: 77.2, items: [item("Full-Refund Combo", 60000)], walletApplyPaise: 20000 },
+    });
+    ok2xx("create order with partial wallet spend, no gateway pay", create, b => !!b.id && b.walletAppliedPaise === 20000);
+    const o = create.body?.id;
+    const total = create.body?.totalPaise;
+    if (o) {
+      // Balance AFTER the wallet spend (order create already debited ₹200).
+      const before = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      ok2xx("cancel the order", await api("POST", `/orders/${o}/cancel`, { token: T.customer2, body: { reason: "E2E full-refund test" } }), b => b.status === "cancelled");
+      const after = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      check("full order total refunded to wallet (not just wallet slice)", after - before === total, `expected +${total}, got +${after - before}`);
+      // Idempotent: the refund must not double-credit if the cancel path re-runs.
+      await api("POST", `/orders/${o}/cancel`, { token: T.customer2, body: { reason: "re-run" } });
+      const after2 = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      check("refund is idempotent (no double credit)", after2 === after, `balance moved from ${after} to ${after2}`);
     }
   }
 
