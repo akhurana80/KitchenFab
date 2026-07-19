@@ -620,6 +620,92 @@ orderRoutes.patch("/:id/table", requireRole("customer"), async (req, res, next) 
   }
 });
 
+// Cart-ready snapshot of a past order — for the "reorder → checkout" flow. Unlike
+// POST /:id/reorder (which creates a 'created' order immediately, bypassing
+// payment), this returns the line items + restaurant + capabilities + effective
+// charges so the client can rebuild the cart and route the user through the
+// normal Checkout + payment screen. Creates nothing.
+orderRoutes.get("/:id/reorder-items", requireRole("customer", "admin", "super_admin"), async (req, res, next) => {
+  try {
+    const source = await query<{
+      restaurant_id: string;
+      restaurant_name: string;
+      packaging_charge_paise: number;
+      supports_delivery: boolean;
+      supports_pickup: boolean;
+      supports_dine_in: boolean;
+      supports_quick_dine_in: boolean;
+    }>(
+      `select o.restaurant_id, r.name as restaurant_name, r.packaging_charge_paise,
+              r.supports_delivery, r.supports_pickup, r.supports_dine_in, r.supports_quick_dine_in
+       from orders o
+       join restaurants r on r.id = o.restaurant_id
+       where o.id = $1
+         and (o.customer_id = $2 or $3::text in ('admin', 'super_admin'))`,
+      [req.params.id, req.user!.id, req.user!.role]
+    );
+    const src = source.rows[0];
+    if (!src) return res.status(404).json({ error: "Original order not found" });
+
+    // Pull items and, where the menu item still exists, its veg flag + photo so
+    // the rebuilt cart lines look identical to browsing the menu. menu_item_id is
+    // nullable (SET NULL when a menu item is deleted) — those lines still reprice
+    // by name at checkout, exactly like the POST /reorder path.
+    const items = await query<{
+      menu_item_id: string | null;
+      name: string;
+      quantity: number;
+      price_paise: number;
+      modifiers: unknown;
+      is_veg: boolean | null;
+      photo_url: string | null;
+    }>(
+      `select oi.menu_item_id, oi.name, oi.quantity, oi.price_paise, oi.modifiers,
+              mi.is_veg, mi.photo_url
+       from order_items oi
+       left join menu_items mi on mi.id = oi.menu_item_id
+       where oi.order_id = $1
+       order by oi.name asc`,
+      [req.params.id]
+    );
+    if (items.rows.length === 0) {
+      return res.status(400).json({ error: "This order has no items to reorder." });
+    }
+
+    const charges = await resolveCharges(src.restaurant_id);
+    res.json({
+      restaurantId: src.restaurant_id,
+      restaurantName: src.restaurant_name,
+      supports: {
+        delivery: src.supports_delivery,
+        pickup: src.supports_pickup,
+        dine_in: src.supports_dine_in,
+        quick_dine_in: src.supports_quick_dine_in,
+      },
+      packagingPaise: charges.packagingPaise,
+      charges: {
+        gstFoodPercent: charges.gstFoodPercent,
+        gstServicesPercent: charges.gstServicesPercent,
+        deliveryFeePaise: charges.deliveryFeePaise,
+        freeDeliveryAbovePaise: charges.deliveryFreeAbovePaise,
+        platformFeePaise: charges.platformFeePaise,
+        platformMinPaise: charges.platformMinPaise,
+      },
+      items: items.rows.map(i => ({
+        menuItemId: i.menu_item_id,
+        name: i.name,
+        quantity: Number(i.quantity),
+        pricePaise: Number(i.price_paise),
+        isVeg: i.is_veg ?? undefined,
+        photoUrl: i.photo_url ?? undefined,
+        modifiers: Array.isArray(i.modifiers) ? i.modifiers : [],
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 orderRoutes.post("/:id/reorder", requireRole("customer", "admin", "super_admin"), async (req, res, next) => {
   try {
     const original = await query<{

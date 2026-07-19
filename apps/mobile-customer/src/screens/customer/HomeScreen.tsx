@@ -20,6 +20,7 @@ import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
 import { FadeSlideIn, FoodImage, PressableScale } from '../../components/ui';
 import { lightImpact, selectionTap } from '../../utils/haptics';
+import { useReorderToCart } from '../../hooks/useReorderToCart';
 import { walkMinutes } from '../../utils/geo';
 import type { HomeScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
@@ -112,7 +113,7 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [activeOrder, setActiveOrder] = useState<OrderSummary | null>(null);
   const [recentOrders, setRecentOrders] = useState<OrderSummary[]>([]);
-  const [reordering, setReordering] = useState<string | null>(null);
+  const { run: handleReorder, pendingId: reordering } = useReorderToCart(navigation);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -274,22 +275,6 @@ export default function HomeScreen({ navigation }: HomeScreenProps) {
 
   function onSearch(q: string) { setQuery(q); }
   function onCuisineSelect(c: string | null) { setSelectedCuisine(c); }
-
-  async function handleReorder(orderId: string) {
-    setReordering(orderId);
-    try {
-      const res = await api.reorder(orderId);
-      showToast({ message: 'Order placed!', type: 'success' });
-      navigation.getParent()?.navigate('TrackExploreTab', {
-        screen: 'OrderDetail',
-        params: { orderId: res.id },
-      });
-    } catch (e) {
-      showToast({ message: e instanceof Error ? e.message : 'Could not reorder', type: 'error' });
-    } finally {
-      setReordering(null);
-    }
-  }
 
   if (error && !loading && trending.length === 0) {
     return (

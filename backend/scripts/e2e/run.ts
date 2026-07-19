@@ -164,6 +164,23 @@ async function main() {
     ok2xx("driver PATCH status=delivered", await api("PATCH", `/orders/${o1}/status`, { token: T.driver, body: { status: "delivered" } }), b => b.status === "delivered");
   }
 
+  // ── 3b. Reorder → checkout snapshot (creates NO order) ────────────────────
+  // GET /orders/:id/reorder-items returns cart-ready items + restaurant + charges
+  // so the app can rebuild the cart and route through Checkout + payment, instead
+  // of the old POST /reorder that silently created an unpaid order.
+  suite("Reorder → checkout snapshot");
+  if (o1) {
+    const before = ((await api("GET", "/orders", { token: T.customer })).body ?? []).length;
+    const snap = await api("GET", `/orders/${o1}/reorder-items`, { token: T.customer });
+    ok2xx("GET reorder-items returns items + restaurant", snap, b =>
+      !!b.restaurantId && Array.isArray(b.items) && b.items.length > 0 &&
+      typeof b.items[0].pricePaise === "number" && !!b.charges && !!b.supports);
+    const after = ((await api("GET", "/orders", { token: T.customer })).body ?? []).length;
+    check("reorder-items creates NO order (order count unchanged)", before === after, `before ${before}, after ${after}`);
+    expectStatus("another customer's order → 404 (ownership scoped)", await api("GET", `/orders/${o1}/reorder-items`, { token: T.customer2 }), 404);
+    expectStatus("unknown order → 404", await api("GET", "/orders/00000000-0000-0000-0000-000000000000/reorder-items", { token: T.customer }), 404);
+  }
+
   // ── 4. Online payment (sandbox) + refund → wallet ─────────────────────────
   suite("Payment (sandbox) + Refund → Wallet");
   let o2 = "", txn = "";

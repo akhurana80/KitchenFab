@@ -50,6 +50,18 @@ export type RestaurantCharges = {
 // available and let the backend enforce.
 export type OrderTypeAvailability = Record<OrderMode, boolean>;
 
+// Bulk cart replacement — used by "reorder → checkout". Carries everything the
+// Checkout screen reads from context, so it can render/price without visiting
+// the menu first.
+export type LoadCartPayload = {
+  restaurantId: string;
+  restaurantName: string;
+  lines: Array<Omit<CartLine, 'lineKey' | 'restaurantId' | 'restaurantName'>>;
+  supports: OrderTypeAvailability;
+  charges: RestaurantCharges | null;
+  packagingPaise: number;
+};
+
 type CartState = {
   items: CartLine[];
   restaurantId: string;
@@ -69,6 +81,7 @@ type CartState = {
   addCustomLine: (line: Omit<CartLine, 'quantity' | 'lineKey'> & { modifiers?: CartModifier[] }) => void;
   incrementItem: (key: string) => void;
   removeItem: (key: string) => void;
+  loadCart: (payload: LoadCartPayload) => void;
   getQty: (menuItemId: string) => number;
   applyCouponCode: (code: string) => void;
   clearCouponCode: () => void;
@@ -155,6 +168,27 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     lightImpact();
   }, []);
 
+  // Replace the whole cart from a prepared payload (reorder → checkout). Sets
+  // items, restaurant capabilities, charges and packaging atomically, and snaps
+  // the order mode to the first type the restaurant actually offers. Resets any
+  // stale coupon so pricing starts clean.
+  const loadCart = useCallback((payload: LoadCartPayload) => {
+    const lines: CartLine[] = payload.lines.map(l => ({
+      ...l,
+      restaurantId: payload.restaurantId,
+      restaurantName: payload.restaurantName,
+      lineKey: computeLineKey(l.menuItemId, l.modifiers),
+    }));
+    setItems(lines);
+    setRestaurantSupports(payload.supports);
+    setCharges(payload.charges);
+    setPackagingPaise(payload.packagingPaise);
+    setAppliedCoupon('');
+    const order: OrderMode[] = ['delivery', 'pickup', 'dine_in', 'quick_dine_in'];
+    const firstSupported = order.find(m => payload.supports[m]);
+    if (firstSupported) setOrderMode(firstSupported);
+  }, []);
+
   // Accepts a lineKey (preferred) or a bare menuItemId (simple items, lineKey == menuItemId).
   const removeItem = useCallback((key: string) => {
     setItems(prev => {
@@ -182,7 +216,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       restaurantSupports, setRestaurantSupports,
       packagingPaise, setPackagingPaise,
       charges, setCharges,
-      addItem, addCustomLine, incrementItem, removeItem, getQty,
+      addItem, addCustomLine, incrementItem, removeItem, loadCart, getQty,
       applyCouponCode, clearCouponCode, clear,
     }}>
       {children}

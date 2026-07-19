@@ -166,6 +166,10 @@ class ApiClient {
   reorder(id: string) {
     return this.post<OrderCreated>(`/api/v1/orders/${id}/reorder`, {});
   }
+  // Cart-ready snapshot for the reorder → checkout flow (creates nothing).
+  reorderItems(id: string) {
+    return this.get<ReorderItems>(`/api/v1/orders/${id}/reorder-items`);
+  }
   pickupOnMyWay(id: string) {
     return this.post<{ status: string; depositPaise: number; remainingPaise: number; orderId: string }>(
       `/api/v1/orders/${id}/on-my-way`, {}
@@ -432,6 +436,31 @@ export type OrderDetail = OrderSummary & {
   coupon_code?: string;
   items: Array<{ name: string; quantity: number; price_paise: number }>;
   history: Array<{ status: string; note: string; created_at: string }>;
+};
+
+// Cart-ready snapshot returned by GET /orders/:id/reorder-items.
+export type ReorderItems = {
+  restaurantId: string;
+  restaurantName: string;
+  supports: { delivery: boolean; pickup: boolean; dine_in: boolean; quick_dine_in: boolean };
+  packagingPaise: number;
+  charges: {
+    gstFoodPercent: number;
+    gstServicesPercent: number;
+    deliveryFeePaise: number;
+    freeDeliveryAbovePaise: number | null;
+    platformFeePaise: number;
+    platformMinPaise: number | null;
+  };
+  items: Array<{
+    menuItemId: string | null;
+    name: string;
+    quantity: number;
+    pricePaise: number;
+    isVeg?: boolean;
+    photoUrl?: string;
+    modifiers: Array<{ name: string; pricePaise: number }>;
+  }>;
 };
 
 export type PaymentStart = {
