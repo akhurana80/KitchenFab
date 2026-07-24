@@ -258,6 +258,9 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       tipPaise: z.number().int().min(0).max(100000).optional(),
       deliveryInstructions: z.string().trim().max(300).optional(),
       walletApplyPaise: z.number().int().min(0).optional(),
+      // Chosen at checkout; drives refund behavior on cancel (cash methods have
+      // collected nothing up front, so only the wallet portion is refundable).
+      paymentMethod: z.enum(["cod", "cop", "coc", "phonepe", "paytm", "razorpay"]).optional(),
       items: z.array(orderItemInput).default([])
     }).parse(req.body);
 
@@ -366,11 +369,11 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
            tax_paise, gst_food_paise, gst_services_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
            party_size, scheduled_at, notes,
-           tip_paise, packaging_paise, delivery_instructions, wallet_applied_paise,
+           tip_paise, packaging_paise, delivery_instructions, wallet_applied_paise, payment_method,
            auto_cancel_at, estimated_delivery_at
          )
          values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-           $18, $19, $20, $21, $22, $23,
+           $18, $19, $20, $21, $22, $23, $24,
            now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
@@ -397,6 +400,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           packagingPaise,
           body.deliveryInstructions ?? null,
           walletAppliedPaise,
+          body.paymentMethod ?? null,
         ]
       );
 

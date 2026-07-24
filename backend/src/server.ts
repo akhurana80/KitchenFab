@@ -219,6 +219,30 @@ setInterval(async () => {
   }
 }, 5 * 60 * 1000);
 
+// Privacy-policy data retention: driver GPS breadcrumbs are kept for 90 days,
+// then purged. Runs at boot and daily thereafter (deletes are idempotent; a
+// restart simply re-runs the sweep).
+async function purgeExpiredDriverLocations() {
+  try {
+    const purged = await query<{ count: string }>(
+      `with deleted as (
+         delete from driver_locations
+         where created_at < now() - interval '90 days'
+         returning 1
+       )
+       select count(*) as count from deleted`
+    );
+    const count = Number(purged.rows[0]?.count ?? 0);
+    if (count > 0) {
+      console.log(JSON.stringify({ level: "info", service: "og-backend", message: "driver_locations_purge", count }));
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ level: "error", service: "og-backend", message: "driver_locations_purge_error", error: String(err) }));
+  }
+}
+setTimeout(purgeExpiredDriverLocations, 30 * 1000); // shortly after boot (migrations settle first)
+setInterval(purgeExpiredDriverLocations, 24 * 60 * 60 * 1000);
+
 // Forfeit no-show pickup deposits every 5 minutes
 setInterval(async () => {
   try {

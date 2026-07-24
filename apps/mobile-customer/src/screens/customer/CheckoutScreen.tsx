@@ -273,6 +273,9 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         // estimate was lower than the server's real total — leaving a phantom
         // COD remainder and a cancel-refund smaller than the order total.
         walletApplyPaise: walletEligible && useWallet ? walletBalance : undefined,
+        // Recorded on the order so cancellation refunds can tell cash (nothing
+        // collected up front) from online (sandbox-prepaid → full refund).
+        paymentMethod,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });

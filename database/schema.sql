@@ -224,7 +224,7 @@ create table if not exists refunds (
   id uuid primary key default uuid_generate_v4(),
   order_id uuid not null references orders(id),
   payment_id uuid references payments(id),
-  provider text not null check (provider in ('paytm', 'phonepe', 'razorpay')),
+  provider text not null check (provider in ('paytm', 'phonepe', 'razorpay', 'wallet')),
   amount_paise integer not null,
   status refund_status not null default 'requested',
   reason text,
@@ -237,7 +237,9 @@ do $$ begin
   alter table payments drop constraint if exists payments_provider_check;
   alter table payments add constraint payments_provider_check check (provider in ('paytm', 'phonepe', 'razorpay'));
   alter table refunds drop constraint if exists refunds_provider_check;
-  alter table refunds add constraint refunds_provider_check check (provider in ('paytm', 'phonepe', 'razorpay'));
+  -- 'wallet' allowed: cancel refunds of the wallet-paid / sandbox-prepaid portion
+  -- write a refunds row with no gateway (see migration 036). Keep in sync there.
+  alter table refunds add constraint refunds_provider_check check (provider in ('paytm', 'phonepe', 'razorpay', 'wallet'));
   alter table payments drop constraint if exists payments_purpose_check;
   alter table payments add constraint payments_purpose_check check (purpose in ('order', 'wallet_topup'));
   alter table payments drop constraint if exists payments_target_check;

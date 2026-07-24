@@ -102,11 +102,12 @@ authRoutes.post("/refresh", async (req, res, next) => {
   try {
     const { refreshToken } = z.object({ refreshToken: z.string().min(10) }).parse(req.body);
     const decoded = verifyRefreshToken(refreshToken);
-    const result = await query<{ id: string; role: UserRole; is_banned: boolean }>(
-      "select id, role, is_banned from users where id = $1",
+    const result = await query<{ id: string; role: UserRole; is_banned: boolean; deleted_at: string | null }>(
+      "select id, role, is_banned, deleted_at from users where id = $1",
       [decoded.id]
     );
     if (!result.rows[0]) return res.status(401).json({ error: "User not found" });
+    if (result.rows[0].deleted_at) return res.status(401).json({ error: "This account has been deleted." });
     if (result.rows[0].is_banned) return res.status(403).json({ error: "This account has been suspended. Contact support." });
     const authUser = { id: result.rows[0].id, role: result.rows[0].role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser) });
@@ -166,6 +167,38 @@ authRoutes.patch("/profile", requireAuth, async (req: any, res, next) => {
        body.veg_days !== undefined, body.veg_days ?? null]
     );
     res.json(result.rows[0]);
+  } catch (error) { next(error); }
+});
+
+// Account deletion (privacy policy / Play Store requirement). Anonymize-in-place:
+// null/redact every PII column and stamp deleted_at, but keep the users row so
+// order & financial records retain FK integrity (GST retention). Wipes device
+// push tokens and favorites, and forfeits any wallet balance. Login can never
+// resurrect the account — phone/email/google_id are gone (OTP + Google lookups
+// match nothing) and /refresh rejects deleted accounts. Customers only:
+// restaurant/driver/admin accounts have operational obligations → support flow.
+authRoutes.delete("/account", requireAuth, async (req: any, res, next) => {
+  try {
+    if (req.user.role !== "customer") {
+      return res.status(400).json({ error: "This account type cannot be deleted in-app. Please contact support." });
+    }
+    const result = await query<{ id: string }>(
+      `update users set
+         phone = null, email = null, google_id = null,
+         name = 'Deleted User', first_name = null, last_name = null,
+         default_address = null, alternate_address = null,
+         avatar_url = null, upi_id = null, date_of_birth = null,
+         deleted_at = now(), updated_at = now()
+       where id = $1 and deleted_at is null
+       returning id`,
+      [req.user.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "Account not found or already deleted" });
+    await query("delete from device_tokens where user_id = $1", [req.user.id]);
+    await query("delete from restaurant_favorites where user_id = $1", [req.user.id]);
+    await query("update wallet_accounts set balance_paise = 0, updated_at = now() where user_id = $1", [req.user.id]);
+    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "account_deleted", userId: req.user.id }));
+    res.json({ deleted: true });
   } catch (error) { next(error); }
 });
 

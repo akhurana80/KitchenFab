@@ -143,6 +143,7 @@ class ApiClient {
     tipPaise?: number;
     deliveryInstructions?: string;
     walletApplyPaise?: number;
+    paymentMethod?: 'cod' | 'cop' | 'coc' | 'phonepe' | 'paytm' | 'razorpay';
     couponCode?: string; idempotencyKey?: string;
   }) {
     const headers: Record<string, string> = {};
@@ -246,6 +247,10 @@ class ApiClient {
   }
   updateProfile(body: Partial<Pick<UserProfile, 'first_name' | 'last_name' | 'default_address' | 'alternate_address' | 'date_of_birth' | 'email' | 'dietary_pref' | 'veg_only_restaurants' | 'veg_days'>>) {
     return this.patch<UserProfile>('/api/v1/auth/profile', body);
+  }
+  // Permanent account deletion (privacy policy / Play Store requirement).
+  deleteAccount() {
+    return this.del<{ deleted: boolean }>('/api/v1/auth/account');
   }
 
   // Push notifications

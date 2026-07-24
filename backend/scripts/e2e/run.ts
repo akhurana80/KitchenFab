@@ -236,34 +236,46 @@ async function main() {
     }
   }
 
-  // ── 4c. Cancel refunds the FULL total when the non-wallet leg had no gateway ─
-  // Sandbox reality until a live gateway exists: an order paid PARTLY from the
-  // wallet leaves a "To pay" balance that is never captured as a payments row.
-  // On cancel, leg 1 returns the wallet portion and leg 3 (sandbox fallback)
-  // returns the remaining non-wallet balance — so the customer gets the FULL
-  // order total back, not just the wallet slice. Guards the reported bug where
-  // a ₹950 order paid ₹245 from wallet refunded only ₹245.
-  suite("Cancel → full-total refund (no gateway payment)");
+  // ── 4c. Cancel refunds by payment method ─────────────────────────────────
+  // ONLINE (sandbox, no captured payment): the "To pay" balance is treated as
+  // prepaid, so a cancel returns the FULL order total (wallet slice via leg 1 +
+  // remaining balance via the sandbox leg). CASH (cod/cop/coc): nothing was
+  // collected up front, so ONLY the wallet slice comes back — a COD cancel must
+  // never mint the uncollected cash portion into the wallet.
+  suite("Cancel → refund by payment method");
   {
-    const seeded = await seedWalletBalance(USERS.customer2, 20000); // ₹200 to spend
+    const seeded = await seedWalletBalance(USERS.customer2, 40000); // ₹400 to spend across both cases
     check("seed wallet balance (setup)", seeded, "needs DATABASE_URL");
-    const create = await api("POST", "/orders", {
+    // Case A: online (razorpay, sandbox) → full total refunded
+    const createOnline = await api("POST", "/orders", {
       token: T.customer2,
-      body: { restaurantId: RID, orderType: "delivery", deliveryAddress: "A-1 Test Rd", deliveryLat: 28.6, deliveryLng: 77.2, items: [item("Full-Refund Combo", 60000)], walletApplyPaise: 20000 },
+      body: { restaurantId: RID, orderType: "delivery", deliveryAddress: "A-1 Test Rd", deliveryLat: 28.6, deliveryLng: 77.2, items: [item("Full-Refund Combo", 60000)], walletApplyPaise: 20000, paymentMethod: "razorpay" },
     });
-    ok2xx("create order with partial wallet spend, no gateway pay", create, b => !!b.id && b.walletAppliedPaise === 20000);
-    const o = create.body?.id;
-    const total = create.body?.totalPaise;
-    if (o) {
-      // Balance AFTER the wallet spend (order create already debited ₹200).
+    ok2xx("create ONLINE order, partial wallet, no captured payment", createOnline, b => !!b.id && b.walletAppliedPaise === 20000);
+    const oOnline = createOnline.body?.id;
+    const totalOnline = createOnline.body?.totalPaise;
+    if (oOnline) {
       const before = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
-      ok2xx("cancel the order", await api("POST", `/orders/${o}/cancel`, { token: T.customer2, body: { reason: "E2E full-refund test" } }), b => b.status === "cancelled");
+      ok2xx("cancel the online order", await api("POST", `/orders/${oOnline}/cancel`, { token: T.customer2, body: { reason: "E2E full-refund test" } }), b => b.status === "cancelled");
       const after = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
-      check("full order total refunded to wallet (not just wallet slice)", after - before === total, `expected +${total}, got +${after - before}`);
+      check("online cancel refunds FULL total", after - before === totalOnline, `expected +${totalOnline}, got +${after - before}`);
       // Idempotent: the refund must not double-credit if the cancel path re-runs.
-      await api("POST", `/orders/${o}/cancel`, { token: T.customer2, body: { reason: "re-run" } });
+      await api("POST", `/orders/${oOnline}/cancel`, { token: T.customer2, body: { reason: "re-run" } });
       const after2 = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
       check("refund is idempotent (no double credit)", after2 === after, `balance moved from ${after} to ${after2}`);
+    }
+    // Case B: COD → only the wallet slice comes back, never the cash portion
+    const createCod = await api("POST", "/orders", {
+      token: T.customer2,
+      body: { restaurantId: RID, orderType: "delivery", deliveryAddress: "A-1 Test Rd", deliveryLat: 28.6, deliveryLng: 77.2, items: [item("COD Thali", 30000)], walletApplyPaise: 15000, paymentMethod: "cod" },
+    });
+    ok2xx("create COD order with partial wallet spend", createCod, b => !!b.id && b.walletAppliedPaise === 15000);
+    const oCod = createCod.body?.id;
+    if (oCod) {
+      const before = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      ok2xx("cancel the COD order", await api("POST", `/orders/${oCod}/cancel`, { token: T.customer2, body: { reason: "E2E COD cancel" } }), b => b.status === "cancelled");
+      const after = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      check("COD cancel refunds ONLY the wallet slice (₹150, not the total)", after - before === 15000, `expected +15000, got +${after - before}`);
     }
   }
 
@@ -415,6 +427,27 @@ async function main() {
   expectStatus("driver → POST /marketplace/offers → 403", await api("POST", "/marketplace/offers", { token: T.driver, body: { code: "X", title: "x", discountType: "flat", discountValue: 1 } }), 403);
   expectStatus("customer → PATCH /admin/users/:id/role → 403", await api("PATCH", `/admin/users/${USERS.customer3}/role`, { token: T.customer, body: { role: "admin" } }), 403);
   expectStatus("restaurant → GET /reports/gst-output → 403", await api("GET", `/reports/gst-output${rq}`, { token: T.restaurant }), 403);
+
+  // ── 10. Account deletion (privacy policy / Play Store) ────────────────────
+  // Runs LAST — it permanently anonymizes customer3, which earlier suites use
+  // for the admin ban round-trip. Deletion nulls PII, keeps order rows, wipes
+  // tokens/favorites, and can never run twice.
+  suite("Account deletion (privacy)");
+  {
+    const c3 = mintToken(USERS.customer3, "customer");
+    expectStatus("restaurant → DELETE /auth/account → 400 (support flow)", await api("DELETE", "/auth/account", { token: T.restaurant }), 400);
+    ok2xx("customer DELETE /auth/account", await api("DELETE", "/auth/account", { token: c3 }), b => b.deleted === true);
+    ok2xx("profile is anonymized (name redacted, phone/email null)", await api("GET", "/auth/profile", { token: c3 }), b =>
+      b.name === "Deleted User" && b.phone === null && b.email === null && b.default_address === null);
+    expectStatus("second delete → 404 (already deleted)", await api("DELETE", "/auth/account", { token: c3 }), 404);
+    // A deleted user's phone can no longer receive login OTPs (phone is nulled,
+    // so OTP verify creates a brand-new account rather than resurrecting).
+    const code = (await api("POST", "/auth/otp/request", { body: { phone: "9999000008" } })).body?.devCode;
+    if (code) {
+      const verify = await api("POST", "/auth/otp/verify", { body: { phone: "9999000008", code, role: "customer" } });
+      ok2xx("re-login with same phone creates a FRESH account", verify, b => !!b.user?.id && b.user.id !== USERS.customer3);
+    }
+  }
 
   const failed = summarize();
   process.exit(failed > 0 ? 1 : 0);

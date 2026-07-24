@@ -410,23 +410,30 @@ export async function createRefundForPaidOrder(orderId: string, reason: string) 
     console.log(JSON.stringify({ level: "info", service: "og-backend", message: "refund_skipped", orderId, reason: String(error) }));
   }
 
-  // 3) Sandbox fallback: until a live payment gateway is wired up, orders have
-  //    no captured `payments` row for the non-wallet ("To pay") portion, so
-  //    createRefund found nothing in leg 2. In this sandbox model every order is
-  //    treated as fully prepaid, so a cancel must return the FULL order total.
-  //    Leg 1 already returned the wallet portion; here we return the remaining
-  //    non-wallet balance (total − wallet_applied) to the wallet. This block is
-  //    a no-op once a real gateway exists (gatewayRefunded === true) and is
-  //    idempotent via its own 'order_gateway_refund' ledger guard.
+  // 3) Sandbox fallback: until a live payment gateway is wired up, ONLINE-paid
+  //    orders have no captured `payments` row for the non-wallet ("To pay")
+  //    portion, so createRefund found nothing in leg 2. In the sandbox model an
+  //    online order is treated as fully prepaid, so a cancel must return the
+  //    FULL order total: leg 1 returned the wallet portion, here we return the
+  //    remaining non-wallet balance. Strictly gated:
+  //      - cash orders (cod/cop/coc) collected nothing up front — nothing
+  //        beyond the wallet portion is refundable, so this leg never runs;
+  //      - legacy orders with no payment_method are treated as cash (skip);
+  //      - once live gateway credentials exist (isSandboxProvider false), real
+  //        money refunds go exclusively through leg 2's captured payments.
+  //    Idempotent via its own 'order_gateway_refund' ledger guard.
   if (!gatewayRefunded) {
     try {
-      const info = await query<{ customer_id: string; total_paise: number; wallet_applied_paise: number }>(
-        "select customer_id, total_paise, wallet_applied_paise from orders where id = $1",
+      const info = await query<{ customer_id: string; total_paise: number; wallet_applied_paise: number; payment_method: string | null }>(
+        "select customer_id, total_paise, wallet_applied_paise, payment_method from orders where id = $1",
         [orderId]
       );
       const o = info.rows[0];
+      const onlineMethods: PaymentProvider[] = ["phonepe", "paytm", "razorpay"];
+      const method = o?.payment_method as PaymentProvider | null;
+      const sandboxPrepaid = !!method && onlineMethods.includes(method) && isSandboxProvider(method);
       const remaining = o ? Number(o.total_paise) - Number(o.wallet_applied_paise) : 0;
-      if (o && remaining > 0) {
+      if (o && sandboxPrepaid && remaining > 0) {
         const already = await query<{ n: string }>(
           `select count(*) as n from wallet_transactions
            where reference_id = $1 and reference_type = 'order_gateway_refund'`,
