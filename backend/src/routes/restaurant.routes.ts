@@ -14,6 +14,7 @@ import {
 } from "../services/restaurant-finance.service";
 import { resolveCharges } from "../services/charge-config.service";
 import { getRestaurantPayoutStatuses } from "../services/payout.service";
+import { serviceAreaClause } from "../services/service-area";
 
 export const restaurantRoutes = Router();
 
@@ -93,6 +94,7 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
        join restaurants r on r.id = mi.restaurant_id
        where mi.is_available = true
          and r.approval_status = 'approved'
+         ${serviceAreaClause("r")}
          and ($1::text is null or mi.name ilike '%' || $1 || '%' or r.name ilike '%' || $1 || '%')
          and ($2::text is null or lower(coalesce(mi.cuisine_type, r.cuisine_type, '')) = lower($2))
          and ($3::text = 'all' or ($3::text = 'veg' and mi.is_veg is true) or ($3::text = 'non_veg' and mi.is_veg is false))
@@ -148,6 +150,7 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
          from restaurants r
          left join orders o on o.restaurant_id = r.id
          where r.approval_status = 'approved' and r.is_active = true
+         ${serviceAreaClause("r")}
          group by r.id
        ),
        menu_stats as (
