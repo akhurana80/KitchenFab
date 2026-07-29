@@ -20,6 +20,7 @@ export PGPASSWORD=password DATABASE_URL="postgres://ogapp:password@localhost:543
 dropdb -U ogapp -h localhost ogapp 2>/dev/null; createdb -U ogapp -h localhost ogapp
 node scripts/migrate.js && node scripts/seed.js
 export JWT_SECRET="e2e-test-secret-1234567890-abcdefghij" APP_PROFILE=fnf PORT=8099 \
+  SERVICE_AREA_ENABLED=false \
   PILOT_OTP_PHONES="9999000001,9999000002,9999000003,9999000008"
 node -e "require('ts-node/register'); require('./src/server.ts')" > /tmp/e2e-backend.log 2>&1 &
 sleep 7
