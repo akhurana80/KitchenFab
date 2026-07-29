@@ -203,7 +203,7 @@ export default function DineInInfoModal({ visible, onConfirm, onDismiss }: Props
 
 const s = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,
   },
   overlayTouchable: { flex: 1 },

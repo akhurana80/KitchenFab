@@ -158,7 +158,7 @@ export default function PickupInfoModal({ visible, onConfirm, onDismiss, deliver
 
 const s = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.overlay,
   },
   overlayTouchable: { flex: 1 },
