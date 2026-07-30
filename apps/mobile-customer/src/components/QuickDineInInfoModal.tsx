@@ -143,7 +143,7 @@ export default function QuickDineInInfoModal({ visible, onConfirm, onDismiss }: 
 }
 
 const s = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
   overlayTouchable: { flex: 1 },
   sheet: {
     position: 'absolute', bottom: 0, left: 0, right: 0,

@@ -98,7 +98,7 @@ export default function FarAwayModal({ visible, onDismiss, distanceKm }: Props) 
 }
 
 const s = StyleSheet.create({
-  overlay: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
+  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.overlay },
   overlayTouchable: { flex: 1 },
 
   sheet: {

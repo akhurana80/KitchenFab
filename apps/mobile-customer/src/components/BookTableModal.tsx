@@ -232,7 +232,7 @@ export default function BookTableModal({ visible, restaurant, navigation, onClos
 
 const s = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.overlay,
   },
   overlayTouch: { flex: 1 },

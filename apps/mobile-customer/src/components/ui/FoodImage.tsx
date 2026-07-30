@@ -45,7 +45,7 @@ export function FoodImage({
       {showImage ? (
         <Animated.Image
           source={{ uri: uri as string }}
-          style={[StyleSheet.absoluteFill, { opacity }]}
+          style={[StyleSheet.absoluteFillObject, { opacity }]}
           resizeMode="cover"
           onLoad={() => {
             Animated.timing(opacity, { toValue: 1, duration: 240, useNativeDriver: true }).start();

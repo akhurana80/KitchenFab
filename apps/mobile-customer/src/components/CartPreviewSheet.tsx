@@ -185,7 +185,7 @@ export function CartPreviewSheet({ visible, onClose, onCheckout }: Props) {
 
 const s = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.overlay,
   },
   sheet: {

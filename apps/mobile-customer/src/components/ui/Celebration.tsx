@@ -128,7 +128,7 @@ export function Celebration({ visible, onDone, message, accent = colors.success 
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 999,

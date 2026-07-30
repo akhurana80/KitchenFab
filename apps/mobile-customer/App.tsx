@@ -88,9 +88,7 @@ export default function App() {
         <FavoritesProvider>
         <CartProvider>
           <NavigationContainer ref={navigationRef} onReady={onNavReady}>
-            {/* expo-status-bar dropped the Android `backgroundColor` prop in SDK 56
-                (edge-to-edge is always on); the bar is translucent over the app bg. */}
-            <StatusBar style="light" />
+            <StatusBar style="light" backgroundColor={colors.bg} />
             <RootNavigator />
             <OfflineBanner />
             <ToastProvider />

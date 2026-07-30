@@ -124,7 +124,7 @@ export function AvatarPicker({ url, initials, size = 72, accentColor = colors.br
               <Text style={[styles.initials, { fontSize: size * 0.38 }]}>{initials.toUpperCase()}</Text>
             )}
             {uploading && (
-              <View style={[StyleSheet.absoluteFill, styles.overlay, { borderRadius: size / 2 }]}>
+              <View style={[StyleSheet.absoluteFillObject, styles.overlay, { borderRadius: size / 2 }]}>
                 <ActivityIndicator color="#fff" />
               </View>
             )}
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   overlay: {
-    ...StyleSheet.absoluteFill,
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: colors.backdrop,
     justifyContent: "center",
     alignItems: "center",
