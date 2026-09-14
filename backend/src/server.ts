@@ -56,6 +56,23 @@ app.use(express.json({
 }));
 app.use(auditLog);
 
+// Public policy site (no auth): Play Console and App Store Connect require a
+// publicly reachable privacy-policy URL at submission — in-app text does not
+// satisfy that. The pages are generated from the apps' own LegalModal copy by
+// scripts/build-legal-site.mjs, so the published policy cannot drift from what
+// users see in the app. Store submission URL: <host>/legal/privacy.html
+// Resolves to <repo>/legal/site from both src (ts-node-dev) and dist (built).
+const LEGAL_SITE_DIR = path.resolve(__dirname, "..", "..", "legal", "site");
+if (fs.existsSync(LEGAL_SITE_DIR)) {
+  app.use("/legal", express.static(LEGAL_SITE_DIR, { extensions: ["html"], maxAge: "1h" }));
+} else {
+  console.warn(JSON.stringify({
+    level: "warn", service: "og-backend",
+    message: "legal_site_missing",
+    hint: "run `npm run legal:build` to generate the public policy pages",
+  }));
+}
+
 app.get("/health", async (_req, res) => {
   try {
     await query("select 1");

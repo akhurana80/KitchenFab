@@ -18,8 +18,7 @@ import { DriverOnboardingApplication } from "../../types";
 import { useOperation } from "../../utils";
 import { colors, roleAccent, type as t } from "../../theme";
 import { Badge, Button, Card, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
-import { LegalModal, LegalSection } from "../../components/LegalModal";
-import { Ionicons } from "@expo/vector-icons";
+import { LegalPoliciesCard } from "../../components/LegalModal";
 import { haptics } from "../../utils/haptics";
 
 const ACCENT = roleAccent.driver;
@@ -31,7 +30,6 @@ export function DriverProfileScreen() {
   const [application, setApplication] = useState<DriverOnboardingApplication | null>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [legal, setLegal] = useState<LegalSection | null>(null);
 
   // Aadhaar re-upload state
   const [frontUri, setFrontUri] = useState<string | null>(null);
@@ -224,35 +222,12 @@ export function DriverProfileScreen() {
         </>
       )}
 
-      <FadeSlideIn index={6}>
-        <SectionLabel line>Legal</SectionLabel>
-        <Card style={{ paddingVertical: 4 }}>
-          <LegalRow label="Privacy Policy" onPress={() => setLegal("privacy")} />
-          <LegalRow label="Terms of Service" onPress={() => setLegal("terms")} />
-          <LegalRow label="Grievance & Support" onPress={() => setLegal("grievance")} last />
-        </Card>
-      </FadeSlideIn>
+      <LegalPoliciesCard index={6} />
 
       <FadeSlideIn index={7}>
         <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} containerStyle={{ marginTop: 8 }} />
       </FadeSlideIn>
-
-      <LegalModal
-        visible={legal !== null}
-        section={legal ?? "privacy"}
-        role="driver"
-        onClose={() => setLegal(null)}
-      />
     </ScrollView>
-  );
-}
-
-function LegalRow({ label, onPress, last }: { label: string; onPress: () => void; last?: boolean }) {
-  return (
-    <PressableScale haptic="light" scaleTo={0.98} style={[styles.legalRow, last && { borderBottomWidth: 0 }]} onPress={onPress}>
-      <Text style={styles.legalRowLabel}>{label}</Text>
-      <Ionicons name="chevron-forward" size={16} color={colors.muted} />
-    </PressableScale>
   );
 }
 
@@ -338,16 +313,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderLight,
   },
-  legalRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.borderLight,
-  },
-  legalRowLabel: { fontSize: 14, color: colors.text, fontWeight: "600" },
   docThumbWrap: { marginRight: 12 },
   docThumb: { width: 52, height: 36, borderRadius: 6 },
   docThumbEmpty: {

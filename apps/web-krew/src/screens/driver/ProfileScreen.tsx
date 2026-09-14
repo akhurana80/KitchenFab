@@ -5,6 +5,7 @@ import { useToast } from '../../components/Toast';
 import Avatar from '../../components/Avatar';
 import type { DriverOnboardingApplication } from '../../types';
 import { Camera, FileText, Upload, LogOut } from '../../components/icons';
+import { LegalPoliciesCard } from '../../components/LegalModal';
 
 type Profile = {
   id: string;
@@ -345,6 +346,9 @@ export default function ProfileScreen() {
           } />
         </Section>
       )}
+
+      {/* ── Legal & policies ─────────────────────────────────────────────── */}
+      <LegalPoliciesCard />
 
       {/* ── Logout ─────────────────────────────────────────────────────────── */}
       <button

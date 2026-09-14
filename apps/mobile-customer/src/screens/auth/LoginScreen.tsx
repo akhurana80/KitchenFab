@@ -306,11 +306,11 @@ export default function LoginScreen() {
           <FadeSlideIn delay={220}>
             <Text style={styles.legal}>
               By continuing, you agree to our{' '}
-              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://ogapp.in/terms')}>
+              <Text style={styles.legalLink} onPress={() => setLegalSection('terms')}>
                 Terms of Service
               </Text>
               {' '}and{' '}
-              <Text style={styles.legalLink} onPress={() => Linking.openURL('https://ogapp.in/privacy')}>
+              <Text style={styles.legalLink} onPress={() => setLegalSection('privacy')}>
                 Privacy Policy
               </Text>
             </Text>

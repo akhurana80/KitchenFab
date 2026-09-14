@@ -10,7 +10,8 @@ export type LegalSection = 'privacy' | 'terms' | 'grievance';
 // disclosures the app stores (Apple/Google) and Indian law (Consumer
 // Protection E-Commerce Rules 2020, IT Rules 2021, DPDP Act 2023) require.
 // Final wording must be reviewed by legal counsel before public launch.
-// Replace the {{...}} grievance details with the registered entity's info.
+// Grievance officer name + email are filled in; phone and registered address
+// are still outstanding — see the TODO in GrievanceBody below.
 
 const TITLES: Record<LegalSection, string> = {
   privacy: 'Privacy Policy',
@@ -38,14 +39,12 @@ function PrivacyBody() {
       <P>For as long as your account is active, and afterwards only as required for legal, tax, and accounting obligations.</P>
       <H>How we protect it</H>
       <P>We use encryption in transit, access controls, and access-restricted storage. No system is perfectly secure, but we take reasonable measures to protect your data and will notify you and the Data Protection Board of India of a breach as required by law.</P>
-      <H>Your rights (Digital Personal Data Protection Act, 2023)</H>
-      <P>You can access or correct your data, withdraw consent, and request deletion of your account and personal data by contacting our Grievance Officer (see Grievance & Support).</P>
       <H>Children</H>
       <P>Our app is not directed to children under 18 and we do not knowingly collect their data. If we learn we have, we will delete it.</P>
+      <H>Your rights (Digital Personal Data Protection Act, 2023)</H>
+      <P>You can access or correct your data, withdraw consent, and request deletion of your account and personal data by contacting our Grievance Officer (see Grievance & Support).</P>
       <H>Location & notifications</H>
       <P>You can revoke location or notification permission anytime in your device settings; some features (nearby search, live tracking) may then be limited.</P>
-      <H>Full policy</H>
-      <P>The complete privacy policy for OG and KREW is available at ogapp.in/privacy.</P>
     </>
   );
 }
@@ -76,10 +75,14 @@ function GrievanceBody() {
     <>
       <P>In line with the Consumer Protection (E-Commerce) Rules, 2020 and the IT Rules, 2021, you can reach our Grievance Officer for any complaint about the app, an order, or your personal data.</P>
       <H>Grievance Officer</H>
-      <P>Name: {'{{GRIEVANCE_OFFICER_NAME}}'}</P>
-      <P>Email: grievance@ogapp.in</P>
-      <P>Phone: {'{{+91-XXXXXXXXXX}}'}</P>
-      <P>Address: {'{{Registered business address}}'}</P>
+      <P>Name: Arun Khurana</P>
+      <P>Email: arunkhurana0629@gmail.com</P>
+      {/* TODO (before public launch): add Phone and Address. The Consumer
+          Protection (E-Commerce) Rules, 2020 require a customer-care phone
+          number and the registered business address to be displayed. They are
+          omitted rather than shown as {{...}} placeholders so the pilot never
+          renders template braces to users. Address needs incorporation first
+          (Phase 1 in docs/legal-compliance-plan.md). */}
       <H>Response times</H>
       <P>We acknowledge complaints within 48 hours and aim to resolve them within one month of receipt.</P>
       <H>Quick help</H>
@@ -115,7 +118,7 @@ export function LegalModal({
           {section === 'privacy' && <PrivacyBody />}
           {section === 'terms' && <TermsBody />}
           {section === 'grievance' && <GrievanceBody />}
-          <Text style={styles.updated}>Last updated: 14 September 2026 · pilot draft</Text>
+          <Text style={styles.updated}>Last updated: pilot draft</Text>
         </ScrollView>
       </View>
     </Modal>

@@ -6,6 +6,7 @@ import { Skeleton, TableSkeleton } from '../../components/Skeleton';
 import Avatar from '../../components/Avatar';
 import { timeAgo } from '../../utils/format';
 import { Camera, LogOut, MessageCircle, FileText, ChevronLeft, ChevronRight } from '../../components/icons';
+import { LegalPoliciesCard } from '../../components/LegalModal';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -251,6 +252,9 @@ export default function ProfileScreen() {
           ))}
         </div>
       </div>
+
+      {/* ── Legal & policies ─────────────────────────────────────────────── */}
+      <LegalPoliciesCard />
 
       {/* ── Logout ─────────────────────────────────────────────────────────── */}
       <button

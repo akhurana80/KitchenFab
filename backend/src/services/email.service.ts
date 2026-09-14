@@ -12,9 +12,14 @@ export async function sendEmail(opts: {
   subject: string;
   html: string;
   attachments?: EmailAttachment[];
+  /** Address a reply should go to — e.g. the customer who raised a ticket. */
+  replyTo?: string;
 }): Promise<{ sent: boolean; dev?: boolean; id?: string }> {
   if (!config.email.resendApiKey) {
-    console.log(`[DEV EMAIL] to=${opts.to} subject="${opts.subject}" (not sent — RESEND_API_KEY unset)`);
+    console.log(
+      `[DEV EMAIL] to=${opts.to}${opts.replyTo ? ` replyTo=${opts.replyTo}` : ""} ` +
+      `subject="${opts.subject}" (not sent — RESEND_API_KEY unset)`
+    );
     return { sent: false, dev: true };
   }
   try {
@@ -29,6 +34,7 @@ export async function sendEmail(opts: {
         to: [opts.to],
         subject: opts.subject,
         html: opts.html,
+        ...(opts.replyTo ? { reply_to: [opts.replyTo] } : {}),
         attachments: opts.attachments?.map(a => ({
           filename: a.filename,
           content: a.content, // base64

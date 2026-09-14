@@ -16,6 +16,7 @@ import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
 import { SavedAddressesModal } from '../../components/SavedAddressesModal';
+import { LegalModal, LegalSection } from '../../components/LegalModal';
 import { PaymentSimulatorModal } from '../../components/PaymentSimulatorModal';
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
@@ -86,6 +87,7 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
     restaurantSupports ? restaurantSupports[mode] : true;
   const [modePicker, setModePicker] = useState(false);
   const [pickupInfoVisible, setPickupInfoVisible] = useState(false);
+  const [legalSection, setLegalSection] = useState<LegalSection | null>(null);
   const [dineInInfoVisible, setDineInInfoVisible] = useState(false);
   const [partySize, setPartySize] = useState(2);
   const [selectedDate, setSelectedDate] = useState<string>('asap'); // 'asap' or ISO date string
@@ -761,9 +763,9 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
 
           <Text style={styles.terms}>
             By placing this order you agree to our{' '}
-            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://ogapp.in/terms')}>Terms of Service</Text>
+            <Text style={styles.termsLink} onPress={() => setLegalSection('terms')}>Terms of Service</Text>
             {' '}and{' '}
-            <Text style={styles.termsLink} onPress={() => Linking.openURL('https://ogapp.in/privacy')}>Privacy Policy</Text>
+            <Text style={styles.termsLink} onPress={() => setLegalSection('privacy')}>Privacy Policy</Text>
           </Text>
         </FadeSlideIn>
 
@@ -866,6 +868,12 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       />
 
       {/* Saved addresses picker — fills the delivery address field on select */}
+      <LegalModal
+        visible={legalSection !== null}
+        section={legalSection ?? 'terms'}
+        onClose={() => setLegalSection(null)}
+      />
+
       <SavedAddressesModal
         visible={savedAddressesVisible}
         onClose={() => setSavedAddressesVisible(false)}

@@ -5,6 +5,7 @@ import { useToast } from '../../components/Toast';
 import Avatar from '../../components/Avatar';
 import { fmt } from '../../utils/format';
 import { Store, Camera, Receipt, TrendingUp, Wallet, LogOut } from '../../components/icons';
+import { LegalPoliciesCard } from '../../components/LegalModal';
 import TableQRCodes from '../../components/TableQRCodes';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -731,6 +732,9 @@ export default function ProfileScreen() {
 
       {/* ── Table QR codes ────────────────────────────────────────────────── */}
       <TableQRCodes restaurantId={restaurant.id} restaurantName={restaurant.name} />
+
+      {/* ── Legal & policies ─────────────────────────────────────────────── */}
+      <LegalPoliciesCard />
 
       {/* ── Logout ────────────────────────────────────────────────────────── */}
       <button
