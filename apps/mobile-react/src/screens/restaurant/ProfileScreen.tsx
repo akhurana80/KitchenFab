@@ -16,6 +16,7 @@ import { AvatarPicker } from "../../components/AvatarPicker";
 import { formatCurrency, titleCase, useOperation } from "../../utils";
 import { colors, radius, alpha, type as t } from "../../theme";
 import { Badge, Button, Card, FadeSlideIn, SectionLabel, StatCard, StatRow } from "../../components/ui";
+import { LegalPoliciesCard } from "../../components/LegalModal";
 import { haptics } from "../../utils/haptics";
 
 const RED = colors.danger;
@@ -347,6 +348,10 @@ export function RestaurantProfileScreen() {
           containerStyle={{ marginBottom: 12 }}
         />
 
+        {/* Policies are reachable from the onboarding form too — this is where an
+            owner submits business and bank details, before any account exists. */}
+        <LegalPoliciesCard index={0} />
+
         {editing ? (
           <Button title="Cancel" variant="secondary" onPress={() => { setEditing(false); setErrors({}); }} />
         ) : (
@@ -461,7 +466,9 @@ export function RestaurantProfileScreen() {
         </FadeSlideIn>
       )}
 
-      <FadeSlideIn index={4}>
+      <LegalPoliciesCard index={4} />
+
+      <FadeSlideIn index={5}>
         <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
       </FadeSlideIn>
     </ScrollView>

@@ -18,6 +18,7 @@ import { DriverOnboardingApplication } from "../../types";
 import { useOperation } from "../../utils";
 import { colors, roleAccent, type as t } from "../../theme";
 import { Badge, Button, Card, FadeSlideIn, PressableScale, SectionLabel } from "../../components/ui";
+import { LegalPoliciesCard } from "../../components/LegalModal";
 import { haptics } from "../../utils/haptics";
 
 const ACCENT = roleAccent.driver;
@@ -221,7 +222,9 @@ export function DriverProfileScreen() {
         </>
       )}
 
-      <FadeSlideIn index={6}>
+      <LegalPoliciesCard index={6} />
+
+      <FadeSlideIn index={7}>
         <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} containerStyle={{ marginTop: 8 }} />
       </FadeSlideIn>
     </ScrollView>

@@ -11,6 +11,7 @@ import { api } from "../../api";
 import { titleCase } from "../../utils";
 import { colors, roleAccent, type as t } from "../../theme";
 import { Badge, Button, Card, FadeSlideIn, SectionLabel } from "../../components/ui";
+import { LegalPoliciesCard } from "../../components/LegalModal";
 
 const ACCENT = roleAccent.customer;
 const TEXT2 = colors.sub;
@@ -72,7 +73,9 @@ export function CustomerProfileScreen() {
         </Card>
       </FadeSlideIn>
 
-      <FadeSlideIn index={2}>
+      <LegalPoliciesCard index={2} />
+
+      <FadeSlideIn index={3}>
         <Button title="Log Out" variant="danger" haptic="warning" onPress={logout} />
       </FadeSlideIn>
     </ScrollView>

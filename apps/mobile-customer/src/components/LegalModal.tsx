@@ -10,7 +10,8 @@ export type LegalSection = 'privacy' | 'terms' | 'grievance';
 // disclosures the app stores (Apple/Google) and Indian law (Consumer
 // Protection E-Commerce Rules 2020, IT Rules 2021, DPDP Act 2023) require.
 // Final wording must be reviewed by legal counsel before public launch.
-// Replace the {{...}} grievance details with the registered entity's info.
+// Grievance officer name + email are filled in; phone and registered address
+// are still outstanding — see the TODO in GrievanceBody below.
 
 const TITLES: Record<LegalSection, string> = {
   privacy: 'Privacy Policy',
@@ -70,10 +71,14 @@ function GrievanceBody() {
     <>
       <P>In line with the Consumer Protection (E-Commerce) Rules, 2020 and the IT Rules, 2021, you can reach our Grievance Officer for any complaint about the app, an order, or your personal data.</P>
       <H>Grievance Officer</H>
-      <P>Name: {'{{GRIEVANCE_OFFICER_NAME}}'}</P>
-      <P>Email: {'{{grievance@yourdomain.com}}'}</P>
-      <P>Phone: {'{{+91-XXXXXXXXXX}}'}</P>
-      <P>Address: {'{{Registered business address}}'}</P>
+      <P>Name: Arun Khurana</P>
+      <P>Email: arunkhurana0629@gmail.com</P>
+      {/* TODO (before public launch): add Phone and Address. The Consumer
+          Protection (E-Commerce) Rules, 2020 require a customer-care phone
+          number and the registered business address to be displayed. They are
+          omitted rather than shown as {{...}} placeholders so the pilot never
+          renders template braces to users. Address needs incorporation first
+          (Phase 1 in docs/legal-compliance-plan.md). */}
       <H>Response times</H>
       <P>We acknowledge complaints within 48 hours and aim to resolve them within one month of receipt.</P>
       <H>Quick help</H>

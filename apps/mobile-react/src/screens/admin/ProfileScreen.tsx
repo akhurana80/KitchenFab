@@ -13,6 +13,7 @@ import { api } from "../../api";
 import { titleCase } from "../../utils";
 import { colors, spacing, type as t, accentForRole } from "../../theme";
 import { Badge, Button, Card, FadeSlideIn, SectionLabel } from "../../components/ui";
+import { LegalPoliciesCard } from "../../components/LegalModal";
 import { haptics } from "../../utils/haptics";
 
 type JwtPayload = { id?: string; sub?: string; phone?: string; email?: string; role?: string; iat?: number; exp?: number };
@@ -82,7 +83,9 @@ export function AdminProfileScreen() {
         </Card>
       </FadeSlideIn>
 
-      <FadeSlideIn index={2}>
+      <LegalPoliciesCard index={2} />
+
+      <FadeSlideIn index={3}>
         <Button title="Log Out" variant="danger" haptic="warning" onPress={confirmLogout} />
       </FadeSlideIn>
     </ScrollView>
