@@ -26,6 +26,7 @@ import { integrationRoutes } from "./routes/integration.routes";
 import { auditLog, rateLimit, requestId } from "./middleware/security";
 import { attachRealtime } from "./realtime";
 import { sendPushToUser } from "./services/push.service";
+import { createRefundForPaidOrder } from "./services/payment.service";
 
 const app = express();
 
@@ -197,11 +198,16 @@ setInterval(async () => {
          values ($1, 'cancelled', null, 'Auto-cancelled: restaurant did not accept in time')`,
         [order.id]
       );
+      // Refund whatever was paid (wallet credits + any online payment) back to
+      // the wallet. Runs AFTER the cancel UPDATE has committed (autocommit), so
+      // no FK-lock deadlock. No-op for unpaid/COD orders. Covers delivery,
+      // pickup and quick dine-in (instant table) — every 'created' order type.
+      await createRefundForPaidOrder(order.id, "Auto-cancel refund: restaurant did not accept in time");
       emitOrderUpdate(order.id, { id: order.id, status: "cancelled" });
       sendPushToUser(
         order.customer_id,
         "Order Cancelled",
-        "The restaurant couldn't accept your order in time. You won't be charged.",
+        "The restaurant couldn't accept your order in time. Any amount paid has been refunded to your OG wallet.",
         { orderId: order.id, type: "auto_cancelled" }
       ).catch(() => {});
     }
@@ -212,6 +218,30 @@ setInterval(async () => {
     console.error(JSON.stringify({ level: "error", service: "og-backend", message: "auto_cancel_cron_error", error: String(err) }));
   }
 }, 5 * 60 * 1000);
+
+// Privacy-policy data retention: driver GPS breadcrumbs are kept for 90 days,
+// then purged. Runs at boot and daily thereafter (deletes are idempotent; a
+// restart simply re-runs the sweep).
+async function purgeExpiredDriverLocations() {
+  try {
+    const purged = await query<{ count: string }>(
+      `with deleted as (
+         delete from driver_locations
+         where created_at < now() - interval '90 days'
+         returning 1
+       )
+       select count(*) as count from deleted`
+    );
+    const count = Number(purged.rows[0]?.count ?? 0);
+    if (count > 0) {
+      console.log(JSON.stringify({ level: "info", service: "og-backend", message: "driver_locations_purge", count }));
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ level: "error", service: "og-backend", message: "driver_locations_purge_error", error: String(err) }));
+  }
+}
+setTimeout(purgeExpiredDriverLocations, 30 * 1000); // shortly after boot (migrations settle first)
+setInterval(purgeExpiredDriverLocations, 24 * 60 * 60 * 1000);
 
 // Forfeit no-show pickup deposits every 5 minutes
 setInterval(async () => {

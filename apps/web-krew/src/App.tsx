@@ -17,7 +17,10 @@ import AdminDashboardScreen from './screens/admin/DashboardScreen';
 import AdminUsersScreen from './screens/admin/UsersScreen';
 import AdminOrdersScreen from './screens/admin/OrdersScreen';
 import AdminRestaurantsScreen from './screens/admin/RestaurantsScreen';
+import AdminFinancialsScreen from './screens/admin/FinancialsScreen';
 import AdminReportsScreen from './screens/admin/ReportsScreen';
+import AdminChargesScreen from './screens/admin/ChargesScreen';
+import AdminPayoutsScreen from './screens/admin/PayoutsScreen';
 import AdminProfileScreen from './screens/admin/ProfileScreen';
 import OperationsScreen from './screens/admin/OperationsScreen';
 import FleetScreen from './screens/delivery-admin/FleetScreen';
@@ -91,7 +94,17 @@ export default function App() {
           <Route path="users"       element={<AdminUsersScreen />} />
           <Route path="orders"      element={<AdminOrdersScreen />} />
           <Route path="restaurants" element={<AdminRestaurantsScreen />} />
-          <Route path="reports"     element={<AdminReportsScreen />} />
+          <Route path="financials"  element={<AdminFinancialsScreen />}>
+            <Route index element={<Navigate to="reports" replace />} />
+            <Route path="reports" element={<AdminReportsScreen />} />
+            <Route path="charges" element={<AdminChargesScreen />} />
+            <Route path="payouts" element={<AdminPayoutsScreen />} />
+          </Route>
+          {/* Old bookmarks: Reports and Charges now live under Financials;
+              the standalone Refunds tab was folded into the Refund Statement report */}
+          <Route path="reports"     element={<Navigate to="/admin/financials/reports" replace />} />
+          <Route path="charges"     element={<Navigate to="/admin/financials/charges" replace />} />
+          <Route path="refunds"     element={<Navigate to="/admin/financials/reports" replace />} />
           <Route path="operations"  element={<OperationsScreen />} />
           <Route path="fleet"       element={<FleetScreen />} />
           <Route path="profile"     element={<AdminProfileScreen />} />

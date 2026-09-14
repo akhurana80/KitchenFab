@@ -1,13 +1,19 @@
 import { Platform } from "react-native";
 import { config } from "./config";
 import {
+  AdminChargesResponse,
   AdminDashboard,
   AuthSession,
+  ChargeConfigRow,
+  ChargeType,
   DriverOnboardingApplication,
   DriverOrder,
+  DuePayout,
   OrderSummary,
   PaymentProvider,
   PayoutCycle,
+  PayoutCycleDetail,
+  PayoutRow,
   RestaurantInvoice,
   RestaurantSearchResult,
   Role,
@@ -449,6 +455,26 @@ export class ApiClient {
     return this.get<{ invoices: RestaurantInvoice[] }>(`/api/v1/restaurants/${restaurantId}/finance/invoices`, { token });
   }
 
+  // ── Weekly restaurant payouts (admin) ──
+  async duePayouts(token: string) {
+    return this.get<{ due: DuePayout[] }>("/api/v1/reports/payouts/due", { token });
+  }
+  async payoutCycleDetail(token: string, restaurantId: string, cycleStart: string) {
+    return this.get<PayoutCycleDetail>(`/api/v1/reports/payouts/cycle?restaurantId=${restaurantId}&cycleStart=${cycleStart}`, { token });
+  }
+  async payoutHistory(token: string, limit = 100) {
+    return this.get<{ payouts: PayoutRow[] }>(`/api/v1/reports/payouts?limit=${limit}`, { token });
+  }
+  async runPayouts(token: string, cycles?: { restaurantId: string; cycleStart: string }[]) {
+    return this.post<{ ran: number; paid: number; processing: number; failed: number; skipped: number }>("/api/v1/reports/payouts/run", cycles ? { cycles } : {}, { token });
+  }
+  async simulatePayout(token: string, id: string, outcome: "success" | "failure") {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/simulate`, { outcome }, { token });
+  }
+  async retryPayout(token: string, id: string) {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/retry`, {}, { token });
+  }
+
   async adminDashboard(token: string) {
     return this.get<AdminDashboard>("/api/v1/admin/dashboard", { token });
   }
@@ -473,6 +499,22 @@ export class ApiClient {
     });
     if (!r.ok) throw new Error(`CSV export failed (${r.status})`);
     return r.text();
+  }
+
+  /** Charges maintenance (per-restaurant, date-effective). */
+  async adminCharges(token: string, restaurantId: string) {
+    return this.get<AdminChargesResponse>(`/api/v1/admin/charges/${restaurantId}`, { token });
+  }
+
+  async adminAddChargeConfig(token: string, input: {
+    restaurantId: string; chargeType: ChargeType; value: number;
+    thresholdPaise?: number | null; effectiveFrom: string; effectiveTo?: string | null;
+  }) {
+    return this.post<ChargeConfigRow>("/api/v1/admin/charges", input, { token });
+  }
+
+  async adminDeleteChargeConfig(token: string, id: string) {
+    return this.del<{ deleted: boolean }>(`/api/v1/admin/charges/${id}`, { token });
   }
 
   async adminRestaurants(token: string, opts: { page?: number; limit?: number; search?: string } = {}) {

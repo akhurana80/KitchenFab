@@ -6,71 +6,101 @@ on:
   pull_request:
     branches: [ main, develop ]
 
+# Monorepo layout: the ROOT package-lock.json covers the npm workspaces
+# (backend, apps/mobile-react); apps/mobile-customer and apps/web-krew carry
+# their own lockfiles. There is no Flutter app.
+
 jobs:
-  backend-test:
+  # Typecheck + full E2E API suite (backend/scripts/e2e — the 117-check suite
+  # run before every merge locally). SERVICE_AREA_ENABLED=false: the dev seed's
+  # restaurants span Delhi NCR, wider than the pilot geo-fence's 5 km default,
+  # and the fence has its own live verification.
+  backend-e2e:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ogapp_e2e
+      JWT_SECRET: e2e-test-secret-1234567890-abcdefghij
     services:
       postgres:
         image: postgres:15
         env:
           POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ogapp_e2e
+        ports:
+          - 5432:5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
-          cache-dependency-path: backend/package-lock.json
-      - name: Install dependencies
-        run: cd backend && npm ci
-      - name: Run migrations
-        run: cd backend && npm run migrate
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      - name: Run seed
-        run: cd backend && npm run seed
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-      - name: Run tests
-        run: cd backend && npm run test:smoke
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-          JWT_SECRET: test-jwt-secret
-          GOOGLE_PLACES_API_KEY: test-key
-          PAYTM_MERCHANT_ID: test-merchant
-          PAYTM_MERCHANT_KEY: test-key
-          PHONEPE_MERCHANT_ID: test-merchant
-          PHONEPE_SALT_KEY: test-key
-          RAZORPAY_KEY_ID: test-key
-          RAZORPAY_KEY_SECRET: test-key
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies (root workspaces)
+        run: npm ci
+      - name: Typecheck backend
+        run: cd backend && npx tsc --noEmit
+      - name: Migrate
+        run: cd backend && npm run db:migrate
+      - name: Seed
+        run: cd backend && npm run db:seed
+      - name: Run E2E suite
+        run: |
+          cd backend
+          APP_PROFILE=fnf PORT=8099 SERVICE_AREA_ENABLED=false \
+            PILOT_OTP_PHONES="9999000001,9999000002,9999000003,9999000008" \
+            node -e "require('ts-node/register'); require('./src/server.ts')" > /tmp/e2e-backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:8099/health > /dev/null && break
+            sleep 2
+          done
+          E2E_BASE_URL="http://localhost:8099/api/v1" npx ts-node scripts/e2e/run.ts
+      - name: Backend log on failure
+        if: failure()
+        run: tail -100 /tmp/e2e-backend.log || true
 
-  flutter-test:
+  typecheck-mobile-react:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          flutter-version: '3.24.0'
-      - name: Install dependencies
-        run: cd apps/flutter-mobile && flutter pub get
-      - name: Run tests
-        run: cd apps/flutter-mobile && flutter test
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies (root workspaces)
+        run: npm ci
+      - name: Typecheck KREW mobile
+        run: npm run typecheck --workspace apps/mobile-react
 
-  react-native-test:
+  typecheck-mobile-customer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
-          cache-dependency-path: apps/mobile-react/package-lock.json
+          cache-dependency-path: apps/mobile-customer/package-lock.json
       - name: Install dependencies
-        run: cd apps/mobile-react && npm ci
-      - name: Run tests
-        run: cd apps/mobile-react && npm test -- --watchAll=false
+        run: cd apps/mobile-customer && npm ci
+      - name: Typecheck OG customer app
+        run: cd apps/mobile-customer && npm run typecheck
+
+  typecheck-web-krew:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: apps/web-krew/package-lock.json
+      - name: Install dependencies
+        run: cd apps/web-krew && npm ci
+      - name: Typecheck KREW web
+        run: cd apps/web-krew && npx tsc --noEmit

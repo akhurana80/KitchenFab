@@ -33,10 +33,34 @@ function computeLineKey(menuItemId: string, modifiers?: CartModifier[]) {
 
 export type OrderMode = 'delivery' | 'pickup' | 'dine_in' | 'quick_dine_in';
 
+// Date-effective per-restaurant charges (admin-configured), delivered on the
+// menu payload so checkout display matches server pricing. null = unknown →
+// checkout falls back to the platform default constants.
+export type RestaurantCharges = {
+  gstFoodPercent: number;
+  gstServicesPercent: number;
+  deliveryFeePaise: number;
+  freeDeliveryAbovePaise: number | null;
+  platformFeePaise: number;
+  platformMinPaise: number | null;
+};
+
 // Which order types the currently-browsed restaurant offers. null = unknown
 // (e.g. cart restored from storage before visiting a restaurant) → treat all as
 // available and let the backend enforce.
 export type OrderTypeAvailability = Record<OrderMode, boolean>;
+
+// Bulk cart replacement — used by "reorder → checkout". Carries everything the
+// Checkout screen reads from context, so it can render/price without visiting
+// the menu first.
+export type LoadCartPayload = {
+  restaurantId: string;
+  restaurantName: string;
+  lines: Array<Omit<CartLine, 'lineKey' | 'restaurantId' | 'restaurantName'>>;
+  supports: OrderTypeAvailability;
+  charges: RestaurantCharges | null;
+  packagingPaise: number;
+};
 
 type CartState = {
   items: CartLine[];
@@ -51,9 +75,13 @@ type CartState = {
   setRestaurantSupports: (support: OrderTypeAvailability | null) => void;
   packagingPaise: number;
   setPackagingPaise: (paise: number) => void;
+  charges: RestaurantCharges | null;
+  setCharges: (charges: RestaurantCharges | null) => void;
   addItem: (item: Omit<CartLine, 'quantity' | 'lineKey'>) => void;
   addCustomLine: (line: Omit<CartLine, 'quantity' | 'lineKey'> & { modifiers?: CartModifier[] }) => void;
+  incrementItem: (key: string) => void;
   removeItem: (key: string) => void;
+  loadCart: (payload: LoadCartPayload) => void;
   getQty: (menuItemId: string) => number;
   applyCouponCode: (code: string) => void;
   clearCouponCode: () => void;
@@ -68,6 +96,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [orderMode, setOrderMode] = useState<OrderMode>('delivery');
   const [restaurantSupports, setRestaurantSupports] = useState<OrderTypeAvailability | null>(null);
   const [packagingPaise, setPackagingPaise] = useState(0);
+  const [charges, setCharges] = useState<RestaurantCharges | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   // Always-current ref so addItem never has a stale closure
@@ -127,6 +156,39 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const addItem = useCallback((item: Omit<CartLine, 'quantity' | 'lineKey'>) => addLine(item), [addLine]);
   const addCustomLine = useCallback((line: Omit<CartLine, 'quantity' | 'lineKey'>) => addLine(line), [addLine]);
 
+  // Bump an existing line's quantity by one. Accepts a lineKey (preferred) or a
+  // bare menuItemId (simple items, lineKey == menuItemId) — mirrors removeItem.
+  // Pure quantity op, so it never re-runs addLine's cross-restaurant guard.
+  const incrementItem = useCallback((key: string) => {
+    setItems(prev => {
+      const line = prev.find(l => l.lineKey === key) ?? prev.find(l => l.menuItemId === key);
+      if (!line) return prev;
+      return prev.map(l => l.lineKey === line.lineKey ? { ...l, quantity: l.quantity + 1 } : l);
+    });
+    lightImpact();
+  }, []);
+
+  // Replace the whole cart from a prepared payload (reorder → checkout). Sets
+  // items, restaurant capabilities, charges and packaging atomically, and snaps
+  // the order mode to the first type the restaurant actually offers. Resets any
+  // stale coupon so pricing starts clean.
+  const loadCart = useCallback((payload: LoadCartPayload) => {
+    const lines: CartLine[] = payload.lines.map(l => ({
+      ...l,
+      restaurantId: payload.restaurantId,
+      restaurantName: payload.restaurantName,
+      lineKey: computeLineKey(l.menuItemId, l.modifiers),
+    }));
+    setItems(lines);
+    setRestaurantSupports(payload.supports);
+    setCharges(payload.charges);
+    setPackagingPaise(payload.packagingPaise);
+    setAppliedCoupon('');
+    const order: OrderMode[] = ['delivery', 'pickup', 'dine_in', 'quick_dine_in'];
+    const firstSupported = order.find(m => payload.supports[m]);
+    if (firstSupported) setOrderMode(firstSupported);
+  }, []);
+
   // Accepts a lineKey (preferred) or a bare menuItemId (simple items, lineKey == menuItemId).
   const removeItem = useCallback((key: string) => {
     setItems(prev => {
@@ -153,7 +215,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       orderMode, setOrderMode,
       restaurantSupports, setRestaurantSupports,
       packagingPaise, setPackagingPaise,
-      addItem, addCustomLine, removeItem, getQty,
+      charges, setCharges,
+      addItem, addCustomLine, incrementItem, removeItem, loadCart, getQty,
       applyCouponCode, clearCouponCode, clear,
     }}>
       {children}

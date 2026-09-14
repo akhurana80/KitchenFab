@@ -82,6 +82,17 @@ const REPORTS: ReportDef[] = [
     ],
   },
   {
+    id: 'refund-statement', label: 'Refunds', endpoint: 'refund-statement', period: 'range',
+    note: 'Every refund with its order context. Refunds are credited instantly to the customer\'s OG wallet; "Original payment" is the gateway the order was paid through.',
+    cols: [
+      { key: 'created_at', label: 'Date' }, { key: 'customer', label: 'Customer' },
+      { key: 'restaurant', label: 'Restaurant' }, { key: 'order_type', label: 'Type' },
+      { key: 'provider', label: 'Original payment' }, { key: 'credited_to', label: 'Credited to' },
+      M('Order total', 'order_total_paise'), M('Refund', 'amount_paise'),
+      { key: 'status', label: 'Status' }, { key: 'reason', label: 'Reason' },
+    ],
+  },
+  {
     id: 'cash-reconciliation', label: 'Cash Reconciliation', endpoint: 'cash-reconciliation', period: 'range',
     note: 'Cash collected by each driver on COD orders vs cash deposited. Variance = cash still with the driver.',
     cols: [

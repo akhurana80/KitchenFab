@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../auth";
 import { query } from "../db";
+import { serviceAreaClause } from "../services/service-area";
 
 export const favoritesRoutes = Router();
 
@@ -66,6 +67,7 @@ favoritesRoutes.get("/", async (req, res, next) => {
        left join menu_stats ms on ms.restaurant_id = r.id
        left join active_stats a on a.restaurant_id = r.id
        where f.user_id = $1
+         ${serviceAreaClause("r")}
        order by f.created_at desc`,
       [req.user!.id, lat ?? null, lng ?? null]
     );

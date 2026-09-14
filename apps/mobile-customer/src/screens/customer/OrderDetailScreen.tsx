@@ -11,6 +11,7 @@ import { SkeletonBox } from '../../components/Skeleton';
 import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
 import { Button, Celebration, FadeSlideIn, PressableScale } from '../../components/ui';
 import LiveTrackingMap from '../../components/LiveTrackingMap';
+import { PaymentSimulatorModal } from '../../components/PaymentSimulatorModal';
 import { successFeedback, warningFeedback } from '../../utils/haptics';
 import type { OrderDetailScreenProps } from '../../navigation/types';
 
@@ -90,10 +91,21 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedRating, setSavedRating] = useState(0);
+  const [refund, setRefund] = useState<{ amount_paise: number; status: string } | null>(null);
   const [pickupLoading, setPickupLoading] = useState(false);
   const [dineInLoading, setDineInLoading] = useState(false);
   const [, setTick] = useState(0);
   const pollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Sandbox payment simulator (no live gateway credentials configured) — lets
+  // the payment UX/flow be validated with zero third-party registration.
+  const [simulator, setSimulator] = useState<{ transactionId: string; provider: PaymentMethod; amountPaise: number } | null>(null);
+  const simulatorResolveRef = useRef<((outcome: 'success' | 'failure') => void) | null>(null);
+  function showSimulator(params: { transactionId: string; provider: PaymentMethod; amountPaise: number }) {
+    return new Promise<'success' | 'failure'>(resolve => {
+      simulatorResolveRef.current = resolve;
+      setSimulator(params);
+    });
+  }
 
   // Load persisted rating for this order
   useEffect(() => {
@@ -118,6 +130,18 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
     setLoading(true);
     load().finally(() => setLoading(false));
   }, [load]);
+
+  // Refund status — only relevant once the order is cancelled. Refunds are
+  // credited instantly to the customer's OG wallet (see payment.service.ts).
+  useEffect(() => {
+    if (order?.status !== 'cancelled') return;
+    api.paymentStatus(orderId)
+      .then(ps => {
+        const latest = ps.refunds?.[ps.refunds.length - 1];
+        if (latest) setRefund(latest);
+      })
+      .catch(() => {});
+  }, [order?.status, orderId]);
 
   useEffect(() => {
     if (!order || !isActive(order.status, order.order_type)) return;
@@ -219,6 +243,15 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   async function initiatePickupPayment(provider: PaymentMethod, amountPaise: number, oId: string) {
     try {
       const payment = await api.createPayment(provider, oId, amountPaise);
+      if (payment.simulated && payment.transactionId) {
+        // No live gateway credentials configured — resolve via the in-app
+        // sandbox simulator instead of a real checkout redirect.
+        const outcome = await showSimulator({ transactionId: payment.transactionId, provider, amountPaise });
+        showToast(outcome === 'success'
+          ? { message: 'Payment successful! (sandbox)', type: 'success' }
+          : { message: 'Payment failed (sandbox). You can retry from here.', type: 'info' });
+        return;
+      }
       const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
       if (url) await Linking.openURL(url).catch(() => {});
       else showToast({ message: payment.note ?? 'Open your payment app to complete', type: 'info' });
@@ -383,6 +416,7 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
   const active = isActive(order.status, order.order_type);
 
   return (
+    <>
     <ScrollView
       style={styles.root}
       contentContainerStyle={styles.content}
@@ -632,6 +666,36 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         </FadeSlideIn>
       )}
 
+      {/* Refund status — shown once cancelled, if a payment was refunded */}
+      {order.status === 'cancelled' && refund && (
+        <FadeSlideIn delay={60}>
+          <View style={styles.refundCard}>
+            <Ionicons name="wallet-outline" size={20} color={colors.success} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.refundTitle}>
+                {refund.status === 'completed'
+                  ? `₹${Math.round(refund.amount_paise / 100)} refunded to your OG Money`
+                  : 'Refund is being processed'}
+              </Text>
+              <Text style={styles.refundSub}>
+                {refund.status === 'completed'
+                  ? 'Instant credit — use it on your next order'
+                  : "We'll notify you once it's complete"}
+              </Text>
+            </View>
+            {refund.status === 'completed' && (
+              <PressableScale
+                haptic
+                style={styles.refundLink}
+                onPress={() => navigation.getParent()?.navigate('ProfileTab', { screen: 'OGMoney' })}
+              >
+                <Text style={styles.refundLinkText}>OG Money</Text>
+              </PressableScale>
+            )}
+          </View>
+        </FadeSlideIn>
+      )}
+
       {/* Progress tracker */}
       {order.status !== 'cancelled' && (
         <FadeSlideIn delay={120}>
@@ -818,6 +882,22 @@ export default function OrderDetailScreen({ route, navigation }: OrderDetailScre
         </FadeSlideIn>
       )}
     </ScrollView>
+
+    {/* Sandbox payment simulator — shown only when the gateway has no live credentials */}
+    {simulator && (
+      <PaymentSimulatorModal
+        visible={!!simulator}
+        provider={simulator.provider}
+        amountPaise={simulator.amountPaise}
+        transactionId={simulator.transactionId}
+        onDone={(outcome) => {
+          simulatorResolveRef.current?.(outcome);
+          simulatorResolveRef.current = null;
+          setSimulator(null);
+        }}
+      />
+    )}
+    </>
   );
 }
 
@@ -1528,6 +1608,21 @@ const styles = StyleSheet.create({
   },
   queueTitle: { color: colors.text, fontSize: 14, fontWeight: fontWeights.bold, marginBottom: 4 },
   queueSub: { color: colors.textSub, fontSize: 12 },
+
+  refundCard: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    backgroundColor: colors.successFaded,
+    borderRadius: radius.lg, borderWidth: 1, borderColor: colors.success + '40',
+    padding: spacing.md,
+    marginHorizontal: spacing.md, marginBottom: spacing.sm,
+  },
+  refundTitle: { color: colors.text, fontSize: 14, fontWeight: fontWeights.bold },
+  refundSub: { color: colors.textSub, fontSize: 12, marginTop: 2 },
+  refundLink: {
+    borderWidth: 1.5, borderColor: colors.success, borderRadius: radius.sm,
+    paddingVertical: 6, paddingHorizontal: spacing.sm,
+  },
+  refundLinkText: { color: colors.success, fontWeight: fontWeights.bold, fontSize: 12 },
 });
 
 // Progress bar dedicated styles

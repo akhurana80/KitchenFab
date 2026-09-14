@@ -30,6 +30,37 @@ export type OrderSummary = {
   history: Array<{ status: string; note: string | null; created_at: string }>;
 };
 
+export type ChargeType = 'gst_food' | 'gst_services' | 'packaging' | 'delivery_fee' | 'platform_fee';
+
+export type ResolvedCharges = {
+  gstFoodPercent: number;
+  gstServicesPercent: number;
+  packagingPaise: number;
+  deliveryFeePaise: number;
+  deliveryFreeAbovePaise: number | null;
+  platformFeePaise: number;
+  platformMinPaise: number | null;
+};
+
+export type ChargeConfigRow = {
+  id: string;
+  charge_type: ChargeType;
+  value_numeric: string;
+  threshold_paise: number | null;
+  effective_from: string;
+  effective_to: string | null;
+  created_at: string;
+  created_by_name?: string | null;
+  created_by_phone?: string | null;
+};
+
+export type AdminChargesResponse = {
+  restaurant: { id: string; name: string };
+  effective: ResolvedCharges;
+  configs: ChargeConfigRow[];
+  defaults: ResolvedCharges;
+};
+
 export type PayoutCycle = {
   cycleStart: string;
   cycleEnd: string;
@@ -44,6 +75,74 @@ export type PayoutCycle = {
   gstOnChargesPaise: number;
   netPayoutPaise: number;
   status: 'current' | 'processing' | 'paid';
+  payoutStatus?: PayoutStatus;   // real status once a payout row exists
+  payoutRef?: string | null;     // UTR once paid
+};
+
+export type PayoutStatus = 'pending' | 'processing' | 'paid' | 'failed';
+
+/** A weekly cycle that OG owes a restaurant, ready to be paid out. */
+export type DuePayout = {
+  restaurantId: string;
+  restaurantName: string;
+  cycle: PayoutCycle;
+  bankName: string | null;
+  ifscCode: string | null;
+  accountLast4: string | null;
+  hasBankDetails: boolean;
+  existingPayoutId: string | null;
+  existingStatus: PayoutStatus | null;
+  blocked: boolean;
+};
+
+/** One completed order inside a payout cycle (admin review list). */
+export type PayoutCycleOrder = {
+  id: string;
+  createdAt: string;
+  orderType: string;
+  status: string;
+  itemsPaise: number;
+  packagingPaise: number;
+  grossPaise: number;
+};
+
+/** Full review payload for one restaurant's one weekly cycle. */
+export type PayoutCycleDetail = {
+  restaurantId: string;
+  restaurantName: string;
+  cycle: PayoutCycle;
+  bankName: string | null;
+  ifscCode: string | null;
+  accountLast4: string | null;
+  hasBankDetails: boolean;
+  existingStatus: PayoutStatus | null;
+  orders: PayoutCycleOrder[];
+  ordersGrossPaise: number;
+};
+
+/** A persisted payout record (history + result of a run). */
+export type PayoutRow = {
+  id: string;
+  restaurantId: string;
+  restaurantName: string;
+  cycleStart: string;
+  cycleEnd: string;
+  payoutDate: string;
+  ordersCount: number;
+  grossPaise: number;
+  commissionPaise: number;
+  convenienceFeePaise: number;
+  gstOnChargesPaise: number;
+  netPaise: number;
+  bankName: string | null;
+  ifscCode: string | null;
+  accountLast4: string | null;
+  status: PayoutStatus;
+  provider: 'sandbox' | 'razorpayx';
+  providerRef: string | null;
+  failureReason: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type RestaurantInvoice = {

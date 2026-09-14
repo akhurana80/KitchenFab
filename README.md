@@ -8,8 +8,8 @@ A full-stack multi-role food delivery platform for restaurants, drivers, custome
 
 | App | Stack | Roles | Path |
 |-----|-------|-------|------|
-| **KREW Mobile** | React Native + Expo 54 | Restaurant, Driver, Customer, Admin | `apps/mobile-react/` |
-| **KREW Web** | React 18 + Vite + Tailwind | Restaurant, Driver, Admin | `apps/web-krew/` |
+| **KREW Mobile** | React Native + Expo 56 | Restaurant, Driver, Customer, Admin | `apps/mobile-react/` |
+| **KREW Web** | React 19 + Vite 7 + Tailwind | Restaurant, Driver, Admin | `apps/web-krew/` |
 | **OG Customer App** | React Native + Expo (mobile-customer) | Customer | `apps/mobile-customer/` |
 | **Angular UI** *(legacy)* | Angular | Admin, Customer | `apps/angular-ui/` |
 | **Backend API** | Node.js + TypeScript + PostgreSQL | — | `backend/` |
@@ -18,9 +18,9 @@ A full-stack multi-role food delivery platform for restaurants, drivers, custome
 
 ## KREW Mobile (`apps/mobile-react/`)
 
-React Native Expo 54 app for **iPhone and Android**. Handles restaurant operations, driver deliveries, customer ordering, and admin oversight.
+React Native Expo 56 app for **iPhone and Android**. Handles restaurant operations, driver deliveries, customer ordering, and admin oversight.
 
-**Tech:** React Native 0.81 · React 19 · Expo SDK 54 · React Navigation · Socket.io · Expo SecureStore · Firebase Push Notifications
+**Tech:** React Native 0.85 · React 19 · Expo SDK 56 · React Navigation · Socket.io · Expo SecureStore · Firebase Push Notifications
 
 ### Restaurant Role
 - **Orders** — 5-tab order board (Delivery / Pickup / Dine-in / Quick Dine-in / History); per-tab action badges; live 15s polling; accept/decline/status-update flow; "In Progress" section separator; customer & driver contact chips with WhatsApp + Call; bill sending with extra charges; prep-time ETA; table confirmation; vibration alerts for new orders
@@ -48,7 +48,7 @@ React Native Expo 54 app for **iPhone and Android**. Handles restaurant operatio
 
 Browser-based operations dashboard — same feature set as KREW Mobile for restaurant and driver roles. Built with Vite for fast refresh and Tailwind for the shared dark-theme design system.
 
-**Tech:** React 18.3 · TypeScript · Vite 5.4 · React Router 6 · Tailwind CSS 3.4 · Socket.io-client
+**Tech:** React 19 · TypeScript · Vite 7 · React Router 7 · Tailwind CSS 3.4 · Socket.io-client
 
 ### Restaurant Role
 - **Orders** — 5-tab board (Delivery / Pickup / Dine-in / Quick Dine-in / History); action badges; `historyTotal` from server; history type-filter bar; "In Progress" separator; customer + driver call/WhatsApp links; 15s polling
@@ -82,10 +82,10 @@ cd apps/mobile-customer && npm install && npm start
 
 ## Backend API (`backend/`)
 
-Node.js + TypeScript REST API with Socket.IO for real-time events.
+Node.js 24 + TypeScript + Express 5 REST API with Socket.IO for real-time events.
 
 **Key features:**
-- OTP login (Azure Communication Services SMS) + Google Sign-In
+- OTP login (MSG91 SMS + WhatsApp; dev/pilot delivers the code in-response) + Google Sign-In
 - Role-based JWT auth (customer, driver, restaurant, admin, super_admin, delivery_admin)
 - PhonePe, Paytm, Razorpay payment adapters with webhook replay protection
 - Idempotent order creation; rules-based cancellation; partial refunds
@@ -95,9 +95,9 @@ Node.js + TypeScript REST API with Socket.IO for real-time events.
 - Google Places API integration for Delhi NCR / Ghaziabad restaurants
 - Restaurant + menu search: keyword, cuisine, veg/non-veg, rating, price, distance
 - Trending restaurant ranking (demand, ratings, distance, ETA)
-- Push notifications via Firebase Cloud Messaging
-- Azure Blob Storage for document / avatar uploads
-- Azure OCR + face verification for driver onboarding
+- Push notifications via Expo Push / Firebase Cloud Messaging
+- Cloudflare R2 (S3-compatible, zero-egress) for document / avatar / menu-image uploads
+- Aadhaar last-4 + selfie capture for driver onboarding (automated OCR / face-match is scaffolded but not yet enabled — see the workforce privacy notice)
 - Versioned `/api/v1` routes; CORS allow-list; rate limiting; audit logs; health checks
 
 ---
@@ -188,13 +188,13 @@ npm run check:app-parity     # Mobile vs web feature parity report
 
 ## Deployment
 
-CI/CD via GitHub Actions → Azure Container Apps (backend) + Azure Static Web Apps (Angular UI).
+**Go-live target (per `KitchenFab_GoLive_Cost_Plan.pdf`):** a single in-India VPS (AWS Lightsail Mumbai / DigitalOcean Bangalore) running the backend + PostgreSQL + worker via `docker-compose`, with Cloudflare R2 for images, MSG91 for OTP, and Razorpay (Route + RazorpayX) for payments/payouts. No Azure — Azure SMS does not serve Indian numbers.
 
-Workflows in `.github/workflows/`:
-- `ci.yml` — build + type-check on every push to main
-- `azure-deploy.yml` — deploy backend Docker image + Angular static site on push to main
+**CI** runs on GitHub Actions (`.github/workflows/ci.yml`) on Node 24, on every push/PR to `main`:
+- `backend-e2e` — backend typecheck → migrate → seed → boots the sandbox server and runs the full end-to-end API suite (117 checks)
+- `typecheck-mobile-react`, `typecheck-mobile-customer`, `typecheck-web-krew` — `tsc --noEmit` per app
 
-Environment secrets required: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_CONTAINER_REGISTRY`, `DATABASE_URL`, `JWT_SECRET`, payment provider keys.
+There is no automated deploy workflow yet (the old `azure-deploy.yml` was removed — the stack was never on Azure). Deploy is manual to the VPS for now.
 
 ---
 

@@ -15,11 +15,14 @@ import RewardsScreen from '../screens/customer/RewardsScreen';
 import TrackExploreScreen from '../screens/customer/TrackExploreScreen';
 import OrderDetailScreen from '../screens/customer/OrderDetailScreen';
 import ProfileScreen from '../screens/customer/ProfileScreen';
+import WalletScreen from '../screens/customer/WalletScreen';
 import { useCart } from '../context/CartContext';
 import { useActiveOrder } from '../hooks/useActiveOrder';
+import type { ProfileStackParamList } from './types';
 
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const TrackExploreStack = createNativeStackNavigator<TrackExploreStackParamList>();
+const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 const stackScreenOptions = {
@@ -65,6 +68,30 @@ function TrackExploreStackNavigator() {
         })}
       />
     </TrackExploreStack.Navigator>
+  );
+}
+
+function ProfileStackNavigator() {
+  return (
+    <ProfileStack.Navigator screenOptions={stackScreenOptions}>
+      <ProfileStack.Screen name="ProfileHome" component={ProfileScreen} options={{ headerShown: false }} />
+      <ProfileStack.Screen
+        name="OGMoney"
+        component={WalletScreen}
+        options={({ navigation }) => ({
+          title: 'OG Money',
+          headerLeft: () => (
+            <Pressable
+              onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ProfileHome')}
+              hitSlop={12}
+              style={{ paddingRight: 8 }}
+            >
+              <Ionicons name="chevron-back" size={26} color={colors.text} />
+            </Pressable>
+          ),
+        })}
+      />
+    </ProfileStack.Navigator>
   );
 }
 
@@ -187,7 +214,7 @@ export function CustomerNavigator() {
 
       <Tab.Screen
         name="ProfileTab"
-        component={ProfileScreen}
+        component={ProfileStackNavigator}
         options={{
           tabBarLabel: 'Profile',
           tabBarIcon: ({ color, size, focused }) => (

@@ -37,12 +37,19 @@ type Incentive = { id: string; title: string; target_deliveries: number; reward_
 
 const DELIVERY_STEPS = ["Accepted", "Picked Up", "En Route", "Delivered"];
 
+// Returns the index of the step CURRENTLY IN PROGRESS — i.e. the task the
+// driver is working on and the one the visible action button will confirm.
+// Earlier steps render as completed ticks. This keeps the highlighted node in
+// sync with the button: at `accepted` the driver is on their way to pick up,
+// so "Picked Up" pulses (not "Accepted", which is already done); at
+// `out_for_delivery` "Delivered" pulses (not "En Route"). At `delivered`
+// everything is done (returns past the last index), so nothing pulses.
 function stepIndex(status: string): number {
-  if (status === "accepted")         return 0;
-  if (status === "picked_up")        return 1;
-  if (status === "out_for_delivery") return 2;
-  if (status === "delivered")        return 3;
-  return 0;
+  if (status === "accepted" || status === "ready") return 1; // heading to pick up
+  if (status === "picked_up")                      return 2; // picked up → en route
+  if (status === "out_for_delivery")               return 3; // en route → delivering
+  if (status === "delivered")                      return 4; // all steps complete
+  return 1;
 }
 
 function PulsingDot({ color }: { color: string }) {

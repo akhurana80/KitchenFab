@@ -1,6 +1,7 @@
 import { config } from './config';
 import type {
-  AdminDashboard, DriverOnboardingApplication, DriverOrder,
+  AdminChargesResponse, AdminDashboard, ChargeConfigRow, ChargeType,
+  DriverOnboardingApplication, DriverOrder, DuePayout, PayoutCycleDetail, PayoutRow,
   OrderSummary, PaymentProvider, PayoutCycle, Restaurant, RestaurantInvoice, RestaurantOrder,
   MenuItem, Role, WalletSummary,
 } from './types';
@@ -197,10 +198,28 @@ export class ApiClient {
     if (opts.limit)  p.set('limit',  String(opts.limit));
     if (opts.search) p.set('search', opts.search);
     const qs = p.toString();
-    return this.get<{ items: Array<{ id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean }>; total: number; page: number; totalPages: number }>(`/api/v1/admin/restaurants${qs ? `?${qs}` : ''}`, { token });
+    return this.get<{ items: Array<{ id: string; name: string; address: string; approval_status: string; rejection_reason: string | null; is_active: boolean; cuisine_type?: string | null; owner_phone?: string | null; owner_email?: string | null; supports_delivery?: boolean; supports_pickup?: boolean; supports_dine_in?: boolean; supports_quick_dine_in?: boolean }>; total: number; page: number; totalPages: number }>(`/api/v1/admin/restaurants${qs ? `?${qs}` : ''}`, { token });
   }
   updateRestaurantApproval(token: string, id: string, status: 'approved' | 'rejected' | 'pending', rejectionReason?: string) {
     return this.patch(`/api/v1/admin/restaurants/${id}/approval`, { status, rejectionReason }, { token });
+  }
+  /** Admin toggles order types on any restaurant (mirrors the mobile Manage panel). */
+  adminUpdateRestaurantOrderTypes(token: string, id: string, input: {
+    supportsDelivery?: boolean; supportsPickup?: boolean; supportsDineIn?: boolean; supportsQuickDineIn?: boolean;
+  }) {
+    return this.patch<{ id: string; supports_delivery: boolean; supports_pickup: boolean; supports_dine_in: boolean; supports_quick_dine_in: boolean }>(`/api/v1/admin/restaurants/${id}/order-types`, input, { token });
+  }
+  adminCharges(token: string, restaurantId: string) {
+    return this.get<AdminChargesResponse>(`/api/v1/admin/charges/${restaurantId}`, { token });
+  }
+  adminAddChargeConfig(token: string, input: {
+    restaurantId: string; chargeType: ChargeType; value: number;
+    thresholdPaise?: number | null; effectiveFrom: string; effectiveTo?: string | null;
+  }) {
+    return this.post<ChargeConfigRow>('/api/v1/admin/charges', input, { token });
+  }
+  adminDeleteChargeConfig(token: string, id: string) {
+    return this.del<{ deleted: boolean }>(`/api/v1/admin/charges/${id}`, { token });
   }
   offboardRestaurant(token: string, id: string) { return this.patch(`/api/v1/admin/restaurants/${id}/offboard`, {}, { token }); }
   adminAllOrders(token: string, opts: { page?: number; limit?: number; search?: string; status?: string; orderType?: string } = {}) {
@@ -260,6 +279,25 @@ export class ApiClient {
   }
   recordCashDeposit(token: string, driverId: string, amountPaise: number, note?: string) {
     return this.post('/api/v1/reports/cash-deposits', { driverId, amountPaise, note }, { token });
+  }
+  // ── Weekly restaurant payouts (OG bank → restaurant bank) ──
+  duePayouts(token: string) {
+    return this.get<{ due: DuePayout[] }>('/api/v1/reports/payouts/due', { token });
+  }
+  payoutCycleDetail(token: string, restaurantId: string, cycleStart: string) {
+    return this.get<PayoutCycleDetail>(`/api/v1/reports/payouts/cycle?restaurantId=${restaurantId}&cycleStart=${cycleStart}`, { token });
+  }
+  payoutHistory(token: string, limit = 100) {
+    return this.get<{ payouts: PayoutRow[] }>(`/api/v1/reports/payouts?limit=${limit}`, { token });
+  }
+  runPayouts(token: string, cycles?: { restaurantId: string; cycleStart: string }[]) {
+    return this.post<{ ran: number; paid: number; processing: number; failed: number; skipped: number; results: Array<{ restaurantId: string; cycleStart: string; status: string; reason?: string }> }>('/api/v1/reports/payouts/run', cycles ? { cycles } : {}, { token });
+  }
+  simulatePayout(token: string, id: string, outcome: 'success' | 'failure') {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/simulate`, { outcome }, { token });
+  }
+  retryPayout(token: string, id: string) {
+    return this.post<PayoutRow>(`/api/v1/reports/payouts/${id}/retry`, {}, { token });
   }
   driverOnboardingApplications(token: string) { return this.get<DriverOnboardingApplication[]>('/api/v1/driver-onboarding/admin/applications', { token }); }
   updateDriverApplicationApproval(token: string, id: string, status: 'approved' | 'rejected' | 'pending', note?: string) {

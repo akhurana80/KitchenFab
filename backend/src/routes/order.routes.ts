@@ -8,6 +8,8 @@ import { query, transaction } from "../db";
 import { emitOrderUpdate } from "../realtime";
 import { sendPushToUser } from "../services/push.service";
 import { sendInvoiceEmail } from "../services/invoice.service";
+import { resolveCharges, DEFAULT_CHARGES, ResolvedCharges } from "../services/charge-config.service";
+import { createRefundForPaidOrder } from "../services/payment.service";
 
 export const orderRoutes = Router();
 
@@ -70,18 +72,23 @@ function itemUnitPricePaise(item: OrderItemInput) {
 const PICKUP_DEPOSIT_RATE = 0.25;
 const pickupDeposit = (totalPaise: number) => Math.round(totalPaise * PICKUP_DEPOSIT_RATE);
 
-async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery", extras: { packagingPaise?: number; tipPaise?: number } = {}): Promise<PricingBreakdown | { error: string }> {
+async function priceOrder(client: PoolClient, items: OrderItemInput[], couponCode?: string, orderType: "delivery" | "pickup" | "dine_in" | "quick_dine_in" = "delivery", extras: { packagingPaise?: number; tipPaise?: number; charges?: ResolvedCharges } = {}): Promise<PricingBreakdown | { error: string }> {
+  // Per-restaurant, date-effective charges (admin Charges screen). DEFAULT_CHARGES
+  // mirrors the historical hardcoded pricing for callers that don't resolve.
+  const charges = extras.charges ?? DEFAULT_CHARGES;
   const packagingPaise = Math.max(0, extras.packagingPaise ?? 0);
   const tipPaise = Math.max(0, extras.tipPaise ?? 0);
   const subtotalPaise = items.reduce((sum, item) => sum + item.quantity * itemUnitPricePaise(item), 0);
-  const platformFeePaise = subtotalPaise >= 19900 ? 900 : 0;
-  const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in" || orderType === "quick_dine_in") ? 0 : (subtotalPaise >= 49900 ? 0 : 3900);
-  // GST bifurcation (verified against Zomato bills): 5% on the restaurant's
-  // supply (items + packaging — composite supply, remitted by the platform
-  // under Section 9(5)); 18% on the platform's own services (platform fee +
-  // delivery fee). Tips are a pass-through to the rider — no GST.
-  const gstFoodPaise = Math.round((subtotalPaise + packagingPaise) * 0.05);
-  const gstServicesPaise = Math.round((platformFeePaise + deliveryFeePaise) * 0.18);
+  const platformFeePaise = (charges.platformMinPaise == null || subtotalPaise >= charges.platformMinPaise) ? charges.platformFeePaise : 0;
+  const deliveryFeePaise = (orderType === "pickup" || orderType === "dine_in" || orderType === "quick_dine_in")
+    ? 0
+    : (charges.deliveryFreeAbovePaise != null && subtotalPaise >= charges.deliveryFreeAbovePaise ? 0 : charges.deliveryFeePaise);
+  // GST bifurcation (verified against Zomato bills): gst_food % on the
+  // restaurant's supply (items + packaging — composite supply, remitted by the
+  // platform under Section 9(5)); gst_services % on the platform's own services
+  // (platform fee + delivery fee). Tips are a pass-through to the rider — no GST.
+  const gstFoodPaise = Math.round((subtotalPaise + packagingPaise) * charges.gstFoodPercent / 100);
+  const gstServicesPaise = Math.round((platformFeePaise + deliveryFeePaise) * charges.gstServicesPercent / 100);
   const taxPaise = gstFoodPaise + gstServicesPaise;
   const normalizedCoupon = couponCode?.trim().toUpperCase() || null;
   let discountPaise = 0;
@@ -250,6 +257,10 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
       notes: z.string().trim().max(500).optional(),
       tipPaise: z.number().int().min(0).max(100000).optional(),
       deliveryInstructions: z.string().trim().max(300).optional(),
+      walletApplyPaise: z.number().int().min(0).optional(),
+      // Chosen at checkout; drives refund behavior on cancel (cash methods have
+      // collected nothing up front, so only the wallet portion is refundable).
+      paymentMethod: z.enum(["cod", "cop", "coc", "phonepe", "paytm", "razorpay"]).optional(),
       items: z.array(orderItemInput).default([])
     }).parse(req.body);
 
@@ -286,9 +297,11 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
     if (!capability.rows[0].is_active) {
       return res.status(409).json({ error: "This restaurant is currently closed to receive orders" });
     }
+    // Date-effective per-restaurant charges (admin Charges screen).
     // Packaging applies to delivery/pickup; rider tip only to delivery.
+    const charges = await resolveCharges(body.restaurantId);
     const packagingPaise = (body.orderType === "delivery" || body.orderType === "pickup")
-      ? Number(capability.rows[0].packaging_charge_paise ?? 0) : 0;
+      ? charges.packagingPaise : 0;
     const tipPaise = body.orderType === "delivery" ? (body.tipPaise ?? 0) : 0;
     if (!capability.rows[0].supported) {
       return res.status(400).json({ error: "This restaurant does not offer this order type" });
@@ -321,21 +334,46 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
         return { statusCode: 400, body: { error: repriced.error } };
       }
       const orderItems = repriced.items;
-      const pricing = await priceOrder(client, orderItems, body.couponCode, body.orderType, { packagingPaise, tipPaise });
+      const pricing = await priceOrder(client, orderItems, body.couponCode, body.orderType, { packagingPaise, tipPaise, charges });
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
+
+      // Wallet redemption: apply requested credit, capped at the live balance
+      // and the order total. Row-locked so concurrent orders can't double-spend.
+      let walletAppliedPaise = 0;
+      const walletRequested = Math.max(0, body.walletApplyPaise ?? 0);
+      if (walletRequested > 0) {
+        await client.query(
+          `insert into wallet_accounts (user_id) values ($1) on conflict (user_id) do nothing`,
+          [req.user!.id]
+        );
+        const bal = await client.query<{ balance_paise: number }>(
+          "select balance_paise from wallet_accounts where user_id = $1 for update",
+          [req.user!.id]
+        );
+        const available = Number(bal.rows[0]?.balance_paise ?? 0);
+        walletAppliedPaise = Math.min(walletRequested, available, pricing.totalPaise);
+        if (walletAppliedPaise > 0) {
+          await client.query(
+            `update wallet_accounts set balance_paise = balance_paise - $2, updated_at = now()
+             where user_id = $1`,
+            [req.user!.id, walletAppliedPaise]
+          );
+        }
+      }
+
       const order = await client.query<{ id: string; estimated_delivery_at: string }>(
         `insert into orders (
            customer_id, restaurant_id, status, order_type, total_paise, subtotal_paise,
            tax_paise, gst_food_paise, gst_services_paise, platform_fee_paise, delivery_fee_paise, discount_paise,
            coupon_code, delivery_address, delivery_lat, delivery_lng,
            party_size, scheduled_at, notes,
-           tip_paise, packaging_paise, delivery_instructions,
+           tip_paise, packaging_paise, delivery_instructions, wallet_applied_paise, payment_method,
            auto_cancel_at, estimated_delivery_at
          )
          values ($1, $2, $3::order_status, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
-           $18, $19, $20, $21, $22,
+           $18, $19, $20, $21, $22, $23, $24,
            now() + interval '10 minutes', now() + interval '45 minutes')
          returning id, estimated_delivery_at`,
         [
@@ -361,8 +399,19 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
           tipPaise,
           packagingPaise,
           body.deliveryInstructions ?? null,
+          walletAppliedPaise,
+          body.paymentMethod ?? null,
         ]
       );
+
+      // Ledger entry for the wallet spend (negative amount, keyed to the order).
+      if (walletAppliedPaise > 0) {
+        await client.query(
+          `insert into wallet_transactions (user_id, type, amount_paise, reference_type, reference_id, status)
+           values ($1, 'adjustment', $2, 'order_wallet_spend', $3, 'posted')`,
+          [req.user!.id, -walletAppliedPaise, order.rows[0].id]
+        );
+      }
 
       await insertOrderItems(client, order.rows[0].id, orderItems);
 
@@ -412,7 +461,7 @@ orderRoutes.post("/", requireRole("customer", "admin"), async (req, res, next) =
         }
       }
 
-      return { statusCode: 201, body: { id: order.rows[0].id, ...pricing, status: initialStatus, estimatedDeliveryAt: order.rows[0].estimated_delivery_at } };
+      return { statusCode: 201, body: { id: order.rows[0].id, ...pricing, walletAppliedPaise, amountPayablePaise: pricing.totalPaise - walletAppliedPaise, status: initialStatus, estimatedDeliveryAt: order.rows[0].estimated_delivery_at } };
     });
 
     if (idempotencyKey) {
@@ -575,6 +624,92 @@ orderRoutes.patch("/:id/table", requireRole("customer"), async (req, res, next) 
   }
 });
 
+// Cart-ready snapshot of a past order — for the "reorder → checkout" flow. Unlike
+// POST /:id/reorder (which creates a 'created' order immediately, bypassing
+// payment), this returns the line items + restaurant + capabilities + effective
+// charges so the client can rebuild the cart and route the user through the
+// normal Checkout + payment screen. Creates nothing.
+orderRoutes.get("/:id/reorder-items", requireRole("customer", "admin", "super_admin"), async (req, res, next) => {
+  try {
+    const source = await query<{
+      restaurant_id: string;
+      restaurant_name: string;
+      packaging_charge_paise: number;
+      supports_delivery: boolean;
+      supports_pickup: boolean;
+      supports_dine_in: boolean;
+      supports_quick_dine_in: boolean;
+    }>(
+      `select o.restaurant_id, r.name as restaurant_name, r.packaging_charge_paise,
+              r.supports_delivery, r.supports_pickup, r.supports_dine_in, r.supports_quick_dine_in
+       from orders o
+       join restaurants r on r.id = o.restaurant_id
+       where o.id = $1
+         and (o.customer_id = $2 or $3::text in ('admin', 'super_admin'))`,
+      [req.params.id, req.user!.id, req.user!.role]
+    );
+    const src = source.rows[0];
+    if (!src) return res.status(404).json({ error: "Original order not found" });
+
+    // Pull items and, where the menu item still exists, its veg flag + photo so
+    // the rebuilt cart lines look identical to browsing the menu. menu_item_id is
+    // nullable (SET NULL when a menu item is deleted) — those lines still reprice
+    // by name at checkout, exactly like the POST /reorder path.
+    const items = await query<{
+      menu_item_id: string | null;
+      name: string;
+      quantity: number;
+      price_paise: number;
+      modifiers: unknown;
+      is_veg: boolean | null;
+      photo_url: string | null;
+    }>(
+      `select oi.menu_item_id, oi.name, oi.quantity, oi.price_paise, oi.modifiers,
+              mi.is_veg, mi.photo_url
+       from order_items oi
+       left join menu_items mi on mi.id = oi.menu_item_id
+       where oi.order_id = $1
+       order by oi.name asc`,
+      [req.params.id]
+    );
+    if (items.rows.length === 0) {
+      return res.status(400).json({ error: "This order has no items to reorder." });
+    }
+
+    const charges = await resolveCharges(src.restaurant_id);
+    res.json({
+      restaurantId: src.restaurant_id,
+      restaurantName: src.restaurant_name,
+      supports: {
+        delivery: src.supports_delivery,
+        pickup: src.supports_pickup,
+        dine_in: src.supports_dine_in,
+        quick_dine_in: src.supports_quick_dine_in,
+      },
+      packagingPaise: charges.packagingPaise,
+      charges: {
+        gstFoodPercent: charges.gstFoodPercent,
+        gstServicesPercent: charges.gstServicesPercent,
+        deliveryFeePaise: charges.deliveryFeePaise,
+        freeDeliveryAbovePaise: charges.deliveryFreeAbovePaise,
+        platformFeePaise: charges.platformFeePaise,
+        platformMinPaise: charges.platformMinPaise,
+      },
+      items: items.rows.map(i => ({
+        menuItemId: i.menu_item_id,
+        name: i.name,
+        quantity: Number(i.quantity),
+        pricePaise: Number(i.price_paise),
+        isVeg: i.is_veg ?? undefined,
+        photoUrl: i.photo_url ?? undefined,
+        modifiers: Array.isArray(i.modifiers) ? i.modifiers : [],
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 orderRoutes.post("/:id/reorder", requireRole("customer", "admin", "super_admin"), async (req, res, next) => {
   try {
     const original = await query<{
@@ -616,8 +751,9 @@ orderRoutes.post("/:id/reorder", requireRole("customer", "admin", "super_admin")
         : []
     }));
 
+    const reorderCharges = await resolveCharges(source.restaurant_id);
     const created = await transaction(async client => {
-      const pricing = await priceOrder(client, orderItems);
+      const pricing = await priceOrder(client, orderItems, undefined, "delivery", { charges: reorderCharges });
       if ("error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -677,7 +813,7 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
     }).parse(req.body);
 
     const result = await transaction(async client => {
-      const current = await client.query<{ id: string; customer_id: string; status: string; delivery_address: string; delivery_lat: string; delivery_lng: string }>(
+      const current = await client.query<{ id: string; customer_id: string; restaurant_id: string; status: string; delivery_address: string; delivery_lat: string; delivery_lng: string }>(
         "select * from orders where id = $1 for update",
         [orderId]
       );
@@ -693,7 +829,9 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
         return { statusCode: 409, body: { error: "Order can only be edited before restaurant confirmation" } };
       }
 
-      const pricing = body.items ? await priceOrder(client, body.items, body.couponCode, "delivery") : null;
+      const pricing = body.items
+        ? await priceOrder(client, body.items, body.couponCode, "delivery", { charges: await resolveCharges(order.restaurant_id) })
+        : null;
       if (pricing && "error" in pricing) {
         return { statusCode: 400, body: { error: pricing.error } };
       }
@@ -819,24 +957,18 @@ orderRoutes.post("/:id/cancel", requireRole("customer", "restaurant", "admin", "
         [req.params.id, req.user!.id, body.reason]
       );
 
-      const paidPayment = await client.query<{ id: string; provider: string; amount_paise: number }>(
-        `select id, provider, amount_paise
-         from payments
-         where order_id = $1
-           and lower(status) in ('paid', 'success', 'txn_success', 'payment_success', 'completed', 'captured')
-         order by created_at desc
-         limit 1`,
-        [req.params.id]
-      );
-
-      if (paidPayment.rows[0]) {
-        await createRefundForPaidOrder(routeParam(req.params.id), body.reason);
-      }
-
       return { statusCode: 200, body: updated.rows[0] };
     });
 
     if (result.statusCode === 200) {
+      // Refund AFTER the cancel transaction commits — createRefund uses its own
+      // pool connections, and its refunds insert takes an FK share-lock on the
+      // orders row the transaction just updated. Calling it inside the
+      // transaction deadlocks the pool (tx waits on refund in JS, refund waits
+      // on tx in Postgres) and wedged the whole backend. Post-commit is also
+      // correct: no wallet credit for a cancel that rolled back, and a failed
+      // refund never un-cancels the order (it logs refund_skipped for admin).
+      await createRefundForPaidOrder(routeParam(req.params.id), body.reason);
       emitOrderUpdate(routeParam(req.params.id), result.body);
       const cancelledBy = result.body.cancelled_by;
       const customerId = result.body.customer_id;
@@ -1279,7 +1411,7 @@ orderRoutes.post("/:id/select-food", requireRole("customer"), async (req, res, n
         return { statusCode: 409, body: { error: "Food can only be selected after table is confirmed and before deposit is paid" } };
       }
 
-      const pricing = await priceOrder(client, body.items, undefined, "dine_in");
+      const pricing = await priceOrder(client, body.items, undefined, "dine_in", { charges: await resolveCharges(order.restaurant_id) });
       if ("error" in pricing) return { statusCode: 400, body: { error: pricing.error } };
 
       await client.query("delete from order_items where order_id = $1", [order.id]);
@@ -1499,24 +1631,3 @@ async function checkAndAwardFirstOrderReferral(customerId: string) {
   await awardLoyaltyPoints(customerId, 50, "referral_received", referrerId, "Welcome bonus from referral 🎉");
 }
 
-async function createRefundForPaidOrder(orderId: string, reason: string) {
-  const paidPayment = await query<{ id: string; provider: string; amount_paise: number }>(
-    `select id, provider, amount_paise
-     from payments
-     where order_id = $1
-       and lower(status) in ('paid', 'success', 'txn_success', 'payment_success', 'completed', 'captured')
-     order by created_at desc
-     limit 1`,
-    [orderId]
-  );
-
-  if (!paidPayment.rows[0]) {
-    return;
-  }
-
-  await query(
-    `insert into refunds (order_id, payment_id, provider, amount_paise, status, reason)
-     values ($1, $2, $3, $4, 'requested', $5)`,
-    [orderId, paidPayment.rows[0].id, paidPayment.rows[0].provider, paidPayment.rows[0].amount_paise, reason]
-  );
-}

@@ -48,7 +48,41 @@ function titleCase(s: string) {
 }
 
 export default function ProfileScreen({ navigation }: ProfileScreenProps) {
-  const { phone, profile, refreshProfile } = useAuth();
+  const { phone, profile, refreshProfile, logout } = useAuth();
+
+  // Two-step confirm, then server-side anonymize + local sign-out. Required by
+  // the privacy policy and Play Store's account-deletion policy.
+  function confirmDeleteAccount() {
+    Alert.alert(
+      'Delete account?',
+      'This permanently deletes your profile, addresses and preferences, and forfeits any remaining OG Money. Order records are retained for tax compliance. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete', style: 'destructive',
+          onPress: () => Alert.alert(
+            'Are you absolutely sure?',
+            'Your account cannot be recovered after deletion.',
+            [
+              { text: 'Keep my account', style: 'cancel' },
+              {
+                text: 'Delete forever', style: 'destructive',
+                onPress: async () => {
+                  try {
+                    await api.deleteAccount();
+                    showToast({ message: 'Your account has been deleted.', type: 'success' });
+                    await logout();
+                  } catch (e) {
+                    showToast({ message: e instanceof Error ? e.message : 'Could not delete account', type: 'error' });
+                  }
+                },
+              },
+            ]
+          ),
+        },
+      ]
+    );
+  }
 
   const [firstName, setFirstName] = useState(profile?.first_name ?? '');
   const [lastName, setLastName] = useState(profile?.last_name ?? '');
@@ -415,7 +449,9 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
         {/* Quick actions */}
         <FadeSlideIn delay={120}>
           <Card elevation="sm" noPadding style={styles.actionsCard}>
-            <ActionRow icon="📦" label="My Orders" sub="View order history & tracking" onPress={() => navigation.navigate('TrackExploreTab', { screen: 'TrackExplore' })} />
+            <ActionRow icon="💰" label="OG Money" sub="Wallet balance, refunds & credits" onPress={() => navigation.navigate('OGMoney')} />
+            <View style={styles.rowDivider} />
+            <ActionRow icon="📦" label="My Orders" sub="View order history & tracking" onPress={() => navigation.getParent()?.navigate('TrackExploreTab', { screen: 'TrackExplore' })} />
             <View style={styles.rowDivider} />
             <ActionRow icon="💳" label="Payment Methods" sub="Manage saved cards" onPress={() => setShowPayments(true)} />
             <View style={styles.rowDivider} />
@@ -434,6 +470,8 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
             <ActionRow icon="📄" label="Terms of Service" sub="The rules for using OG" onPress={() => setLegalSection('terms')} />
             <View style={styles.rowDivider} />
             <ActionRow icon="⚖️" label="Grievance & Support" sub="Raise a complaint or data request" onPress={() => setLegalSection('grievance')} />
+            <View style={styles.rowDivider} />
+            <ActionRow icon="🗑️" label="Delete Account" sub="Permanently delete your account & data" onPress={confirmDeleteAccount} />
           </Card>
         </FadeSlideIn>
 

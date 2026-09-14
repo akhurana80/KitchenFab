@@ -26,6 +26,20 @@ export const config = {
   serviceRegionName: process.env.SERVICE_REGION_NAME ?? "Delhi NCR",
   googlePlacesDefaultLat: Number(process.env.GOOGLE_PLACES_DEFAULT_LAT ?? 28.6139),
   googlePlacesDefaultLng: Number(process.env.GOOGLE_PLACES_DEFAULT_LNG ?? 77.2090),
+  // Dev/pilot geo-fence: when enabled, the customer app only sees restaurants
+  // within `radiusKm` of a fixed center. Defaults to Rajendra Nagar, Sahibabad
+  // + 5 km, ON for the fnf pilot and OFF in production (a wide-open launch).
+  // All three tunable via env so the fence can be moved/resized without a deploy.
+  serviceArea: {
+    enabled: (process.env.SERVICE_AREA_ENABLED ?? (appProfile === "production" ? "false" : "true")).toLowerCase() === "true",
+    centerLat: Number(process.env.SERVICE_AREA_CENTER_LAT ?? 28.67388), // Rajendra Nagar, Sahibabad
+    centerLng: Number(process.env.SERVICE_AREA_CENTER_LNG ?? 77.36456),
+    radiusKm: Number(process.env.SERVICE_AREA_RADIUS_KM ?? 5),
+    // Restaurant IDs that bypass the radius fence (kept in even if just outside).
+    // Default: Tandoor Point (~5.18 km) — approved exception for the pilot.
+    alwaysAllowIds: (process.env.SERVICE_AREA_ALWAYS_ALLOW_IDS ?? "841cdecc-e923-416e-9226-484c9fd66c41")
+      .split(",").map(id => id.trim()).filter(Boolean),
+  },
   otpTtlSeconds: Number(process.env.OTP_TTL_SECONDS ?? 300),
   otpResendCooldownSeconds: Number(process.env.OTP_RESEND_COOLDOWN_SECONDS ?? 30),
   otpHourlyCap: Number(process.env.OTP_HOURLY_CAP ?? 5),

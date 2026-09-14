@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Location from 'expo-location';
 import {
   AppState, KeyboardAvoidingView, Linking, Modal, Platform,
-  Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../api';
@@ -16,6 +16,7 @@ import type { CheckoutScreenProps } from '../../navigation/types';
 import PickupInfoModal from '../../components/PickupInfoModal';
 import DineInInfoModal from '../../components/DineInInfoModal';
 import { SavedAddressesModal } from '../../components/SavedAddressesModal';
+import { PaymentSimulatorModal } from '../../components/PaymentSimulatorModal';
 function formatCurrency(paise: number) {
   return `₹${Math.round(paise / 100)}`;
 }
@@ -43,11 +44,29 @@ const PICKUP_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' &&
 const DINEIN_PAYMENT_METHODS    = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop' && m.key !== 'coc');
 const QUICKDINEIN_PAYMENT_METHODS = PAYMENT_METHODS.filter(m => m.key !== 'cod' && m.key !== 'cop');
 
+// Cash on Delivery is capped: an order whose cash-payable amount exceeds ₹500
+// must be paid online (UPI / card / net banking). Keeps large sums off doorstep
+// cash. Cash on Pickup ('cop') and Cash at Counter ('coc') are exempt — they are
+// settled at the restaurant, not handed to a rider on the road.
+const CASH_LIMIT_PAISE = 50000;
+const CASH_METHODS: PaymentMethod[] = ['cod'];
+const isCashMethod = (m: PaymentMethod) => CASH_METHODS.includes(m);
+
 export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
-  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports, packagingPaise } = useCart();
+  const { items, restaurantId, restaurantName, totalPaise, clear, appliedCoupon, clearCouponCode, orderMode, setOrderMode, restaurantSupports, packagingPaise, charges } = useCart();
   const { profile } = useAuth();
   const locationRef = useRef<{ lat: number; lng: number }>({ lat: 28.6139, lng: 77.209 });
   const resumePollRef = useRef<(() => void) | null>(null);
+  // Sandbox payment simulator (no live gateway credentials configured) — lets
+  // the payment UX/flow be validated with zero third-party registration.
+  const [simulator, setSimulator] = useState<{ transactionId: string; provider: 'razorpay' | 'paytm' | 'phonepe'; amountPaise: number } | null>(null);
+  const simulatorResolveRef = useRef<((outcome: 'success' | 'failure') => void) | null>(null);
+  function showSimulator(params: { transactionId: string; provider: 'razorpay' | 'paytm' | 'phonepe'; amountPaise: number }) {
+    return new Promise<'success' | 'failure'>(resolve => {
+      simulatorResolveRef.current = resolve;
+      setSimulator(params);
+    });
+  }
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -100,15 +119,55 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
   const [deliveryInstructions, setDeliveryInstructions] = useState('');
   const packagingCharge = (isPickup || (!isDineIn && !isQuickDineIn)) && totalPaise > 0 ? packagingPaise : 0;
   const tipCharge = (!isPickup && !isDineIn && !isQuickDineIn) ? tipPaise : 0;
-  const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0 : (totalPaise > 0 ? (totalPaise >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE) : 0);
-  const platformFee = totalPaise >= PLATFORM_FEE_THRESHOLD ? PLATFORM_FEE : 0;
-  // Mirrors the server's GST bifurcation: 5% on items + packaging (restaurant
-  // supply), 18% on platform + delivery fees (platform services). Tip untaxed.
-  const taxPaise = Math.round((totalPaise + packagingCharge) * 0.05) + Math.round((platformFee + deliveryFee) * 0.18);
+  // Admin-configured per-restaurant charges (from the menu payload); the
+  // platform constants remain the fallback when the cart predates them.
+  const deliveryFeeRate = charges?.deliveryFeePaise ?? DELIVERY_FEE;
+  const freeDeliveryAbove = charges ? charges.freeDeliveryAbovePaise : FREE_DELIVERY_THRESHOLD;
+  const platformFeeRate = charges?.platformFeePaise ?? PLATFORM_FEE;
+  const platformMin = charges ? charges.platformMinPaise : PLATFORM_FEE_THRESHOLD;
+  const gstFoodPct = charges?.gstFoodPercent ?? 5;
+  const gstServicesPct = charges?.gstServicesPercent ?? 18;
+  const deliveryFee = (isPickup || isDineIn || isQuickDineIn) ? 0
+    : (totalPaise > 0 ? ((freeDeliveryAbove != null && totalPaise >= freeDeliveryAbove) ? 0 : deliveryFeeRate) : 0);
+  const platformFee = (platformMin == null || totalPaise >= platformMin) ? platformFeeRate : 0;
+  // Mirrors the server's GST bifurcation: gst_food % on items + packaging
+  // (restaurant supply), gst_services % on platform + delivery fees. Tip untaxed.
+  const taxPaise = Math.round((totalPaise + packagingCharge) * gstFoodPct / 100) + Math.round((platformFee + deliveryFee) * gstServicesPct / 100);
   const grandTotal = totalPaise + deliveryFee + taxPaise + platformFee + packagingCharge + tipCharge;
+
+  // OG wallet: auto-apply available balance against the order total (toggleable).
+  // Not offered on dine-in (deposit-based bill settled at the table).
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    api.getWalletSummary()
+      .then(s => { if (alive) setWalletBalance(Number(s?.wallet?.balance_paise ?? 0)); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const walletEligible = !isDineIn && walletBalance > 0;
+  const walletApplied = walletEligible && useWallet ? Math.min(walletBalance, grandTotal) : 0;
+  const payableTotal = grandTotal - walletApplied;
+
   // Dine-in: 50% deposit. Pickup: 25% deposit now, remaining 75% at the counter.
-  const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(grandTotal * 0.25) : 0;
+  const depositPaise = isDineIn ? Math.round(grandTotal / 2) : isPickup ? Math.round(payableTotal * 0.25) : 0;
   const availablePaymentMethods = isDineIn ? DINEIN_PAYMENT_METHODS : isQuickDineIn ? QUICKDINEIN_PAYMENT_METHODS : isPickup ? PICKUP_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS;
+
+  // Cash on Delivery is capped by the CASH the rider actually collects at the
+  // door (payableTotal = grand total − OG wallet credit), not the order value.
+  // So a ₹756 order fully covered by wallet (₹0 to pay) allows COD, and ₹300 of
+  // wallet on that order (₹456 cash) also allows it — but ₹756 in cash does not.
+  const cashAllowed = payableTotal <= CASH_LIMIT_PAISE;
+
+  // If the order crosses the cash cap while a cash method is selected, move the
+  // customer to the first available online method so the CTA/summary stay honest.
+  useEffect(() => {
+    if (!cashAllowed && isCashMethod(paymentMethod)) {
+      const firstOnline = availablePaymentMethods.find(m => !isCashMethod(m.key));
+      if (firstOnline) setPaymentMethod(firstOnline.key);
+    }
+  }, [cashAllowed, paymentMethod, availablePaymentMethods]);
 
   const dateSlots = useMemo(() => {
     const slots = [{ key: 'asap', label: 'Today', sub: 'ASAP' }];
@@ -178,6 +237,13 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
       showToast({ message: 'Select a time slot to continue', type: 'error' });
       return;
     }
+    // Cash cap guard — the UI blocks this, but never place a cash order over the
+    // limit even if state slips through (e.g. total changed after selection).
+    if (isCashMethod(paymentMethod) && !cashAllowed) {
+      errorFeedback();
+      showToast({ message: `Cash on Delivery is only for amounts up to ${formatCurrency(CASH_LIMIT_PAISE)}. Please choose an online payment method.`, type: 'error' });
+      return;
+    }
     if (items.length === 0) return;
     setLoading(true);
     try {
@@ -201,45 +267,72 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         notes: notes.trim() || undefined,
         tipPaise: tipCharge > 0 ? tipCharge : undefined,
         deliveryInstructions: (!isPickup && !isDineIn && !isQuickDineIn && deliveryInstructions.trim()) ? deliveryInstructions.trim() : undefined,
+        // Send the FULL available balance as intent; the server caps it at the
+        // authoritative order total (min(balance, total)). Capping here by the
+        // client's own grandTotal under-applied the wallet whenever the client
+        // estimate was lower than the server's real total — leaving a phantom
+        // COD remainder and a cancel-refund smaller than the order total.
+        walletApplyPaise: walletEligible && useWallet ? walletBalance : undefined,
+        // Recorded on the order so cancellation refunds can tell cash (nothing
+        // collected up front) from online (sandbox-prepaid → full refund).
+        paymentMethod,
         couponCode: couponApplied ? coupon.trim() : undefined,
         idempotencyKey: `${Date.now()}-${restaurantId}`,
       });
 
-      if (!isPickup && !isDineIn && !isQuickDineIn && paymentMethod !== 'cod' && paymentMethod !== 'cop' && paymentMethod !== 'coc') {
+      // Server is authoritative on how much the wallet actually covered.
+      const payableAfterWallet = order.amountPayablePaise ?? order.totalPaise;
+
+      // Wallet covered the whole order → no gateway charge needed.
+      if (!isPickup && !isDineIn && !isQuickDineIn && payableAfterWallet > 0
+          && paymentMethod !== 'cod' && paymentMethod !== 'cop' && paymentMethod !== 'coc') {
         try {
-          const payment = await api.createPayment(paymentMethod, order.id, order.totalPaise);
-          const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
-          if (url) {
-            // Store poll so AppState 'active' listener can restart it when user returns
-            const startPoll = () => {
-              showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
-              let attempts = 0;
-              const maxAttempts = 10;
-              const poll = async (): Promise<void> => {
-                if (attempts >= maxAttempts) {
-                  showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
-                  return;
-                }
-                attempts++;
-                try {
-                  const ps = await api.paymentStatus(order.id);
-                  if (ps.state === 'paid') {
-                    showToast({ message: 'Payment successful!', type: 'success' });
-                    return;
-                  } else if (ps.state === 'failed') {
-                    showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+          const payment = await api.createPayment(paymentMethod, order.id, payableAfterWallet);
+          if (payment.simulated && payment.transactionId) {
+            // No live gateway credentials configured — resolve via the in-app
+            // sandbox simulator instead of a real checkout redirect.
+            const outcome = await showSimulator({
+              transactionId: payment.transactionId,
+              provider: paymentMethod as 'razorpay' | 'paytm' | 'phonepe',
+              amountPaise: order.totalPaise,
+            });
+            showToast(outcome === 'success'
+              ? { message: 'Payment successful! (sandbox)', type: 'success' }
+              : { message: 'Payment failed (sandbox). Your order is placed — pay on delivery.', type: 'info' });
+          } else {
+            const url = payment.deepLinkUrl ?? payment.intentUrl ?? payment.redirectUrl ?? payment.paymentUrl;
+            if (url) {
+              // Store poll so AppState 'active' listener can restart it when user returns
+              const startPoll = () => {
+                showToast({ message: 'Verifying payment…', type: 'info', duration: 30000 });
+                let attempts = 0;
+                const maxAttempts = 10;
+                const poll = async (): Promise<void> => {
+                  if (attempts >= maxAttempts) {
+                    showToast({ message: 'Could not verify payment. Check your order status.', type: 'error' });
                     return;
                   }
-                } catch { /* ignore, keep polling */ }
-                await new Promise<void>(resolve => setTimeout(resolve, 3000));
-                return poll();
+                  attempts++;
+                  try {
+                    const ps = await api.paymentStatus(order.id);
+                    if (ps.state === 'success') {
+                      showToast({ message: 'Payment successful!', type: 'success' });
+                      return;
+                    } else if (ps.state === 'failure') {
+                      showToast({ message: 'Payment failed. Try again from your order.', type: 'error' });
+                      return;
+                    }
+                  } catch { /* ignore, keep polling */ }
+                  await new Promise<void>(resolve => setTimeout(resolve, 3000));
+                  return poll();
+                };
+                poll().catch(() => {});
               };
-              poll().catch(() => {});
-            };
-            resumePollRef.current = startPoll;
-            await Linking.openURL(url).catch(() => {});
-          } else {
-            showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+              resumePollRef.current = startPoll;
+              await Linking.openURL(url).catch(() => {});
+            } else {
+              showToast({ message: payment.note ?? 'Complete payment in your app', type: 'info' });
+            }
           }
         } catch {
           showToast({ message: 'Payment link unavailable. Your order is placed — pay on delivery.', type: 'info' });
@@ -407,6 +500,29 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
             {couponApplied && <PricingRow label={`Coupon (${coupon})`} value={0} note="Applied at checkout" />}
             <View style={styles.divider} />
             <PricingRow label="Total" value={grandTotal} bold />
+            {walletEligible && (
+              <View style={styles.walletRow}>
+                <View style={styles.walletRowLeft}>
+                  <Ionicons name="wallet-outline" size={16} color={colors.success} />
+                  <View>
+                    <Text style={styles.walletRowLabel}>Use OG wallet</Text>
+                    <Text style={styles.walletRowSub}>Balance {formatCurrency(walletBalance)}</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={useWallet}
+                  onValueChange={setUseWallet}
+                  trackColor={{ false: colors.border, true: colors.success }}
+                  thumbColor="#fff"
+                />
+              </View>
+            )}
+            {walletApplied > 0 && (
+              <>
+                <PricingRow label="Wallet credit" value={-walletApplied} note="Applied to this order" />
+                <PricingRow label="To pay" value={payableTotal} bold />
+              </>
+            )}
             {grandTotal >= 1000 && (
               <View style={styles.pointsRow}>
                 <Ionicons name="star" size={12} color={colors.primary} />
@@ -573,22 +689,50 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         <FadeSlideIn delay={360}>
           <Card elevation="sm" style={styles.cardGap}>
             <Text style={styles.sectionLabel}>Payment Method</Text>
-            {availablePaymentMethods.map(m => (
-              <PressableScale
-                key={m.key}
-                style={[styles.methodRow, paymentMethod === m.key && styles.methodRowActive]}
-                onPress={() => { selectionTap(); setPaymentMethod(m.key); }}
-              >
-                <Text style={styles.methodIcon}>{m.icon}</Text>
-                <View style={styles.methodBody}>
-                  <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive]}>{m.label}</Text>
-                  <Text style={styles.methodSub}>{m.sub}</Text>
-                </View>
-                <View style={[styles.radio, paymentMethod === m.key && styles.radioActive]}>
-                  {paymentMethod === m.key && <View style={styles.radioInner} />}
-                </View>
-              </PressableScale>
-            ))}
+            {availablePaymentMethods.some(m => isCashMethod(m.key)) && !cashAllowed && (
+              <View style={styles.cashLimitBanner}>
+                <Ionicons name="information-circle" size={18} color={colors.warning} style={{ marginTop: 1 }} />
+                <Text style={styles.cashLimitText}>
+                  Cash on Delivery is only for amounts up to {formatCurrency(CASH_LIMIT_PAISE)}. This order needs more than that in cash — pay by UPI, card, or net banking (or use OG wallet to bring the cash amount down).
+                </Text>
+              </View>
+            )}
+            {availablePaymentMethods.map(m => {
+              const disabled = isCashMethod(m.key) && !cashAllowed;
+              return (
+                <PressableScale
+                  key={m.key}
+                  disabled={disabled}
+                  style={[
+                    styles.methodRow,
+                    paymentMethod === m.key && styles.methodRowActive,
+                    disabled && styles.methodRowDisabled,
+                  ]}
+                  onPress={() => {
+                    if (disabled) {
+                      errorFeedback();
+                      showToast({ message: `Cash on Delivery is only for amounts up to ${formatCurrency(CASH_LIMIT_PAISE)}. Apply OG wallet or choose an online option to continue.`, type: 'info' });
+                      return;
+                    }
+                    selectionTap();
+                    setPaymentMethod(m.key);
+                  }}
+                >
+                  <Text style={[styles.methodIcon, disabled && styles.methodTextDisabled]}>{m.icon}</Text>
+                  <View style={styles.methodBody}>
+                    <Text style={[styles.methodLabel, paymentMethod === m.key && styles.methodLabelActive, disabled && styles.methodTextDisabled]}>{m.label}</Text>
+                    <Text style={[styles.methodSub, disabled && styles.methodTextDisabled]}>
+                      {disabled ? `Cash amount over ${formatCurrency(CASH_LIMIT_PAISE)}` : m.sub}
+                    </Text>
+                  </View>
+                  {!disabled && (
+                    <View style={[styles.radio, paymentMethod === m.key && styles.radioActive]}>
+                      {paymentMethod === m.key && <View style={styles.radioInner} />}
+                    </View>
+                  )}
+                </PressableScale>
+              );
+            })}
           </Card>
         </FadeSlideIn>
 
@@ -607,10 +751,11 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
                 ? scheduledAt
                   ? `Book ${selectedTime} Table · Deposit after confirm`
                   : `Request Table · Deposit after confirm`
-                : isQuickDineIn ? `Place Instant Table Order · ${formatCurrency(grandTotal)}`
-                : isPickup ? `Place Pickup Order · ${formatCurrency(grandTotal)}`
-                : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(grandTotal)}`
-                : `Pay ${formatCurrency(grandTotal)}`
+                : isQuickDineIn ? `Place Instant Table Order · ${formatCurrency(payableTotal)}`
+                : isPickup ? `Place Pickup Order · ${formatCurrency(payableTotal)}`
+                : payableTotal === 0 ? `Place Order · Paid by wallet`
+                : paymentMethod === 'cod' ? `Place Order · ${formatCurrency(payableTotal)}`
+                : `Pay ${formatCurrency(payableTotal)}`
             }
           />
 
@@ -727,6 +872,21 @@ export default function CheckoutScreen({ navigation }: CheckoutScreenProps) {
         onSelect={(picked) => setAddress(picked)}
       />
 
+      {/* Sandbox payment simulator — shown only when the gateway has no live credentials */}
+      {simulator && (
+        <PaymentSimulatorModal
+          visible={!!simulator}
+          provider={simulator.provider}
+          amountPaise={simulator.amountPaise}
+          transactionId={simulator.transactionId}
+          onDone={(outcome) => {
+            simulatorResolveRef.current?.(outcome);
+            simulatorResolveRef.current = null;
+            setSimulator(null);
+          }}
+        />
+      )}
+
       {/* Order confirmation overlay */}
       <Modal visible={!!confirmation} transparent animationType="fade">
         <View style={styles.confirmOverlay}>
@@ -775,8 +935,8 @@ function PricingRow({ label, value, bold, note, free }: { label: string; value: 
       {free ? (
         <Badge label="FREE" color={colors.success} size="sm" />
       ) : (
-        <Text style={[styles.pricingValue, bold && styles.pricingValueBold]}>
-          {value === 0 && note ? '—' : formatCurrency(value)}
+        <Text style={[styles.pricingValue, bold && styles.pricingValueBold, value < 0 && { color: colors.success }]}>
+          {value === 0 && note ? '—' : value < 0 ? `− ${formatCurrency(-value)}` : formatCurrency(value)}
         </Text>
       )}
     </View>
@@ -838,6 +998,10 @@ const styles = StyleSheet.create({
   pricingValueBold: { color: colors.primary, fontWeight: fontWeights.black, fontSize: 16 },
   bold: { fontWeight: fontWeights.bold, color: colors.text },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: spacing.xs },
+  walletRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.xs, marginTop: spacing.xs },
+  walletRowLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  walletRowLabel: { color: colors.text, fontSize: 14, fontWeight: fontWeights.semibold },
+  walletRowSub: { ...typography.xs, color: colors.textSub, marginTop: 1 },
   pointsRow: {
     flexDirection: 'row', alignItems: 'center', gap: 5,
     backgroundColor: colors.primaryFaded,
@@ -872,11 +1036,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   methodRowActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
+  methodRowDisabled: { opacity: 0.5, backgroundColor: colors.surface },
   methodIcon: { fontSize: 22, width: 32, textAlign: 'center' },
   methodBody: { flex: 1 },
   methodLabel: { fontSize: 14, fontWeight: fontWeights.bold, color: colors.text },
   methodLabelActive: { color: colors.primary },
   methodSub: { ...typography.xs, color: colors.textMuted, marginTop: 2 },
+  methodTextDisabled: { color: colors.textMuted },
+  cashLimitBanner: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
+    padding: spacing.md, borderRadius: radius.md, marginBottom: spacing.sm,
+    backgroundColor: 'rgba(245,158,11,0.12)',
+    borderWidth: 1, borderColor: 'rgba(245,158,11,0.35)',
+  },
+  cashLimitText: { ...typography.xs, color: colors.text, flex: 1, lineHeight: 17 },
   radio: {
     width: 20, height: 20, borderRadius: 10,
     borderWidth: 2, borderColor: colors.border,

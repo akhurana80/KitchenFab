@@ -35,6 +35,8 @@ alter table users add column if not exists last_name text;
 alter table users add column if not exists default_address text;
 alter table users add column if not exists alternate_address text;
 alter table users add column if not exists is_guest boolean not null default false;
+-- Admin ban flag (blocks login/refresh; see auth.routes.ts).
+alter table users add column if not exists is_banned boolean not null default false;
 -- Veg Mode preference
 alter table users add column if not exists dietary_pref text not null default 'all';
 alter table users add column if not exists veg_only_restaurants boolean not null default false;
@@ -174,6 +176,7 @@ alter table orders add column if not exists notes text;
 alter table orders add column if not exists tip_paise integer not null default 0;
 alter table orders add column if not exists packaging_paise integer not null default 0;
 alter table orders add column if not exists delivery_instructions text;
+alter table orders add column if not exists wallet_applied_paise integer not null default 0;
 alter table orders alter column delivery_address drop not null;
 alter table orders alter column delivery_lat drop not null;
 alter table orders alter column delivery_lng drop not null;
@@ -202,7 +205,9 @@ create table if not exists order_status_history (
 
 create table if not exists payments (
   id uuid primary key,
-  order_id uuid not null references orders(id),
+  order_id uuid references orders(id),
+  user_id uuid references users(id),
+  purpose text not null default 'order' check (purpose in ('order', 'wallet_topup')),
   provider text not null check (provider in ('paytm', 'phonepe', 'razorpay')),
   amount_paise integer not null,
   status text not null,
@@ -210,12 +215,16 @@ create table if not exists payments (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+-- Backfill for pre-existing DBs (migration 035): order_id was NOT NULL before.
+alter table payments alter column order_id drop not null;
+alter table payments add column if not exists user_id uuid references users(id);
+alter table payments add column if not exists purpose text not null default 'order';
 
 create table if not exists refunds (
   id uuid primary key default uuid_generate_v4(),
   order_id uuid not null references orders(id),
   payment_id uuid references payments(id),
-  provider text not null check (provider in ('paytm', 'phonepe', 'razorpay')),
+  provider text not null check (provider in ('paytm', 'phonepe', 'razorpay', 'wallet')),
   amount_paise integer not null,
   status refund_status not null default 'requested',
   reason text,
@@ -228,8 +237,18 @@ do $$ begin
   alter table payments drop constraint if exists payments_provider_check;
   alter table payments add constraint payments_provider_check check (provider in ('paytm', 'phonepe', 'razorpay'));
   alter table refunds drop constraint if exists refunds_provider_check;
-  alter table refunds add constraint refunds_provider_check check (provider in ('paytm', 'phonepe', 'razorpay'));
+  -- 'wallet' allowed: cancel refunds of the wallet-paid / sandbox-prepaid portion
+  -- write a refunds row with no gateway (see migration 036). Keep in sync there.
+  alter table refunds add constraint refunds_provider_check check (provider in ('paytm', 'phonepe', 'razorpay', 'wallet'));
+  alter table payments drop constraint if exists payments_purpose_check;
+  alter table payments add constraint payments_purpose_check check (purpose in ('order', 'wallet_topup'));
+  alter table payments drop constraint if exists payments_target_check;
+  alter table payments add constraint payments_target_check check (
+    (purpose = 'order' and order_id is not null)
+    or (purpose = 'wallet_topup' and user_id is not null)
+  );
 end $$;
+create index if not exists payments_user_purpose_idx on payments (user_id, purpose);
 
 create table if not exists driver_locations (
   id uuid primary key default uuid_generate_v4(),
@@ -551,3 +570,22 @@ create table if not exists device_tokens (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- Per-restaurant date-ranged charge configuration (admin Charges screen).
+-- gst_food/gst_services: value_numeric = percent; packaging: paise;
+-- delivery_fee/platform_fee: paise with threshold_paise (free-above / min-order).
+create table if not exists restaurant_charge_configs (
+  id uuid primary key default gen_random_uuid(),
+  restaurant_id uuid not null references restaurants(id) on delete cascade,
+  charge_type text not null check (charge_type in ('gst_food','gst_services','packaging','delivery_fee','platform_fee')),
+  value_numeric numeric(12,2) not null check (value_numeric >= 0),
+  threshold_paise integer check (threshold_paise is null or threshold_paise >= 0),
+  effective_from date not null default current_date,
+  effective_to date,
+  created_by uuid references users(id),
+  created_at timestamptz not null default now(),
+  check (effective_to is null or effective_to >= effective_from)
+);
+
+create index if not exists charge_configs_lookup_idx
+  on restaurant_charge_configs (restaurant_id, charge_type, effective_from desc);

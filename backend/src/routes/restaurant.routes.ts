@@ -12,6 +12,9 @@ import {
   getFinanceConfig, getPayoutCycles, getCycleOrders, getMonthlyInvoices,
   getMonthlyInvoice, renderInvoiceHtml, renderCycleCsv, weekStart, FinanceConfig,
 } from "../services/restaurant-finance.service";
+import { resolveCharges } from "../services/charge-config.service";
+import { getRestaurantPayoutStatuses } from "../services/payout.service";
+import { serviceAreaClause } from "../services/service-area";
 
 export const restaurantRoutes = Router();
 
@@ -91,6 +94,7 @@ restaurantRoutes.get("/search", requireAuth, async (req, res, next) => {
        join restaurants r on r.id = mi.restaurant_id
        where mi.is_available = true
          and r.approval_status = 'approved'
+         ${serviceAreaClause("r")}
          and ($1::text is null or mi.name ilike '%' || $1 || '%' or r.name ilike '%' || $1 || '%')
          and ($2::text is null or lower(coalesce(mi.cuisine_type, r.cuisine_type, '')) = lower($2))
          and ($3::text = 'all' or ($3::text = 'veg' and mi.is_veg is true) or ($3::text = 'non_veg' and mi.is_veg is false))
@@ -146,6 +150,7 @@ restaurantRoutes.get("/trending", requireAuth, async (req, res, next) => {
          from restaurants r
          left join orders o on o.restaurant_id = r.id
          where r.approval_status = 'approved' and r.is_active = true
+         ${serviceAreaClause("r")}
          group by r.id
        ),
        menu_stats as (
@@ -255,7 +260,20 @@ restaurantRoutes.get("/:restaurantId/menu", requireAuth, async (req, res, next) 
        ORDER  BY mi.created_at ASC, mi.id ASC`,
       [req.params.restaurantId]
     );
-    res.json(await attachCustomization(result.rows as Array<{ id: string }>));
+    // Date-effective per-restaurant charges (admin Charges screen) ride on
+    // every row so OG's checkout display matches server-side pricing exactly.
+    const charges = await resolveCharges(String(req.params.restaurantId));
+    const rows = (await attachCustomization(result.rows as Array<{ id: string }>)).map(r => ({
+      ...r,
+      packaging_charge_paise: charges.packagingPaise,
+      effective_gst_food_percent: charges.gstFoodPercent,
+      effective_gst_services_percent: charges.gstServicesPercent,
+      effective_delivery_fee_paise: charges.deliveryFeePaise,
+      effective_free_delivery_above_paise: charges.deliveryFreeAbovePaise,
+      effective_platform_fee_paise: charges.platformFeePaise,
+      effective_platform_min_paise: charges.platformMinPaise,
+    }));
+    res.json(rows);
   } catch (error) {
     next(error);
   }
@@ -302,11 +320,25 @@ restaurantRoutes.get("/:restaurantId/finance/payouts", financeAuth, async (req, 
     const cfg = await financeConfigFor(req, res);
     if (!cfg) return;
     const { currentCycle, pastCycles } = await getPayoutCycles(cfg);
+    // Overlay REAL payout status/UTR (from restaurant_payouts) onto past cycles,
+    // replacing the date-guessed "paid" with what actually moved. Cycles with no
+    // payout row yet keep the computed status (a payout hasn't been run).
+    const statuses = await getRestaurantPayoutStatuses(cfg.id);
+    const pastWithStatus = pastCycles.map(c => {
+      const real = statuses[c.cycleStart];
+      if (!real) return c;
+      return {
+        ...c,
+        status: real.status === "paid" ? "paid" : real.status === "failed" ? "processing" : real.status,
+        payoutStatus: real.status,        // pending|processing|paid|failed (real)
+        payoutRef: real.providerRef,      // UTR once paid
+      };
+    });
     res.json({
       commissionRate: Number(cfg.commission_rate),
       convenienceFeePaise: Number(cfg.convenience_fee_paise),
       currentCycle,
-      pastCycles,
+      pastCycles: pastWithStatus,
     });
   } catch (error) {
     next(error);

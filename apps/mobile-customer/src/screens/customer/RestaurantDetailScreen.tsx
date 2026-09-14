@@ -54,7 +54,7 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
   const vegModeActive = isVegModeActive(profile);
   const {
     addItem, removeItem, getQty, items: cartItems, totalPaise,
-    orderMode, setOrderMode, setRestaurantSupports, setPackagingPaise,
+    orderMode, setOrderMode, setRestaurantSupports, setPackagingPaise, setCharges,
   } = useCart();
   const [items, setItems] = useState<MenuItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -267,6 +267,15 @@ export default function RestaurantDetailScreen({ route, navigation }: Restaurant
     if (isDineInEdit || items.length === 0) return;
     setRestaurantSupports(availability);
     setPackagingPaise(items[0]?.packaging_charge_paise ?? 0);
+    const it = items[0];
+    setCharges(it && it.effective_delivery_fee_paise != null ? {
+      gstFoodPercent: it.effective_gst_food_percent ?? 5,
+      gstServicesPercent: it.effective_gst_services_percent ?? 18,
+      deliveryFeePaise: it.effective_delivery_fee_paise,
+      freeDeliveryAbovePaise: it.effective_free_delivery_above_paise ?? null,
+      platformFeePaise: it.effective_platform_fee_paise ?? 900,
+      platformMinPaise: it.effective_platform_min_paise ?? null,
+    } : null);
     if (canOrderOnline && !availableCartModes.some(m => m.mode === orderMode)) {
       setOrderMode(availableCartModes[0].mode);
     }

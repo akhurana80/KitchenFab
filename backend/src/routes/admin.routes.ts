@@ -1,6 +1,8 @@
 import { Router } from "express";
+import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import { query } from "../db";
+import { resolveCharges, listChargeConfigs, DEFAULT_CHARGES } from "../services/charge-config.service";
 
 export const adminRoutes = Router();
 
@@ -224,6 +226,52 @@ adminRoutes.patch("/restaurants/:id/offboard", requireRole("super_admin"), async
   }
 });
 
+// Admin edits the order types of ANY restaurant by id (the /restaurants/mine
+// version keys off the owner's JWT and can't target another restaurant). Mirrors
+// its "at least one type must remain enabled" guard.
+adminRoutes.patch("/restaurants/:id/order-types", requireRole("admin", "super_admin"), async (req, res, next) => {
+  try {
+    const body = z.object({
+      supportsDelivery: z.boolean().optional(),
+      supportsPickup: z.boolean().optional(),
+      supportsDineIn: z.boolean().optional(),
+      supportsQuickDineIn: z.boolean().optional(),
+    }).parse(req.body);
+
+    const current = await query<{
+      id: string; supports_delivery: boolean; supports_pickup: boolean;
+      supports_dine_in: boolean; supports_quick_dine_in: boolean;
+    }>(
+      `select id, supports_delivery, supports_pickup, supports_dine_in, supports_quick_dine_in
+       from restaurants where id = $1`,
+      [req.params.id]
+    );
+    if (!current.rows[0]) return res.status(404).json({ error: "Restaurant not found" });
+
+    const next_ = {
+      supports_delivery: body.supportsDelivery ?? current.rows[0].supports_delivery,
+      supports_pickup: body.supportsPickup ?? current.rows[0].supports_pickup,
+      supports_dine_in: body.supportsDineIn ?? current.rows[0].supports_dine_in,
+      supports_quick_dine_in: body.supportsQuickDineIn ?? current.rows[0].supports_quick_dine_in,
+    };
+    if (!next_.supports_delivery && !next_.supports_pickup && !next_.supports_dine_in && !next_.supports_quick_dine_in) {
+      return res.status(400).json({ error: "At least one order type must remain enabled" });
+    }
+
+    const result = await query(
+      `update restaurants set
+         supports_delivery = $1, supports_pickup = $2, supports_dine_in = $3, supports_quick_dine_in = $4,
+         updated_at = now()
+       where id = $5
+       returning id, supports_delivery, supports_pickup, supports_dine_in, supports_quick_dine_in`,
+      [next_.supports_delivery, next_.supports_pickup, next_.supports_dine_in, next_.supports_quick_dine_in, req.params.id]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    next(error);
+  }
+});
+
 adminRoutes.get("/payment-reports", requireRole("admin", "super_admin"), async (_req, res, next) => {
   try {
     const result = await query(
@@ -276,6 +324,72 @@ adminRoutes.get("/analytics", requireRole("admin", "super_admin"), async (_req, 
       topRestaurants: topRestaurants.rows,
       driverStats: driverStats.rows
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ── Charges maintenance (per-restaurant, date-effective) ────────────────────
+// Admins configure GST, packaging, delivery and platform fees per restaurant
+// with effective_from/effective_to windows. The pricing engine resolves the
+// window covering today; DEFAULT_CHARGES applies where no row exists.
+
+const CHARGE_TYPES = ["gst_food", "gst_services", "packaging", "delivery_fee", "platform_fee"] as const;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+adminRoutes.get("/charges/:restaurantId", async (req, res, next) => {
+  try {
+    const restaurantId = z.string().uuid().parse(req.params.restaurantId);
+    const [effective, configs, restaurant] = await Promise.all([
+      resolveCharges(restaurantId),
+      listChargeConfigs(restaurantId),
+      query<{ id: string; name: string }>("select id, name from restaurants where id = $1", [restaurantId]),
+    ]);
+    if (!restaurant.rows[0]) return res.status(404).json({ error: "Restaurant not found" });
+    res.json({ restaurant: restaurant.rows[0], effective, configs, defaults: DEFAULT_CHARGES });
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRoutes.post("/charges", async (req, res, next) => {
+  try {
+    const body = z.object({
+      restaurantId: z.string().uuid(),
+      chargeType: z.enum(CHARGE_TYPES),
+      value: z.number().nonnegative(),          // percent for gst_*, paise otherwise
+      thresholdPaise: z.number().int().nonnegative().nullable().optional(),
+      effectiveFrom: z.string().regex(DATE_RE),
+      effectiveTo: z.string().regex(DATE_RE).nullable().optional(),
+    }).parse(req.body);
+
+    if (body.effectiveTo && body.effectiveTo < body.effectiveFrom) {
+      return res.status(400).json({ error: "Effective-to must be on or after effective-from" });
+    }
+    if ((body.chargeType === "gst_food" || body.chargeType === "gst_services") && body.value > 100) {
+      return res.status(400).json({ error: "GST rate must be a percentage (0-100)" });
+    }
+
+    const result = await query(
+      `insert into restaurant_charge_configs
+         (restaurant_id, charge_type, value_numeric, threshold_paise, effective_from, effective_to, created_by)
+       values ($1, $2, $3, $4, $5, $6, $7)
+       returning id, charge_type, value_numeric, threshold_paise, effective_from::text, effective_to::text, created_at`,
+      [body.restaurantId, body.chargeType, body.value, body.thresholdPaise ?? null,
+       body.effectiveFrom, body.effectiveTo ?? null, req.user!.id]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (error) {
+    next(error);
+  }
+});
+
+adminRoutes.delete("/charges/:id", async (req, res, next) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+    const result = await query("delete from restaurant_charge_configs where id = $1 returning id", [id]);
+    if (!result.rows[0]) return res.status(404).json({ error: "Config not found" });
+    res.json({ deleted: true });
   } catch (error) {
     next(error);
   }

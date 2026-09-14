@@ -142,6 +142,8 @@ class ApiClient {
     notes?: string;
     tipPaise?: number;
     deliveryInstructions?: string;
+    walletApplyPaise?: number;
+    paymentMethod?: 'cod' | 'cop' | 'coc' | 'phonepe' | 'paytm' | 'razorpay';
     couponCode?: string; idempotencyKey?: string;
   }) {
     const headers: Record<string, string> = {};
@@ -164,6 +166,10 @@ class ApiClient {
   }
   reorder(id: string) {
     return this.post<OrderCreated>(`/api/v1/orders/${id}/reorder`, {});
+  }
+  // Cart-ready snapshot for the reorder → checkout flow (creates nothing).
+  reorderItems(id: string) {
+    return this.get<ReorderItems>(`/api/v1/orders/${id}/reorder-items`);
   }
   pickupOnMyWay(id: string) {
     return this.post<{ status: string; depositPaise: number; remainingPaise: number; orderId: string }>(
@@ -203,8 +209,16 @@ class ApiClient {
   paymentStatus(orderId: string) {
     return this.get<PaymentStatus>(`/api/v1/payments/orders/${orderId}/status`);
   }
+  /** Resolve a sandbox (no live gateway credentials) payment for UX testing. */
+  simulatePayment(transactionId: string, outcome: 'success' | 'failure') {
+    return this.post<{ ok: boolean; status: string }>(`/api/v1/payments/${transactionId}/simulate`, { outcome });
+  }
   requestRefund(orderId: string, reason: string) {
     return this.post<{ id: string }>('/api/v1/payments/refunds', { orderId, reason });
+  }
+  /** Add money to OG Money wallet. Returns a payment to resolve (simulatePayment in sandbox). */
+  walletTopup(amountPaise: number, provider = 'razorpay') {
+    return this.post<PaymentStart>('/api/v1/payments/wallet/topup', { amountPaise, provider });
   }
 
   // Tracking & ETA
@@ -233,6 +247,10 @@ class ApiClient {
   }
   updateProfile(body: Partial<Pick<UserProfile, 'first_name' | 'last_name' | 'default_address' | 'alternate_address' | 'date_of_birth' | 'email' | 'dietary_pref' | 'veg_only_restaurants' | 'veg_days'>>) {
     return this.patch<UserProfile>('/api/v1/auth/profile', body);
+  }
+  // Permanent account deletion (privacy policy / Play Store requirement).
+  deleteAccount() {
+    return this.del<{ deleted: boolean }>('/api/v1/auth/account');
   }
 
   // Push notifications
@@ -319,6 +337,12 @@ export type MenuItem = OrderTypeSupport & {
   is_veg?: boolean;
   is_pure_veg?: boolean;
   packaging_charge_paise?: number;
+  effective_gst_food_percent?: number;
+  effective_gst_services_percent?: number;
+  effective_delivery_fee_paise?: number;
+  effective_free_delivery_above_paise?: number | null;
+  effective_platform_fee_paise?: number;
+  effective_platform_min_paise?: number | null;
   restaurant_is_active?: boolean;
   restaurant_legal_name?: string | null;
   restaurant_gst_number?: string | null;
@@ -368,6 +392,8 @@ export type OrderCreated = {
   taxPaise?: number;
   deliveryFeePaise?: number;
   discountPaise?: number;
+  walletAppliedPaise?: number;
+  amountPayablePaise?: number;
   estimatedDeliveryAt?: string;
 };
 
@@ -417,6 +443,31 @@ export type OrderDetail = OrderSummary & {
   history: Array<{ status: string; note: string; created_at: string }>;
 };
 
+// Cart-ready snapshot returned by GET /orders/:id/reorder-items.
+export type ReorderItems = {
+  restaurantId: string;
+  restaurantName: string;
+  supports: { delivery: boolean; pickup: boolean; dine_in: boolean; quick_dine_in: boolean };
+  packagingPaise: number;
+  charges: {
+    gstFoodPercent: number;
+    gstServicesPercent: number;
+    deliveryFeePaise: number;
+    freeDeliveryAbovePaise: number | null;
+    platformFeePaise: number;
+    platformMinPaise: number | null;
+  };
+  items: Array<{
+    menuItemId: string | null;
+    name: string;
+    quantity: number;
+    pricePaise: number;
+    isVeg?: boolean;
+    photoUrl?: string;
+    modifiers: Array<{ name: string; pricePaise: number }>;
+  }>;
+};
+
 export type PaymentStart = {
   provider: string;
   status?: string;
@@ -426,6 +477,8 @@ export type PaymentStart = {
   intentUrl?: string;
   transactionId?: string;
   note?: string;
+  /** True when no live gateway credentials are configured — resolve via simulatePayment(). */
+  simulated?: boolean;
 };
 
 export type PaymentStatus = {
@@ -487,11 +540,11 @@ export type CartLine = {
 
 export type WalletSummary = {
   wallet: {
-    id: string;
     user_id: string;
     balance_paise: number;
-    total_earned_paise?: number;
-    total_spent_paise?: number;
+    // Column names as returned by GET /wallet/summary (wallet_accounts table).
+    total_earnings_paise?: number;
+    total_payouts_paise?: number;
     updated_at: string;
   };
   earnings: { earned_paise: string; deliveries: string };

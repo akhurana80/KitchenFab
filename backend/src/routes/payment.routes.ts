@@ -4,6 +4,8 @@ import { requireAuth, requireRole } from "../auth";
 import {
   createPayment,
   createRefund,
+  createTopUpPayment,
+  isSandboxProvider,
   PaymentProvider,
   recordPaymentCallback,
   verifyPaytmWebhook,
@@ -95,6 +97,24 @@ paymentRoutes.post("/create", requireAuth, async (req, res, next) => {
   }
 });
 
+// Add money to the caller's own OG Money wallet. Real money via card/UPI/bank —
+// sandbox now (resolve with /:transactionId/simulate), live gateway later. The
+// wallet is credited only when the payment succeeds (recordPaymentCallback).
+paymentRoutes.post("/wallet/topup", requireAuth, async (req, res, next) => {
+  try {
+    const body = z.object({
+      provider: z.enum(["paytm", "phonepe", "razorpay"]).optional(),
+      // ₹1 to ₹10,000 per top-up (100 to 10,00,000 paise).
+      amountPaise: z.number().int().min(100).max(1_000_000)
+    }).parse(req.body);
+
+    const provider = (body.provider ?? "razorpay") as PaymentProvider;
+    res.status(201).json(await createTopUpPayment(provider, req.user!.id, body.amountPaise));
+  } catch (error) {
+    next(error);
+  }
+});
+
 paymentRoutes.get("/orders/:orderId/status", requireAuth, async (req, res, next) => {
   try {
     const orderId = routeParam(req.params.orderId);
@@ -132,6 +152,41 @@ paymentRoutes.get("/orders/:orderId/status", requireAuth, async (req, res, next)
       payment: latestPayment,
       refunds: refunds.rows
     });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Zero-registration payment-flow testing: when a provider has no live
+// credentials configured, createPayment() marks the payment `simulated`.
+// This route lets the tester resolve it (success/failure) exactly like a
+// real gateway webhook would, without any Razorpay/Paytm/PhonePe account.
+paymentRoutes.post("/:transactionId/simulate", requireAuth, async (req, res, next) => {
+  try {
+    const transactionId = routeParam(req.params.transactionId);
+    const body = z.object({ outcome: z.enum(["success", "failure"]) }).parse(req.body);
+
+    const row = await query<{ id: string; provider: PaymentProvider; owner_id: string }>(
+      `select p.id, p.provider, coalesce(o.customer_id, p.user_id) as owner_id
+       from payments p
+       left join orders o on o.id = p.order_id
+       where p.id = $1`,
+      [transactionId]
+    );
+    const payment = row.rows[0];
+    if (!payment) {
+      return res.status(404).json({ error: "Payment not found" });
+    }
+    if (payment.owner_id !== req.user!.id && !["admin", "super_admin"].includes(req.user!.role)) {
+      return res.status(403).json({ error: "Forbidden" });
+    }
+    if (!isSandboxProvider(payment.provider)) {
+      return res.status(400).json({ error: "This payment is on a live gateway — simulation is only available in sandbox mode" });
+    }
+
+    const status = body.outcome === "success" ? "success" : "failed";
+    await recordPaymentCallback(payment.provider, transactionId, status, { simulated: true, outcome: body.outcome });
+    res.json({ ok: true, status: body.outcome });
   } catch (error) {
     next(error);
   }
@@ -229,7 +284,19 @@ paymentRoutes.post("/refunds", requireAuth, async (req, res, next) => {
 
 paymentRoutes.get("/refunds", requireAuth, requireRole("admin", "super_admin"), async (_req, res, next) => {
   try {
-    const result = await query("select * from refunds order by created_at desc limit 100");
+    const result = await query(
+      `select r.*,
+              o.order_type, o.total_paise as order_total_paise,
+              coalesce(c.name, nullif(trim(coalesce(c.first_name,'') || ' ' || coalesce(c.last_name,'')), '')) as customer_name,
+              c.phone as customer_phone,
+              rt.name as restaurant_name
+       from refunds r
+       join orders o on o.id = r.order_id
+       left join users c on c.id = o.customer_id
+       left join restaurants rt on rt.id = o.restaurant_id
+       order by r.created_at desc
+       limit 200`
+    );
     res.json(result.rows);
   } catch (error) {
     next(error);

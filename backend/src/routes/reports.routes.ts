@@ -3,10 +3,13 @@ import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import {
   cashReconciliation, financialSummary, gstOutputReport, nineFiveRegister,
-  orderStatement, recordCashDeposit, restaurantInvoicesReport, settlementRegister,
-  tdsReport, toCsv,
+  orderStatement, recordCashDeposit, refundStatement, restaurantInvoicesReport,
+  settlementRegister, tdsReport, toCsv,
 } from "../services/admin-reports.service";
 import { todayIST } from "../services/restaurant-finance.service";
+import {
+  getDuePayouts, getPayoutCycleDetail, runPayoutBatch, simulatePayout, retryPayout, listPayouts,
+} from "../services/payout.service";
 
 export const reportsRoutes = Router();
 reportsRoutes.use(requireAuth, requireRole("admin", "super_admin"));
@@ -184,6 +187,28 @@ reportsRoutes.get("/cash-reconciliation", async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+// 9. Refund statement (instant OG-wallet credit refunds)
+reportsRoutes.get("/refund-statement", async (req, res, next) => {
+  try {
+    const range = parseRange(req.query as Record<string, unknown>);
+    const rows = await refundStatement(range);
+    send(res, req.query.format, `refund-statement-${range.from}-to-${range.to}`, toCsv(rows as unknown as Record<string, unknown>[], [
+      { key: "id", label: "Refund ID" },
+      { key: "created_at", label: "Date" },
+      { key: "customer", label: "Customer" },
+      { key: "phone", label: "Phone" },
+      { key: "restaurant", label: "Restaurant" },
+      { key: "order_type", label: "Order type" },
+      { key: "provider", label: "Original payment" },
+      { key: "credited_to", label: "Credited to" },
+      { key: "order_total_paise", label: "Order total (Rs.)", money: true },
+      { key: "amount_paise", label: "Refund (Rs.)", money: true },
+      { key: "status", label: "Status" },
+      { key: "reason", label: "Reason" },
+    ]), { range, rows });
+  } catch (e) { next(e); }
+});
+
 reportsRoutes.post("/cash-deposits", async (req, res, next) => {
   try {
     const body = z.object({
@@ -193,5 +218,65 @@ reportsRoutes.post("/cash-deposits", async (req, res, next) => {
     }).parse(req.body);
     const row = await recordCashDeposit(body.driverId, body.amountPaise, req.user!.id, body.note);
     res.status(201).json(row);
+  } catch (e) { next(e); }
+});
+
+// ── Restaurant payouts (OG bank → restaurant bank, weekly) ───────────────────
+// Admin-gated (router-level requireRole above). Sandbox for the FNF pilot;
+// swaps to RazorpayX Payouts when live keys are configured.
+
+/** Due + blocked cycles: what an admin would pay this week. */
+reportsRoutes.get("/payouts/due", async (_req, res, next) => {
+  try {
+    res.json({ due: await getDuePayouts() });
+  } catch (e) { next(e); }
+});
+
+/** Payout history (all statuses), newest first. */
+reportsRoutes.get("/payouts", async (req, res, next) => {
+  try {
+    const limit = z.coerce.number().int().min(1).max(500).optional().parse(req.query.limit) ?? 100;
+    res.json({ payouts: await listPayouts(limit) });
+  } catch (e) { next(e); }
+});
+
+/** Review payload: one restaurant's cycle — every completed order + totals,
+ *  so an admin can verify before paying that restaurant individually. */
+reportsRoutes.get("/payouts/cycle", async (req, res, next) => {
+  try {
+    const q = z.object({ restaurantId: z.string().uuid(), cycleStart: DATE }).parse(req.query);
+    res.json(await getPayoutCycleDetail(q.restaurantId, q.cycleStart));
+  } catch (e) { next(e); }
+});
+
+/** Run the batch — money only moves on this explicit admin action. Pass a
+ *  single cycle to pay one restaurant after review; omit to pay all due. */
+reportsRoutes.post("/payouts/run", async (req, res, next) => {
+  try {
+    const body = z.object({
+      cycles: z.array(z.object({
+        restaurantId: z.string().uuid(),
+        cycleStart: DATE,
+      })).optional(),
+    }).parse(req.body ?? {});
+    const result = await runPayoutBatch(req.user!.id, body.cycles);
+    res.json(result);
+  } catch (e) { next(e); }
+});
+
+/** Sandbox resolution: processing → paid|failed (mirrors payment simulate). */
+reportsRoutes.post("/payouts/:id/simulate", async (req, res, next) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+    const body = z.object({ outcome: z.enum(["success", "failure"]) }).parse(req.body);
+    res.json(await simulatePayout(id, body.outcome));
+  } catch (e) { next(e); }
+});
+
+/** Re-run a failed payout. */
+reportsRoutes.post("/payouts/:id/retry", async (req, res, next) => {
+  try {
+    const id = z.string().uuid().parse(req.params.id);
+    res.json(await retryPayout(id, req.user!.id));
   } catch (e) { next(e); }
 });

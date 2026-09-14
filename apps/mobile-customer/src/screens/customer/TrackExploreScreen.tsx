@@ -10,6 +10,7 @@ import { api, Offer, OrderSummary, TrendingRestaurant } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { showToast } from '../../components/Toast';
+import { useReorderToCart } from '../../hooks/useReorderToCart';
 import { OrderCardSkeleton, SkeletonBox } from '../../components/Skeleton';
 import { OfferBanners, OfferModal } from '../../components/OfferBanners';
 import { colors, fontWeights, letterSpacing, modeMeta, radius, shadows, spacing, typography } from '../../theme';
@@ -59,7 +60,7 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
   const [selectedOffer, setSelectedOffer] = useState<Offer | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [reordering, setReordering] = useState<string | null>(null);
+  const { run: reorder, pendingId: reordering } = useReorderToCart(navigation);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
   const activeOrder = orders.find(o => !isTerminal(o.status.toLowerCase(), o.order_type)) ?? null;
@@ -114,19 +115,6 @@ export default function TrackExploreScreen({ navigation }: TrackExploreScreenPro
     setRefreshing(true);
     load().finally(() => setRefreshing(false));
   }, [load]);
-
-  async function reorder(orderId: string) {
-    setReordering(orderId);
-    try {
-      const result = await api.reorder(orderId);
-      showToast({ message: 'Items added to cart!', type: 'success' });
-      navigation.navigate('OrderDetail', { orderId: result.id });
-    } catch (e) {
-      showToast({ message: e instanceof Error ? e.message : 'Could not reorder', type: 'error' });
-    } finally {
-      setReordering(null);
-    }
-  }
 
   const goToDetail = (orderId: string) => navigation.navigate('OrderDetail', { orderId });
 

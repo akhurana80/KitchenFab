@@ -70,6 +70,9 @@ authRoutes.post("/otp/verify", async (req, res, next) => {
     }
 
     const user = await upsertUser(email ? { email, role: body.role } : { phone: body.phone!, role: body.role });
+    if (user.is_banned) {
+      return res.status(403).json({ error: "This account has been suspended. Contact support." });
+    }
     const authUser = { id: user.id, role: user.role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser), user });
   } catch (error) {
@@ -85,6 +88,9 @@ authRoutes.post("/google", async (req, res, next) => {
     }).parse(req.body);
     const profile = await verifyGoogleIdToken(body.idToken);
     const user = await upsertUser({ email: profile.email, name: profile.name, googleId: profile.googleId, role: body.role });
+    if (user.is_banned) {
+      return res.status(403).json({ error: "This account has been suspended. Contact support." });
+    }
     const authUser = { id: user.id, role: user.role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser), user });
   } catch (error) {
@@ -96,11 +102,13 @@ authRoutes.post("/refresh", async (req, res, next) => {
   try {
     const { refreshToken } = z.object({ refreshToken: z.string().min(10) }).parse(req.body);
     const decoded = verifyRefreshToken(refreshToken);
-    const result = await query<{ id: string; role: UserRole }>(
-      "select id, role from users where id = $1",
+    const result = await query<{ id: string; role: UserRole; is_banned: boolean; deleted_at: string | null }>(
+      "select id, role, is_banned, deleted_at from users where id = $1",
       [decoded.id]
     );
     if (!result.rows[0]) return res.status(401).json({ error: "User not found" });
+    if (result.rows[0].deleted_at) return res.status(401).json({ error: "This account has been deleted." });
+    if (result.rows[0].is_banned) return res.status(403).json({ error: "This account has been suspended. Contact support." });
     const authUser = { id: result.rows[0].id, role: result.rows[0].role };
     res.json({ token: signToken(authUser), refreshToken: signRefreshToken(authUser) });
   } catch {
@@ -162,6 +170,38 @@ authRoutes.patch("/profile", requireAuth, async (req: any, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Account deletion (privacy policy / Play Store requirement). Anonymize-in-place:
+// null/redact every PII column and stamp deleted_at, but keep the users row so
+// order & financial records retain FK integrity (GST retention). Wipes device
+// push tokens and favorites, and forfeits any wallet balance. Login can never
+// resurrect the account — phone/email/google_id are gone (OTP + Google lookups
+// match nothing) and /refresh rejects deleted accounts. Customers only:
+// restaurant/driver/admin accounts have operational obligations → support flow.
+authRoutes.delete("/account", requireAuth, async (req: any, res, next) => {
+  try {
+    if (req.user.role !== "customer") {
+      return res.status(400).json({ error: "This account type cannot be deleted in-app. Please contact support." });
+    }
+    const result = await query<{ id: string }>(
+      `update users set
+         phone = null, email = null, google_id = null,
+         name = 'Deleted User', first_name = null, last_name = null,
+         default_address = null, alternate_address = null,
+         avatar_url = null, upi_id = null, date_of_birth = null,
+         deleted_at = now(), updated_at = now()
+       where id = $1 and deleted_at is null
+       returning id`,
+      [req.user.id]
+    );
+    if (!result.rows[0]) return res.status(404).json({ error: "Account not found or already deleted" });
+    await query("delete from device_tokens where user_id = $1", [req.user.id]);
+    await query("delete from restaurant_favorites where user_id = $1", [req.user.id]);
+    await query("update wallet_accounts set balance_paise = 0, updated_at = now() where user_id = $1", [req.user.id]);
+    console.log(JSON.stringify({ level: "info", service: "og-backend", message: "account_deleted", userId: req.user.id }));
+    res.json({ deleted: true });
+  } catch (error) { next(error); }
+});
+
 async function upsertUser(input: {
   phone?: string;
   email?: string;
@@ -182,7 +222,7 @@ async function upsertUser(input: {
   if (existing.rows[0]) {
     // For existing users, preserve their role from the database
     // (don't allow role changes on re-login; admins manage role changes separately)
-    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: UserRole }>(
+    const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: UserRole; is_banned: boolean }>(
       `update users
        set phone = coalesce($2, phone),
            email = coalesce($3, email),
@@ -190,7 +230,7 @@ async function upsertUser(input: {
            google_id = coalesce($5, google_id),
            updated_at = now()
        where id = $1
-       returning id, phone, email, name, first_name, role`,
+       returning id, phone, email, name, first_name, role, is_banned`,
       [existing.rows[0].id, input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null]
     );
 
@@ -203,10 +243,10 @@ async function upsertUser(input: {
   // are never self-assigned — they fall back to customer and must be granted.
   const safeRole: UserRole = ["customer", "driver", "restaurant"].includes(input.role) ? input.role : "customer";
 
-  const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role }>(
+  const result = await query<{ id: string; phone: string | null; email: string | null; name: string | null; first_name: string | null; role: typeof input.role; is_banned: boolean }>(
     `insert into users (phone, email, name, google_id, role, referral_code)
      values ($1, $2, $3, $4, $5, upper(substring(replace(gen_random_uuid()::text, '-', ''), 1, 8)))
-     returning id, phone, email, name, first_name, role`,
+     returning id, phone, email, name, first_name, role, is_banned`,
     [input.phone ?? null, input.email ?? null, input.name ?? null, input.googleId ?? null, safeRole]
   );
 

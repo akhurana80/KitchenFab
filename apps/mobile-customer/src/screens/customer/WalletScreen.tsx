@@ -1,16 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  RefreshControl, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView,
+  StyleSheet, Text, TextInput, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { api, Offer, WalletSummary, WalletTransaction } from '../../api';
+import { api, WalletSummary, WalletTransaction } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { colors, fontWeights, letterSpacing, radius, shadows, spacing, typography } from '../../theme';
-import { Badge, Card, EmptyState, FadeSlideIn } from '../../components/ui';
-import { EarnAnywhereStrip } from '../../components/EarnAnywhereStrip';
-import { lightImpact } from '../../utils/haptics';
+import { Card, EmptyState, FadeSlideIn } from '../../components/ui';
+import { lightImpact, successFeedback } from '../../utils/haptics';
 
+const QUICK_AMOUNTS = [100, 200, 500, 1000]; // rupees
+const MAX_TOPUP_RUPEES = 10000; // ₹1–₹10,000 per top-up (matches backend guard)
+
+// OG Money is the customer's REAL-money wallet: refunds land here, and money
+// the customer tops up (card / UPI / bank) will too. It's spent automatically
+// at checkout. Promotional credit (coupons/points) is a separate thing — it
+// lives on the Rewards tab, not here.
 function formatCurrency(paise: number) {
   return `₹${Math.round(Math.abs(paise) / 100)}`;
 }
@@ -24,40 +31,34 @@ function formatDate(iso: string) {
 function txLabel(tx: WalletTransaction): string {
   const ref = tx.reference_type ?? tx.type;
   if (tx.note) return tx.note;
-  if (ref === 'cashback') return 'Cashback earned';
-  if (ref === 'refund') return 'Order refund';
+  if (ref === 'refund' || ref === 'order_wallet_refund') return 'Order refund';
+  if (ref === 'topup' || ref === 'wallet_topup') return 'Money added';
+  if (ref === 'order_wallet_spend') return 'Paid for order';
   if (ref === 'payout') return 'Withdrawal';
-  if (ref === 'order') return 'Order payment';
-  if (ref === 'bonus') return 'Bonus credit';
-  if (ref === 'referral') return 'Referral reward';
-  return 'Credit adjustment';
+  if (ref === 'order') return 'Paid for order';
+  return 'Adjustment';
 }
-
-const EARN_WAYS = [
-  { icon: 'repeat-outline' as const, label: 'Reorder any past order', reward: '2% cashback' },
-  { icon: 'people-outline' as const, label: 'Refer a friend', reward: '₹100 each' },
-  { icon: 'restaurant-outline' as const, label: 'Dine-In booking', reward: '5% cashback' },
-  { icon: 'star-outline' as const, label: 'Leave a review', reward: '₹10 credit' },
-];
 
 export default function WalletScreen() {
   const { token } = useAuth();
   const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [transactions, setTransactions] = useState<WalletTransaction[]>([]);
-  const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
+  // Add Money
+  const [addOpen, setAddOpen] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [adding, setAdding] = useState(false);
+
   const load = useCallback(async () => {
     if (!token) return;
-    const [sRes, tRes, oRes] = await Promise.allSettled([
+    const [sRes, tRes] = await Promise.allSettled([
       api.getWalletSummary(),
       api.getWalletTransactions(),
-      api.marketplaceOffers(),
     ]);
     if (sRes.status === 'fulfilled') setSummary(sRes.value);
-    if (tRes.status === 'fulfilled') setTransactions(tRes.value.slice(0, 15));
-    if (oRes.status === 'fulfilled') setOffers(oRes.value);
+    if (tRes.status === 'fulfilled') setTransactions(tRes.value.slice(0, 25));
   }, [token]);
 
   useEffect(() => {
@@ -73,12 +74,44 @@ export default function WalletScreen() {
 
   const balancePaise = summary?.wallet?.balance_paise ?? 0;
 
-  return (
-    <SafeAreaView style={s.root} edges={['top']}>
-      <View style={s.header}>
-        <Text style={s.title}>Wallet & Rewards</Text>
-      </View>
+  const rupees = parseInt(amount || '0', 10);
+  const amountValid = rupees >= 1 && rupees <= MAX_TOPUP_RUPEES;
 
+  const openAdd = useCallback(() => {
+    lightImpact();
+    setAmount('');
+    setAddOpen(true);
+  }, []);
+
+  const handleAddMoney = useCallback(async () => {
+    if (!amountValid || adding) return;
+    setAdding(true);
+    try {
+      // 1) Start the top-up payment. 2) In sandbox (no live gateway creds) the
+      //    payment is `simulated` — resolve it as a success, exactly the path a
+      //    real gateway webhook will hit later. The wallet is credited server-
+      //    side only on success. 3) Refresh to show the new balance.
+      const start = await api.walletTopup(rupees * 100);
+      if (start.simulated && start.transactionId) {
+        await api.simulatePayment(start.transactionId, 'success');
+      } else if (start.transactionId) {
+        // Live gateway: a redirect/checkout flow would go here. For now, tell
+        // the user it's pending — the webhook will credit on success.
+        Alert.alert('Payment started', 'Complete the payment to add money to your wallet.');
+      }
+      successFeedback();
+      setAddOpen(false);
+      await load();
+      Alert.alert('Money added', `₹${rupees} has been added to your OG Money.`);
+    } catch (e: any) {
+      Alert.alert('Could not add money', e?.message ?? 'Please try again.');
+    } finally {
+      setAdding(false);
+    }
+  }, [amountValid, adding, rupees, load]);
+
+  return (
+    <SafeAreaView style={s.root} edges={[]}>
       <ScrollView
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
@@ -92,9 +125,9 @@ export default function WalletScreen() {
                 <Ionicons name="wallet" size={28} color={colors.primary} />
               </View>
               <View style={s.balanceInfo}>
-                <Text style={s.balanceLabel}>Amber Credits</Text>
+                <Text style={s.balanceLabel}>OG Money</Text>
                 <Text style={s.balanceAmount}>{loading ? '—' : formatCurrency(balancePaise)}</Text>
-                <Text style={s.balanceSub}>Applied automatically at checkout</Text>
+                <Text style={s.balanceSub}>Real money — spent automatically at checkout</Text>
               </View>
             </View>
 
@@ -103,75 +136,38 @@ export default function WalletScreen() {
             <View style={s.balanceStats}>
               <View style={s.balanceStat}>
                 <Ionicons name="arrow-down-circle-outline" size={16} color={colors.success} />
-                <Text style={s.balanceStatLabel}>Earned</Text>
+                <Text style={s.balanceStatLabel}>Credited</Text>
                 <Text style={[s.balanceStatValue, { color: colors.success }]}>
-                  {loading ? '—' : formatCurrency(summary?.wallet?.total_earned_paise ?? 0)}
+                  {loading ? '—' : formatCurrency(summary?.wallet?.total_earnings_paise ?? 0)}
                 </Text>
               </View>
               <View style={s.balanceStatDivider} />
               <View style={s.balanceStat}>
                 <Ionicons name="arrow-up-circle-outline" size={16} color={colors.textMuted} />
-                <Text style={s.balanceStatLabel}>Used</Text>
+                <Text style={s.balanceStatLabel}>Spent</Text>
                 <Text style={s.balanceStatValue}>
-                  {loading ? '—' : formatCurrency(summary?.wallet?.total_spent_paise ?? 0)}
+                  {loading ? '—' : formatCurrency(summary?.wallet?.total_payouts_paise ?? 0)}
                 </Text>
               </View>
             </View>
+
+            <View style={s.balanceDivider} />
+            <TouchableOpacity style={s.addBtn} onPress={openAdd} activeOpacity={0.85}>
+              <Ionicons name="add-circle" size={20} color={colors.primary} />
+              <Text style={s.addBtnText}>Add Money</Text>
+            </TouchableOpacity>
           </Card>
         </FadeSlideIn>
 
-        {/* Unified rewards strip */}
+        {/* What OG Money is — keeps it distinct from promotional Rewards */}
         <FadeSlideIn delay={40}>
-          <EarnAnywhereStrip />
+          <View style={s.infoRow}>
+            <Ionicons name="information-circle-outline" size={16} color={colors.textMuted} />
+            <Text style={s.infoText}>
+              Cancelled-order refunds are credited here instantly. Promo credits and points live on the Rewards tab.
+            </Text>
+          </View>
         </FadeSlideIn>
-
-        {/* How to earn */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Earn More Credits</Text>
-          <View style={s.earnGrid}>
-            {EARN_WAYS.map((w, i) => (
-              <FadeSlideIn key={i} delay={Math.min(i, 8) * 60} style={s.earnCardWrap}>
-                <Card elevation="sm" style={s.earnCard}>
-                  <View style={s.earnIconWrap}>
-                    <Ionicons name={w.icon} size={20} color={colors.primary} />
-                  </View>
-                  <Text style={s.earnAction}>{w.label}</Text>
-                  <Badge label={w.reward} color={colors.primary} size="sm" uppercase={false} />
-                </Card>
-              </FadeSlideIn>
-            ))}
-          </View>
-        </View>
-
-        {/* Available offers */}
-        {offers.length > 0 && (
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>Your Coupons</Text>
-            {offers.map((o, i) => (
-              <FadeSlideIn key={o.id} delay={Math.min(i, 8) * 60}>
-                <Card elevation="sm" style={s.couponCard}>
-                  <View style={s.couponLeft}>
-                    <View style={s.couponTag}>
-                      <Ionicons name="pricetag" size={12} color={colors.primary} />
-                      <Text style={s.couponCode}>{o.code}</Text>
-                    </View>
-                    <Text style={s.couponTitle}>{o.title}</Text>
-                    {o.min_order_paise > 0 && (
-                      <Text style={s.couponMin}>Min. order {formatCurrency(o.min_order_paise)}</Text>
-                    )}
-                  </View>
-                  <View style={s.couponRight}>
-                    <Text style={s.couponValue}>
-                      {o.discount_type === 'percent'
-                        ? `${o.discount_value}% off`
-                        : formatCurrency(o.discount_value * 100)}
-                    </Text>
-                  </View>
-                </Card>
-              </FadeSlideIn>
-            ))}
-          </View>
-        )}
 
         {/* Transaction history */}
         <View style={s.section}>
@@ -184,7 +180,7 @@ export default function WalletScreen() {
             <EmptyState
               icon={<Ionicons name="receipt-outline" size={36} color={colors.primary} />}
               title="No transactions yet"
-              subtitle="Credits earned on orders will appear here"
+              subtitle="Refunds and money you add will appear here"
             />
           ) : (
             transactions.map((tx, i) => {
@@ -213,14 +209,68 @@ export default function WalletScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Add Money sheet */}
+      <Modal visible={addOpen} transparent animationType="slide" onRequestClose={() => setAddOpen(false)}>
+        <Pressable style={s.modalBackdrop} onPress={() => !adding && setAddOpen(false)}>
+          <Pressable style={s.sheet} onPress={() => {}}>
+            <View style={s.sheetHandle} />
+            <Text style={s.sheetTitle}>Add Money</Text>
+            <Text style={s.sheetSub}>Add real money to your OG Money wallet. It’s spent automatically at checkout.</Text>
+
+            <View style={s.chipRow}>
+              {QUICK_AMOUNTS.map((amt) => {
+                const active = rupees === amt;
+                return (
+                  <TouchableOpacity
+                    key={amt}
+                    style={[s.chip, active && s.chipActive]}
+                    onPress={() => { lightImpact(); setAmount(String(amt)); }}
+                    activeOpacity={0.85}
+                  >
+                    <Text style={[s.chipText, active && s.chipTextActive]}>₹{amt}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <View style={s.amountInputWrap}>
+              <Text style={s.rupeePrefix}>₹</Text>
+              <TextInput
+                style={s.amountInput}
+                value={amount}
+                onChangeText={(t) => setAmount(t.replace(/[^0-9]/g, ''))}
+                keyboardType="number-pad"
+                placeholder="Enter amount"
+                placeholderTextColor={colors.textMuted}
+                maxLength={5}
+                editable={!adding}
+              />
+            </View>
+            {rupees > MAX_TOPUP_RUPEES && (
+              <Text style={s.errText}>Maximum ₹{MAX_TOPUP_RUPEES.toLocaleString('en-IN')} per top-up.</Text>
+            )}
+
+            <TouchableOpacity
+              style={[s.payBtn, (!amountValid || adding) && s.payBtnDisabled]}
+              onPress={handleAddMoney}
+              disabled={!amountValid || adding}
+              activeOpacity={0.9}
+            >
+              {adding
+                ? <ActivityIndicator color={colors.onPrimary ?? '#fff'} />
+                : <Text style={s.payBtnText}>{amountValid ? `Add ₹${rupees}` : 'Add Money'}</Text>}
+            </TouchableOpacity>
+            <Text style={s.sheetNote}>Test mode — sandbox payment, no real charge.</Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </SafeAreaView>
   );
 }
 
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.md },
-  title: { fontSize: 26, fontWeight: fontWeights.black, color: colors.text, letterSpacing: letterSpacing.tight },
   content: { padding: spacing.lg, paddingBottom: 48, gap: spacing.xl },
 
   // Balance card
@@ -269,30 +319,12 @@ const s = StyleSheet.create({
     textTransform: 'uppercase', letterSpacing: letterSpacing.wider,
   },
 
-  // Earn grid
-  earnGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  earnCardWrap: { width: '48%' },
-  earnCard: {
-    padding: spacing.md, gap: spacing.sm, alignItems: 'flex-start',
+  // Info row
+  infoRow: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
-  earnIconWrap: {
-    width: 36, height: 36, borderRadius: 18,
-    backgroundColor: colors.primaryFaded, alignItems: 'center', justifyContent: 'center',
-  },
-  earnAction: { fontSize: 12, fontWeight: fontWeights.semibold, color: colors.text, lineHeight: 16 },
-
-  // Coupons
-  couponCard: {
-    flexDirection: 'row', alignItems: 'center',
-    borderStyle: 'dashed', padding: spacing.md, gap: spacing.md,
-  },
-  couponLeft: { flex: 1, gap: 3 },
-  couponTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
-  couponCode: { fontSize: 13, fontWeight: fontWeights.black, color: colors.primary, letterSpacing: letterSpacing.wide },
-  couponTitle: { fontSize: 13, fontWeight: fontWeights.semibold, color: colors.text },
-  couponMin: { ...typography.xs, color: colors.textMuted },
-  couponRight: { alignItems: 'flex-end' },
-  couponValue: { fontSize: 16, fontWeight: fontWeights.black, color: colors.primary },
+  infoText: { flex: 1, ...typography.xs, color: colors.textMuted, lineHeight: 16 },
 
   // Transactions
   txRow: {
@@ -305,7 +337,59 @@ const s = StyleSheet.create({
   txDate: { ...typography.xs, color: colors.textMuted },
   txAmount: { fontSize: 14, fontWeight: fontWeights.heavy },
 
+  // Add Money button on balance card
+  addBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm,
+    paddingVertical: spacing.md,
+  },
+  addBtnText: {
+    fontSize: 14, fontWeight: fontWeights.heavy, color: colors.primary,
+    letterSpacing: letterSpacing.wide,
+  },
+
   // Empty / loading
   emptyBox: { alignItems: 'center', paddingVertical: spacing.xxxl, gap: spacing.sm },
   emptyText: { fontSize: 15, fontWeight: fontWeights.bold, color: colors.textSub },
+
+  // Add Money sheet
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'flex-end' },
+  sheet: {
+    backgroundColor: colors.surface ?? colors.bg,
+    borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl,
+    padding: spacing.xl, paddingBottom: spacing.xxxl, gap: spacing.md,
+  },
+  sheetHandle: {
+    alignSelf: 'center', width: 40, height: 4, borderRadius: 2,
+    backgroundColor: colors.border, marginBottom: spacing.sm,
+  },
+  sheetTitle: { fontSize: 20, fontWeight: fontWeights.black, color: colors.text },
+  sheetSub: { ...typography.sm, color: colors.textMuted, lineHeight: 18 },
+  chipRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
+  chip: {
+    flex: 1, alignItems: 'center', paddingVertical: spacing.md,
+    borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border,
+    backgroundColor: colors.bg,
+  },
+  chipActive: { borderColor: colors.primary, backgroundColor: colors.primaryFaded },
+  chipText: { fontSize: 15, fontWeight: fontWeights.heavy, color: colors.textSub },
+  chipTextActive: { color: colors.primary },
+  amountInputWrap: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+    borderWidth: 1.5, borderColor: colors.border, borderRadius: radius.md,
+    paddingHorizontal: spacing.lg, marginTop: spacing.xs,
+  },
+  rupeePrefix: { fontSize: 22, fontWeight: fontWeights.black, color: colors.textSub },
+  amountInput: {
+    flex: 1, fontSize: 22, fontWeight: fontWeights.heavy, color: colors.text,
+    paddingVertical: spacing.md,
+  },
+  errText: { ...typography.xs, color: colors.error },
+  payBtn: {
+    marginTop: spacing.sm, backgroundColor: colors.primary,
+    borderRadius: radius.lg, paddingVertical: spacing.lg, alignItems: 'center',
+    ...shadows.glow,
+  },
+  payBtnDisabled: { opacity: 0.45 },
+  payBtnText: { fontSize: 16, fontWeight: fontWeights.black, color: colors.onPrimary ?? '#000' },
+  sheetNote: { ...typography.xs, color: colors.textMuted, textAlign: 'center' },
 });

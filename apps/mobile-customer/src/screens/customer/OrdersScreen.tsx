@@ -7,10 +7,10 @@ import { Ionicons } from '@expo/vector-icons';
 import { api, OrderSummary } from '../../api';
 import { useAuth } from '../../context/AuthContext';
 import { OrderCardSkeleton } from '../../components/Skeleton';
-import { showToast } from '../../components/Toast';
 import { colors, fontWeights, letterSpacing, modeMeta, radius, spacing, typography } from '../../theme';
 import { Badge, Button, Card, EmptyState, FadeSlideIn, PressableScale } from '../../components/ui';
-import { errorFeedback, lightImpact, successFeedback } from '../../utils/haptics';
+import { lightImpact } from '../../utils/haptics';
+import { useReorderToCart } from '../../hooks/useReorderToCart';
 import type { TrackExploreScreenProps } from '../../navigation/types';
 
 function formatCurrency(paise: number) {
@@ -80,17 +80,7 @@ export default function OrdersScreen({ navigation }: TrackExploreScreenProps) {
     load().finally(() => setRefreshing(false));
   }, [load]);
 
-  async function handleReorder(id: string) {
-    try {
-      const res = await api.reorder(id);
-      successFeedback();
-      showToast({ message: 'Reorder placed!', type: 'success' });
-      navigation.navigate('OrderDetail', { orderId: res.id });
-    } catch (e) {
-      errorFeedback();
-      showToast({ message: e instanceof Error ? e.message : 'Reorder failed', type: 'error' });
-    }
-  }
+  const { run: handleReorder } = useReorderToCart(navigation);
 
   const activeOrders = orders.filter(o => isActive(o.status));
   const pastOrders = orders.filter(o => !isActive(o.status));
