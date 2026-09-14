@@ -35,6 +35,8 @@ function PrivacyBody() {
       <P>Your name, phone number, email, and role; your profile photo if you add one; and the activity you perform in KREW, such as accepting orders, updating order status, and changing your restaurant's settings.</P>
       <H>Location (delivery partners)</H>
       <P>While you are on duty we collect your device location to assign nearby orders and to show customers live tracking for the order you are carrying. Location is not collected when you are off duty. GPS breadcrumbs are automatically deleted after 90 days.</P>
+      <H>Background location (delivery partners)</H>
+      <P>While you are logged in and on active duty, KREW collects your location in the background — even when the app is not open on screen — to assign nearby orders, provide navigation, and let the customer and restaurant track the live delivery. Collection stops when you go off duty or log out. We do not track you off duty.</P>
       <H>Identity verification (delivery partners)</H>
       <P>For verification we collect the last 4 digits of your Aadhaar number and a selfie. We deliberately do not store images of your Aadhaar card — only the last 4 digits and the selfie are retained.</P>
       <H>Why we collect it</H>
@@ -43,6 +45,12 @@ function PrivacyBody() {
       <P>Only as needed to run an order: the customer sees the first name and live location of the delivery partner carrying their order; the restaurant and our support team see what they need to fulfil and resolve it. We do not sell your personal data.</P>
       <H>How long we keep it</H>
       <P>For as long as your partner account is active, and afterwards only as required for legal, tax, and accounting obligations. Location history is purged on the 90-day schedule above.</P>
+      <H>Camera & photos</H>
+      <P>Used to capture your verification selfie and profile photo, to upload menu and dish photos, and, where enabled, proof-of-delivery images.</P>
+      <H>Restaurant partners — what we collect</H>
+      <P>Owner or manager name, phone and email; business details (restaurant name and address, FSSAI licence, and GSTIN/PAN where applicable); bank or UPI payout details; and operational data such as your menu, pricing, orders, sales and payouts.</P>
+      <H>How we protect it</H>
+      <P>Encryption in transit, access controls, and access-restricted storage for documents. We will notify you and the Data Protection Board of India of a breach as required by law.</P>
       <H>Your rights (Digital Personal Data Protection Act, 2023)</H>
       <P>You can access or correct your data, withdraw consent, and request deletion of your account and personal data. Partner accounts cannot be deleted from inside the app, because they are tied to order and payout records — contact our Grievance Officer (see Grievance & Support) and we will action your request.</P>
       <H>Permissions</H>
@@ -66,6 +74,8 @@ function TermsBody() {
       <P>Only mark an order picked up or delivered when it has actually happened. Falsifying order status, earnings, or verification data is grounds for immediate suspension.</P>
       <H>Earnings and payouts</H>
       <P>Earnings shown in KREW are calculated from completed orders and are subject to reconciliation. Payout timing and any deductions follow your partner agreement.</P>
+      <H>Payouts, fees & taxes</H>
+      <P>Earnings, commissions, applicable taxes and settlement timelines are shown in KREW. Tax deductions (e.g. TDS) are applied as required by law.</P>
       <H>Suspension</H>
       <P>We may suspend or remove access for fraud, repeated cancellations, safety incidents, food-safety failures, or misuse of KREW or of customer data.</P>
       <H>Limitation of liability</H>

@@ -29,7 +29,7 @@ OG offers **Delivery, Pickup, Instant Table, and Dine-In**. As a marketplace fac
 - No misleading discounts; "0% commission" claims must be literally true.
 
 ## 5. IT Act + Data Protection
-- *(build)* **Privacy Policy + Terms of Service** in-app. → **DONE (draft)** — in all three surfaces: OG (`LegalModal`, from Profile, login consent line, and checkout), KREW mobile (all four role Profile screens + the restaurant onboarding form), and KREW web (driver / restaurant / admin Profile screens). Partner-side copy is separate from customer-side copy; grievance details are identical across all three.
+- *(build)* **Privacy Policy + Terms of Service** in-app. → **DONE (draft)** — in all three surfaces: OG (`LegalModal`, from Profile, login consent line, and checkout), KREW mobile (all four role Profile screens + the restaurant onboarding form), and KREW web (driver / restaurant / admin Profile screens). Partner copy covers driver disclosures (background location, Aadhaar last-4 + selfie, payout details) and restaurant disclosures (business/FSSAI/GSTIN, bank/UPI payout, menu & sales data); grievance details are identical across all three.
 - *(build)* **Publicly hosted policy page** (required by Play Console / App Store Connect at submission — in-app text does not satisfy it). → **DONE** — `legal/site/`, generated from the apps' own `LegalModal` copy by `npm run legal:build`, served by the backend at `/legal/*`. Submission URL is `<host>/legal/privacy.html`. `npm run legal:check` fails if the three in-app copies drift apart. *(Still needs a permanent public domain — today it is only reachable on the pilot's ephemeral tunnel.)*
 - *(build)* **Consent at signup** for data + location. → **DONE** — consent line on login.
 - *(build, DPDP Act 2023)* **Data-deletion / withdraw-consent** endpoint + flow. *(pending)*
@@ -56,8 +56,11 @@ OG offers **Delivery, Pickup, Instant Table, and Dine-In**. As a marketplace fac
 - [x] Signup consent (data + location) — login screen
 - [x] Aadhaar minimisation — last-4 + selfie only; card images never stored (migration 018)
 - [x] Grievance & Support contact screen (placeholders to fill)
+- [x] KREW partner Privacy/Terms/Grievance — driver + restaurant disclosures, in KREW mobile (4 role screens + onboarding form) and KREW web (3 role screens)
+- [x] Hosted public privacy policy for store listings — `legal/site/` (generated; served at `/legal/*`)
 - [x] Grievance officer **name + email** filled in (Arun Khurana / arunkhurana0629@gmail.com)
 - [ ] *(founder)* Grievance officer **phone + registered address** — omitted from the UI until available, so no template braces ship; both are required by the CP (E-Commerce) Rules before public launch
+- [ ] *(founder)* A permanent public domain to host `legal/site/` for the store listings
 
 ### Phase 1 — before commission / online payments / public listing *(founder + lawyer/CA)*
 - [ ] Incorporate; GSTIN + TAN; platform FSSAI; trademark filing

@@ -37,6 +37,10 @@ function PrivacyBody() {
       <P>Only as needed to fulfil your order: the restaurant you order from, the delivery partner assigned to you, and our payment processor. We do not sell your personal data.</P>
       <H>How long we keep it</H>
       <P>For as long as your account is active, and afterwards only as required for legal, tax, and accounting obligations.</P>
+      <H>How we protect it</H>
+      <P>We use encryption in transit, access controls, and access-restricted storage. No system is perfectly secure, but we take reasonable measures to protect your data and will notify you and the Data Protection Board of India of a breach as required by law.</P>
+      <H>Children</H>
+      <P>Our app is not directed to children under 18 and we do not knowingly collect their data. If we learn we have, we will delete it.</P>
       <H>Your rights (Digital Personal Data Protection Act, 2023)</H>
       <P>You can access or correct your data, withdraw consent, and request deletion of your account and personal data by contacting our Grievance Officer (see Grievance & Support).</P>
       <H>Location & notifications</H>
