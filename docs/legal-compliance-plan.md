@@ -29,7 +29,8 @@ OG offers **Delivery, Pickup, Instant Table, and Dine-In**. As a marketplace fac
 - No misleading discounts; "0% commission" claims must be literally true.
 
 ## 5. IT Act + Data Protection
-- *(build)* **Privacy Policy + Terms of Service** in-app. → **DONE (draft)** — `LegalModal`, linked from Profile + login.
+- *(build)* **Privacy Policy + Terms of Service** in-app. → **DONE (draft)** — `LegalModal` in **both** apps: OG customer (`apps/mobile-customer`) linked from Profile + login, and KREW partner (`apps/mobile-react`) linked from the driver + restaurant Profile screens (role-aware: driver = background location + Aadhaar/KYC + payout; restaurant = business/tax/bank).
+- *(build)* **Hosted public policy** for the Play/App Store listings → **DONE (draft)** — `docs/privacy-policy.html`, covers all three roles (customer / delivery partner / restaurant partner), to be published at **ogapp.in/privacy**. Entity name, officer name/phone/address remain `{{...}}` placeholders for the founder to fill; grievance email defaulted to grievance@ogapp.in.
 - *(build)* **Consent at signup** for data + location. → **DONE** — consent line on login.
 - *(build, DPDP Act 2023)* **Data-deletion / withdraw-consent** endpoint + flow. *(pending)*
 - ⚠️ *(build)* **Aadhaar minimisation.** → **DONE** — driver onboarding now stores only Aadhaar **last-4 + selfie**; card images are never persisted (migration 018 purges any existing) and are no longer collected by the KREW form.
@@ -55,7 +56,9 @@ OG offers **Delivery, Pickup, Instant Table, and Dine-In**. As a marketplace fac
 - [x] Signup consent (data + location) — login screen
 - [x] Aadhaar minimisation — last-4 + selfie only; card images never stored (migration 018)
 - [x] Grievance & Support contact screen (placeholders to fill)
-- [ ] *(founder)* Fill grievance officer details (`{{...}}` in `LegalModal.tsx`)
+- [x] KREW partner Privacy/Terms/Grievance (driver + restaurant) — `apps/mobile-react` `LegalModal`
+- [x] Hosted public privacy policy for store listings — `docs/privacy-policy.html` (→ ogapp.in/privacy)
+- [ ] *(founder)* Fill entity name + grievance officer name/phone/address (`{{...}}` in `LegalModal.tsx` and `privacy-policy.html`); publish the HTML at ogapp.in/privacy
 
 ### Phase 1 — before commission / online payments / public listing *(founder + lawyer/CA)*
 - [ ] Incorporate; GSTIN + TAN; platform FSSAI; trademark filing

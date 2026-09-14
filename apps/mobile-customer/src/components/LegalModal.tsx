@@ -36,10 +36,16 @@ function PrivacyBody() {
       <P>Only as needed to fulfil your order: the restaurant you order from, the delivery partner assigned to you, and our payment processor. We do not sell your personal data.</P>
       <H>How long we keep it</H>
       <P>For as long as your account is active, and afterwards only as required for legal, tax, and accounting obligations.</P>
+      <H>How we protect it</H>
+      <P>We use encryption in transit, access controls, and access-restricted storage. No system is perfectly secure, but we take reasonable measures to protect your data and will notify you and the Data Protection Board of India of a breach as required by law.</P>
       <H>Your rights (Digital Personal Data Protection Act, 2023)</H>
       <P>You can access or correct your data, withdraw consent, and request deletion of your account and personal data by contacting our Grievance Officer (see Grievance & Support).</P>
+      <H>Children</H>
+      <P>Our app is not directed to children under 18 and we do not knowingly collect their data. If we learn we have, we will delete it.</P>
       <H>Location & notifications</H>
       <P>You can revoke location or notification permission anytime in your device settings; some features (nearby search, live tracking) may then be limited.</P>
+      <H>Full policy</H>
+      <P>The complete privacy policy for OG and KREW is available at ogapp.in/privacy.</P>
     </>
   );
 }
@@ -71,7 +77,7 @@ function GrievanceBody() {
       <P>In line with the Consumer Protection (E-Commerce) Rules, 2020 and the IT Rules, 2021, you can reach our Grievance Officer for any complaint about the app, an order, or your personal data.</P>
       <H>Grievance Officer</H>
       <P>Name: {'{{GRIEVANCE_OFFICER_NAME}}'}</P>
-      <P>Email: {'{{grievance@yourdomain.com}}'}</P>
+      <P>Email: grievance@ogapp.in</P>
       <P>Phone: {'{{+91-XXXXXXXXXX}}'}</P>
       <P>Address: {'{{Registered business address}}'}</P>
       <H>Response times</H>
@@ -109,7 +115,7 @@ export function LegalModal({
           {section === 'privacy' && <PrivacyBody />}
           {section === 'terms' && <TermsBody />}
           {section === 'grievance' && <GrievanceBody />}
-          <Text style={styles.updated}>Last updated: pilot draft</Text>
+          <Text style={styles.updated}>Last updated: 14 September 2026 · pilot draft</Text>
         </ScrollView>
       </View>
     </Modal>
