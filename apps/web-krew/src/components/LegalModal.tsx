@@ -32,9 +32,7 @@ function PrivacyBody() {
       <H>What we collect</H>
       <P>Your name, phone number, email, and role; your profile photo if you add one; and the activity you perform in KREW, such as accepting orders, updating order status, and changing your restaurant's settings.</P>
       <H>Location (delivery partners)</H>
-      <P>While you are on duty we collect your device location to assign nearby orders and to show customers live tracking for the order you are carrying. Location is not collected when you are off duty. GPS breadcrumbs are automatically deleted after 90 days.</P>
-      <H>Background location (delivery partners)</H>
-      <P>While you are logged in and on active duty, KREW collects your location in the background — even when the app is not open on screen — to assign nearby orders, provide navigation, and let the customer and restaurant track the live delivery. Collection stops when you go off duty or log out. We do not track you off duty.</P>
+      <P>While you are handling an active order, KREW sends your device location so the order can be assigned, navigated, and tracked live by the customer and the restaurant. Location is tied to that order — the app does not collect your location continuously in the background when you have no active order. GPS breadcrumbs are automatically deleted after 90 days.</P>
       <H>Identity verification (delivery partners)</H>
       <P>For verification we collect the last 4 digits of your Aadhaar number and a selfie. We deliberately do not store images of your Aadhaar card — only the last 4 digits and the selfie are retained.</P>
       <H>Why we collect it</H>
