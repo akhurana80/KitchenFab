@@ -25,7 +25,9 @@
     "backend:worker:once": "npm --workspace backend run worker:once",
     "test:smoke": "npm --workspace backend run test:smoke",
     "android": "expo run:android",
-    "ios": "expo run:ios"
+    "ios": "expo run:ios",
+    "legal:build": "node scripts/build-legal-site.mjs",
+    "legal:check": "node scripts/build-legal-site.mjs --check"
   },
   "version": "1.0.0",
   "dependencies": {

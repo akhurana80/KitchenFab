@@ -30,7 +30,7 @@ OG offers **Delivery, Pickup, Instant Table, and Dine-In**. As a marketplace fac
 
 ## 5. IT Act + Data Protection
 - *(build)* **Privacy Policy + Terms of Service** in-app. → **DONE (draft)** — in all three surfaces: OG (`LegalModal`, from Profile, login consent line, and checkout), KREW mobile (all four role Profile screens + the restaurant onboarding form), and KREW web (driver / restaurant / admin Profile screens). Partner-side copy is separate from customer-side copy; grievance details are identical across all three.
-- *(build)* **Publicly hosted policy page** (required by Play Console / App Store Connect at submission — in-app text does not satisfy it). *(pending — no hosted page exists yet)*
+- *(build)* **Publicly hosted policy page** (required by Play Console / App Store Connect at submission — in-app text does not satisfy it). → **DONE** — `legal/site/`, generated from the apps' own `LegalModal` copy by `npm run legal:build`, served by the backend at `/legal/*`. Submission URL is `<host>/legal/privacy.html`. `npm run legal:check` fails if the three in-app copies drift apart. *(Still needs a permanent public domain — today it is only reachable on the pilot's ephemeral tunnel.)*
 - *(build)* **Consent at signup** for data + location. → **DONE** — consent line on login.
 - *(build, DPDP Act 2023)* **Data-deletion / withdraw-consent** endpoint + flow. *(pending)*
 - ⚠️ *(build)* **Aadhaar minimisation.** → **DONE** — driver onboarding now stores only Aadhaar **last-4 + selfie**; card images are never persisted (migration 018 purges any existing) and are no longer collected by the KREW form.

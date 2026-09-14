@@ -30,9 +30,9 @@ function PrivacyBody() {
   return (
     <>
       <H>Who this applies to</H>
-      <P>KREW is the partner app for delivery partners, restaurant staff, and platform administrators. This notice covers the data we process about you as a partner, not the data of customers placing orders.</P>
+      <P>KREW is the partner app and web console for delivery partners, restaurant staff, and platform administrators. This notice covers the data we process about you as a partner, not the data of customers placing orders.</P>
       <H>What we collect</H>
-      <P>Your name, phone number, email, and role; your profile photo if you add one; and the activity you perform in the app, such as accepting orders, updating order status, and changing your restaurant's settings.</P>
+      <P>Your name, phone number, email, and role; your profile photo if you add one; and the activity you perform in KREW, such as accepting orders, updating order status, and changing your restaurant's settings.</P>
       <H>Location (delivery partners)</H>
       <P>While you are on duty we collect your device location to assign nearby orders and to show customers live tracking for the order you are carrying. Location is not collected when you are off duty. GPS breadcrumbs are automatically deleted after 90 days.</P>
       <H>Identity verification (delivery partners)</H>
@@ -46,7 +46,7 @@ function PrivacyBody() {
       <H>Your rights (Digital Personal Data Protection Act, 2023)</H>
       <P>You can access or correct your data, withdraw consent, and request deletion of your account and personal data. Partner accounts cannot be deleted from inside the app, because they are tied to order and payout records — contact our Grievance Officer (see Grievance & Support) and we will action your request.</P>
       <H>Permissions</H>
-      <P>You can revoke location, camera, or notification permission anytime in your device settings. Core partner features — receiving orders, live tracking, and verification — may stop working if you do.</P>
+      <P>You can revoke location, camera, or notification permission anytime in your device or browser settings. Core partner features — receiving orders, live tracking, and verification — may stop working if you do.</P>
     </>
   );
 }
@@ -55,7 +55,7 @@ function TermsBody() {
   return (
     <>
       <H>About the service</H>
-      <P>KREW is the operations app for the OG platform. It is provided to independent delivery partners, partner restaurants, and platform administrators to receive, fulfil, and manage orders.</P>
+      <P>KREW is the operations app and web console for OG. It is provided to independent delivery partners, partner restaurants, and platform administrators to receive, fulfil, and manage orders.</P>
       <H>Your account</H>
       <P>Your login is personal to you. Do not share it. You are responsible for activity performed under your account, and you must keep your contact details accurate.</P>
       <H>Independent partners</H>
@@ -65,9 +65,9 @@ function TermsBody() {
       <H>Order and status accuracy</H>
       <P>Only mark an order picked up or delivered when it has actually happened. Falsifying order status, earnings, or verification data is grounds for immediate suspension.</P>
       <H>Earnings and payouts</H>
-      <P>Earnings shown in the app are calculated from completed orders and are subject to reconciliation. Payout timing and any deductions follow your partner agreement.</P>
+      <P>Earnings shown in KREW are calculated from completed orders and are subject to reconciliation. Payout timing and any deductions follow your partner agreement.</P>
       <H>Suspension</H>
-      <P>We may suspend or remove access for fraud, repeated cancellations, safety incidents, food-safety failures, or misuse of the app or of customer data.</P>
+      <P>We may suspend or remove access for fraud, repeated cancellations, safety incidents, food-safety failures, or misuse of KREW or of customer data.</P>
       <H>Limitation of liability</H>
       <P>As a marketplace, our liability is limited to the role we play in coordinating orders, to the extent permitted by law.</P>
       <H>Governing law</H>
@@ -79,7 +79,7 @@ function TermsBody() {
 function GrievanceBody() {
   return (
     <>
-      <P>In line with the Consumer Protection (E-Commerce) Rules, 2020 and the IT Rules, 2021, you can reach our Grievance Officer for any complaint about the app, an order, your earnings, or your personal data.</P>
+      <P>In line with the Consumer Protection (E-Commerce) Rules, 2020 and the IT Rules, 2021, you can reach our Grievance Officer for any complaint about KREW, an order, your earnings, or your personal data.</P>
       <H>Grievance Officer</H>
       <P>Name: Arun Khurana</P>
       <P>Email: arunkhurana0629@gmail.com</P>
