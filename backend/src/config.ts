@@ -86,6 +86,10 @@ export const config = {
   email: {
     resendApiKey: process.env.RESEND_API_KEY ?? "",
     from: process.env.EMAIL_FROM ?? "KitchenFab <onboarding@resend.dev>",
+    // Where customer support tickets are delivered. Same inbox as the grievance
+    // officer contact published in the apps' Privacy / Grievance screens, so a
+    // complaint raised either way lands in one place.
+    supportTo: process.env.SUPPORT_EMAIL_TO ?? "arunkhurana0629@gmail.com",
   },
   azure: {
     communicationConnectionString: process.env.AZURE_COMMUNICATION_CONNECTION_STRING ?? "",

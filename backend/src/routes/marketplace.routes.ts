@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireAuth, requireRole } from "../auth";
 import { query } from "../db";
 import { awardLoyaltyPoints } from "../services/loyalty.service";
+import { sendEmail } from "../services/email.service";
+import { config } from "../config";
 
 export const marketplaceRoutes = Router();
 
@@ -132,7 +134,64 @@ marketplaceRoutes.post("/support/tickets", async (req, res, next) => {
        returning *`,
       [req.user!.id, body.orderId ?? null, body.category, body.subject, body.message]
     );
-    res.status(201).json(result.rows[0]);
+    const ticket = result.rows[0];
+
+    // Email the ticket to the support inbox. Deliberately after the insert and
+    // wrapped in its own try/catch: the ticket is already saved, so a mail
+    // outage must not fail the customer's submission or lose their message.
+    try {
+      const who = await query<{ name: string | null; first_name: string | null; phone: string | null; email: string | null }>(
+        `select name, first_name, phone, email from users where id = $1`,
+        [req.user!.id]
+      );
+      const u = who.rows[0] ?? { name: null, first_name: null, phone: null, email: null };
+      const displayName = u.name ?? u.first_name ?? "Customer";
+      const esc = (v: string) =>
+        v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const row = (label: string, value: string | null) =>
+        value ? `<tr><td style="padding:4px 12px 4px 0;color:#666;white-space:nowrap">${label}</td><td style="padding:4px 0"><b>${esc(value)}</b></td></tr>` : "";
+
+      const mail = await sendEmail({
+        to: config.email.supportTo,
+        subject: `[OG Support] ${body.category}: ${body.subject}`,
+        replyTo: u.email ?? undefined,
+        html: `
+          <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;font-size:14px;color:#16181d">
+            <h2 style="margin:0 0 12px">New support ticket</h2>
+            <table style="border-collapse:collapse;margin-bottom:16px">
+              ${row("From", displayName)}
+              ${row("Phone", u.phone)}
+              ${row("Email", u.email)}
+              ${row("Category", body.category)}
+              ${row("Order ID", body.orderId ?? null)}
+              ${row("Ticket ID", ticket.id)}
+              ${row("Raised at", new Date(ticket.created_at).toISOString())}
+            </table>
+            <p style="margin:0 0 4px;color:#666">Subject</p>
+            <p style="margin:0 0 16px;font-weight:600">${esc(body.subject)}</p>
+            <p style="margin:0 0 4px;color:#666">Message</p>
+            <div style="white-space:pre-wrap;border-left:3px solid #c8102e;padding:8px 12px;background:#f7f8fa">${esc(body.message)}</div>
+          </div>`,
+      });
+      console.log(JSON.stringify({
+        level: mail.sent ? "info" : "warn",
+        service: "og-backend",
+        message: "support_ticket_email",
+        ticketId: ticket.id,
+        to: config.email.supportTo,
+        sent: mail.sent,
+        dev: mail.dev ?? false,
+      }));
+    } catch (mailErr) {
+      console.error(JSON.stringify({
+        level: "error", service: "og-backend",
+        message: "support_ticket_email_failed",
+        ticketId: ticket.id,
+        error: mailErr instanceof Error ? mailErr.message : String(mailErr),
+      }));
+    }
+
+    res.status(201).json(ticket);
   } catch (error) {
     next(error);
   }
