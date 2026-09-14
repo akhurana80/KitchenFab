@@ -18,13 +18,19 @@ Plus `caffeinate` to keep the Mac awake, and printed **QR codes** for the two mo
    ```bash
    /Users/arunkhurana/Desktop/KitchenFab/KitchenFab/scripts/apps-up.sh <HOURS>
    ```
-   The script: kills previous instances → caffeinate for N hours → backend on 8081 → **ngrok** for the backend → **Cloudflare Metro tunnels** for OG + KREW → starts Expo (offline mode) → prints both QR codes and a summary.
+   The script: kills previous instances → caffeinate for N hours → backend on 8081 → **ngrok** for the backend → **Cloudflare Metro tunnels** for OG + KREW → starts Expo → prints both QR codes and a summary.
 3. **Verify the backend is reachable externally before trusting it** — use the WebFetch tool on `<ngrok-url>/health` (Anthropic's servers are a different network, like a remote tester). A local `curl` is NOT a valid check; the dev Mac can reach tunnels that phones can't and vice-versa.
 4. **Relay the output to the user**: the two `exp://…trycloudflare.com` QR URLs, the QR codes, and the backend ngrok URL.
 5. **Remind** the user: (a) friends can only log in if their numbers are in `PILOT_OTP_PHONES` in `backend/.env` (10-digit, no +91, comma-separated; backend auto-reloads); (b) testers must **fully close Expo Go and re-scan** (not just reopen) so they drop any cached bundle. See [[fnf-pilot-bringup]].
 
 ## Same-Wi-Fi shortcut (optional)
 If **every** tester is on the same Wi-Fi as the Mac, you can skip all tunnels and use LAN mode (bulletproof, no propagation issues): point the apps at `http://<LAN-ip>:8081` and start Expo with `--lan`. Only valid when nobody is remote. Details in [[apps-up-tunnel-breakage-lan-fix]].
+
+## Expo Go sign-in (SDK 57+)
+Expo Go only opens the project when **both** the Expo CLI and the Expo Go app are signed in to the **same account** (iOS enforced first, Android to follow; simulators and dev builds exempt). So:
+- Never pass `EXPO_OFFLINE=1` to `expo start` — it serves an anonymous manifest and Expo Go then reports *"signed in to Expo Go but not to Expo CLI"* even though `npx expo whoami` is correct. Removed in `7bee3c8`.
+- Check `npx expo whoami` before handing out QR codes, and tell iOS testers which account to sign into Expo Go with.
+- If the project SDK and store Expo Go have drifted apart, this is the wrong agent — run **/sdk-upgrade**.
 
 ## Notes / gotchas
 - The ngrok `*.ngrok-free.dev` and Cloudflare `*.trycloudflare.com` URLs are **ephemeral** — they change on every run, and the Expo apps bake the backend URL in at start, so re-running regenerates everything (new QR codes). If a tester reports API errors, re-run (or just restart the affected piece).
