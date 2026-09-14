@@ -76,8 +76,15 @@ echo "  API: $API"
 
 # ── 5. Metro via Cloudflare tunnels + Expo (no --tunnel) ─────────────────────
 # Each Metro server gets its own cloudflared tunnel; Expo advertises that host
-# via EXPO_PACKAGER_PROXY_URL. EXPO_OFFLINE=1 skips a version-check fetch that
-# crashes startup when DNS is flaky. Backend API/socket point at ngrok ($API).
+# via EXPO_PACKAGER_PROXY_URL. Backend API/socket point at ngrok ($API).
+#
+# NOTE: EXPO_OFFLINE=1 was removed here (it used to skip a flaky version-check
+# fetch). Expo Go for SDK 57 requires you to be signed in on BOTH ends — CLI and
+# app, same account — and offline mode makes the dev server serve an anonymous,
+# unauthenticated manifest. Expo Go then reports "you're signed in to Expo Go
+# but not to Expo CLI" and refuses to open the project, even when `npx expo
+# whoami` is correct. Keep the server online so the session is advertised.
+# https://expo.dev/changelog/expo-go-57-login
 metro_tunnel() { # port logfile  -> echoes https url
   local port="$1" log="$2" url=""
   : > "$log"
@@ -91,7 +98,7 @@ metro_tunnel() { # port logfile  -> echoes https url
 start_expo() { # dir port proxyurl log
   local dir="$1" port="$2" proxy="$3" log="$4"
   ( cd "$ROOT/apps/$dir" && \
-    EXPO_OFFLINE=1 EXPO_PUBLIC_API_BASE_URL="$API" EXPO_PUBLIC_SOCKET_URL="$API" \
+    EXPO_PUBLIC_API_BASE_URL="$API" EXPO_PUBLIC_SOCKET_URL="$API" \
     EXPO_PACKAGER_PROXY_URL="$proxy" \
     nohup npx expo start --port "$port" >"$log" 2>&1 & )
 }
