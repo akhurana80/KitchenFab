@@ -894,6 +894,11 @@ orderRoutes.patch("/:id", requireRole("customer", "admin", "super_admin"), async
 
 orderRoutes.patch("/:id/assign", requireRole("driver", "admin"), async (req, res, next) => {
   try {
+    // Only an order still waiting for a driver can be claimed. The status writeback
+    // below sets 'accepted', so without this filter re-calling assign on an order
+    // already in flight silently REWINDS it — a driver who re-tapped accept after
+    // collecting the food sent a picked_up order back to accepted, and the
+    // customer's tracking went backwards with it.
     const result = await query(
       `update orders
        set driver_id = $1,
@@ -901,12 +906,22 @@ orderRoutes.patch("/:id/assign", requireRole("driver", "admin"), async (req, res
            updated_at = now()
        where id = $2
          and (driver_id is null or driver_id = $1)
+         and status in ('accepted', 'ready')
        returning *`,
       [req.user!.id, req.params.id]
     );
 
     if (!result.rows[0]) {
-      return res.status(409).json({ error: "Order is already assigned to another delivery partner" });
+      const state = await query<{ status: string; driver_id: string | null }>(
+        "select status::text as status, driver_id from orders where id = $1",
+        [req.params.id]
+      );
+      const row = state.rows[0];
+      if (!row) return res.status(404).json({ error: "Order not found" });
+      if (row.driver_id && row.driver_id !== req.user!.id) {
+        return res.status(409).json({ error: "Order is already assigned to another delivery partner" });
+      }
+      return res.status(409).json({ error: `Order is no longer available to claim (it is ${row.status})` });
     }
 
     emitOrderUpdate(routeParam(req.params.id), result.rows[0]);
@@ -987,11 +1002,84 @@ orderRoutes.post("/:id/cancel", requireRole("customer", "restaurant", "admin", "
   }
 });
 
+/**
+ * Allowed next statuses for PATCH /orders/:id/status, keyed by current status.
+ *
+ * Without this, the endpoint validated only the enum and ownership — never the
+ * order's current state. A driver could mark an order `delivered` that was never
+ * picked up and be paid for it, walk a delivered order backwards, or push it to
+ * `cancelled` (which POST /orders/:id/cancel correctly refuses them).
+ *
+ * The graph is deliberately permissive on forward moves and strict on the two
+ * things that cost money or lie to the customer: `delivered` is reachable only
+ * after the food is actually with the driver, and terminal states are final.
+ * `accepted -> picked_up` is legitimate: the driver self-assigns off
+ * /orders/available (which leaves the order `accepted`) and collects directly,
+ * without the restaurant having pressed Preparing/Ready.
+ *
+ * Statuses driven by their own endpoints (table_confirmed, deposit_paid,
+ * dine_in_arrived, bill_sent, completed, on_the_way) are not reachable through
+ * this route; from those states only a cancellation makes sense here.
+ */
+const STATUS_FLOW: Record<string, string[]> = {
+  created:          ["accepted", "cancelled"],
+  accepted:         ["preparing", "ready", "picked_up", "cancelled"],
+  preparing:        ["ready", "picked_up", "cancelled"],
+  ready:            ["picked_up", "out_for_delivery", "cancelled"],
+  on_the_way:       ["picked_up", "cancelled"],
+  picked_up:        ["out_for_delivery", "delivered"],
+  out_for_delivery: ["delivered"],
+  table_requested:  ["cancelled"],
+  table_confirmed:  ["cancelled"],
+  deposit_paid:     ["cancelled"],
+  dine_in_arrived:  ["cancelled"],
+  bill_sent:        ["cancelled"],
+  // Terminal — nothing leaves these.
+  delivered:        [],
+  completed:        [],
+  cancelled:        [],
+};
+
 orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), async (req, res, next) => {
   try {
     const body = z.object({
       status: z.enum(["accepted", "preparing", "ready", "picked_up", "out_for_delivery", "delivered", "cancelled"])
     }).parse(req.body);
+
+    // Read the current status under the same ownership predicate the update
+    // below uses, so an unauthorised caller still gets 404 and learns nothing.
+    const current = await query<{ status: string }>(
+      `select status::text as status
+         from orders
+        where id = $1
+          and ($2::text <> 'driver' or driver_id = $3)
+          and ($2::text <> 'restaurant' or restaurant_id in (select id from restaurants where owner_id = $3))`,
+      [routeParam(req.params.id), req.user!.role, req.user!.id]
+    );
+    if (!current.rows[0]) {
+      return res.status(404).json({ error: "Order not found, or not assigned to you" });
+    }
+    const from = current.rows[0].status;
+    const isAdmin = req.user!.role === "admin";
+
+    // A driver must not cancel here — POST /orders/:id/cancel refuses them, and
+    // this route was the way around that.
+    if (body.status === "cancelled" && req.user!.role === "driver") {
+      return res.status(403).json({ error: "Drivers cannot cancel an order. Contact support or the restaurant." });
+    }
+
+    if (from === body.status) {
+      // Idempotent re-send (clients retry); nothing to change, no side effects.
+      const unchanged = await query(`select * from orders where id = $1`, [routeParam(req.params.id)]);
+      return res.json(unchanged.rows[0]);
+    }
+    // Admins keep an override so ops can unstick a bad order, but it is recorded.
+    if (!isAdmin && !(STATUS_FLOW[from] ?? []).includes(body.status)) {
+      return res.status(409).json({
+        error: `Cannot change an order from ${from} to ${body.status}`,
+        allowed: STATUS_FLOW[from] ?? [],
+      });
+    }
 
     const etaInterval = body.status === "accepted" ? "45 minutes"
       : body.status === "preparing" ? "35 minutes"
@@ -1029,7 +1117,14 @@ orderRoutes.patch("/:id/status", requireRole("restaurant", "driver", "admin"), a
     }
 
     emitOrderUpdate(routeParam(req.params.id), result.rows[0]);
-    await recordStatusHistory(routeParam(req.params.id), body.status as string, req.user!.id, `Status changed to ${body.status}`);
+    await recordStatusHistory(
+      routeParam(req.params.id),
+      body.status as string,
+      req.user!.id,
+      isAdmin && !(STATUS_FLOW[from] ?? []).includes(body.status)
+        ? `Status changed from ${from} to ${body.status} (admin override)`
+        : `Status changed to ${body.status}`
+    );
     if (body.status === "delivered" && result.rows[0].driver_id) {
       await recordDriverEarning(result.rows[0].driver_id, routeParam(req.params.id), Number(result.rows[0].total_paise));
     }

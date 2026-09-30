@@ -429,6 +429,71 @@ async function main() {
   expectStatus("restaurant → GET /reports/gst-output → 403", await api("GET", `/reports/gst-output${rq}`, { token: T.restaurant }), 403);
 
   // ── 10. Account deletion (privacy policy / Play Store) ────────────────────
+  // ── Regression guards for three bugs found by the role agents on 2026-09-14 ──
+  // All three were live while this suite reported 117/117, because they sat in
+  // its coverage gaps. Keep them here so they cannot come back silently.
+  suite("Regression: reject refunds, tenant isolation, status transitions");
+  {
+    const RID2 = RESTAURANTS.gurgaon;   // separate lane from the lifecycle suites
+
+    // (1) A restaurant rejecting a PREPAID order must refund it. This is the
+    // path KREW's Reject button calls; it used to cancel without refunding, so
+    // the customer simply lost the money.
+    const mk = await api("POST", "/orders", {
+      token: T.customer2,
+      body: { restaurantId: RID2, orderType: "delivery", deliveryAddress: "B-2 Regression Rd", items: [item("Reject Test Bowl", 22000)] },
+    });
+    const rid = mk.body?.id, rtotal = mk.body?.totalPaise;
+    if (rid) {
+      const pay = await api("POST", "/payments/create", { token: T.customer2, body: { provider: "razorpay", orderId: rid, amountPaise: rtotal } });
+      if (pay.body?.transactionId) await api("POST", `/payments/${pay.body.transactionId}/simulate`, { token: T.customer2, body: { outcome: "success" } });
+      const before = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      ok2xx("restaurant decision=cancelled on a prepaid order", await api("PATCH", `/restaurants/orders/${rid}/decision`, { token: T.restaurant, body: { decision: "cancelled" } }), b => b.status === "cancelled");
+      const after = (await api("GET", "/wallet/summary", { token: T.customer2 })).body?.wallet?.balance_paise ?? 0;
+      check("reject REFUNDS the prepaid amount to the wallet", after - before === rtotal, `expected +${rtotal}, got +${after - before}`);
+      const detail = await api("GET", `/orders/${rid}`, { token: T.customer2 });
+      check("reject records cancellation metadata", !!detail.body?.cancellation_reason && !!detail.body?.cancelled_by && !!detail.body?.cancelled_at,
+        `reason=${detail.body?.cancellation_reason} by=${detail.body?.cancelled_by} at=${detail.body?.cancelled_at}`);
+    }
+    // A decision on someone else's order must 404, not 200-with-empty-body.
+    const foreignOrder = (await api("POST", "/orders", {
+      token: T.customer, body: { restaurantId: RID2, orderType: "delivery", deliveryAddress: "C-3 Foreign Rd", items: [item("Foreign Bowl", 15000)] },
+    })).body?.id;
+    if (foreignOrder) {
+      expectStatus("decision by a non-owner → 404", await api("PATCH", `/restaurants/orders/${foreignOrder}/decision`, { token: mintToken(USERS.customer3, "restaurant"), body: { decision: "cancelled" } }), 404);
+    }
+
+    // (2) Tenant isolation: a restaurant token must not read another
+    // restaurant's orders (which carry customer name/phone/address) or earnings.
+    const outsider = mintToken(USERS.customer3, "restaurant");
+    expectStatus("outsider GET /:restaurantId/orders → 403", await api("GET", `/restaurants/${RID2}/orders`, { token: outsider }), 403);
+    expectStatus("outsider GET /:restaurantId/orders?history → 403", await api("GET", `/restaurants/${RID2}/orders?history=true`, { token: outsider }), 403);
+    expectStatus("outsider GET /:restaurantId/earnings → 403", await api("GET", `/restaurants/${RID2}/earnings`, { token: outsider }), 403);
+    ok2xx("owner still reads own orders", await api("GET", `/restaurants/${RID2}/orders`, { token: T.restaurant }), b => Array.isArray(b) || Array.isArray(b?.orders));
+    ok2xx("owner still reads own earnings", await api("GET", `/restaurants/${RID2}/earnings`, { token: T.restaurant }), b => b.gross_paise !== undefined);
+    ok2xx("admin bypass on earnings preserved", await api("GET", `/restaurants/${RID2}/earnings`, { token: T.superAdmin }), b => b.gross_paise !== undefined);
+
+    // (3) Status transitions: `delivered` must be unreachable without pickup,
+    // terminal states are final, and a driver cannot cancel via /status.
+    const flow = (await api("POST", "/orders", {
+      token: T.customer2, body: { restaurantId: RID2, orderType: "delivery", deliveryAddress: "D-4 Flow Rd", items: [item("Flow Bowl", 19000)] },
+    })).body?.id;
+    if (flow) {
+      expectStatus("created → delivered refused", await api("PATCH", `/orders/${flow}/status`, { token: T.restaurant, body: { status: "delivered" } }), 409);
+      ok2xx("restaurant accepts", await api("PATCH", `/restaurants/orders/${flow}/decision`, { token: T.restaurant, body: { decision: "accepted" } }), b => b.status === "accepted");
+      ok2xx("driver claims the order", await api("PATCH", `/orders/${flow}/assign`, { token: T.driver }), b => !!b.driver_id);
+      expectStatus("accepted → delivered (no pickup) refused", await api("PATCH", `/orders/${flow}/status`, { token: T.driver, body: { status: "delivered" } }), 409);
+      expectStatus("driver cannot cancel via /status", await api("PATCH", `/orders/${flow}/status`, { token: T.driver, body: { status: "cancelled" } }), 403);
+      ok2xx("driver picked_up", await api("PATCH", `/orders/${flow}/status`, { token: T.driver, body: { status: "picked_up" } }), b => b.status === "picked_up");
+      expectStatus("re-claiming an in-flight order refused", await api("PATCH", `/orders/${flow}/assign`, { token: T.driver }), 409);
+      ok2xx("driver delivered", await api("PATCH", `/orders/${flow}/status`, { token: T.driver, body: { status: "delivered" } }), b => b.status === "delivered");
+      ok2xx("re-sending delivered is idempotent", await api("PATCH", `/orders/${flow}/status`, { token: T.driver, body: { status: "delivered" } }), b => b.status === "delivered");
+      expectStatus("delivered → preparing refused", await api("PATCH", `/orders/${flow}/status`, { token: T.driver, body: { status: "preparing" } }), 409);
+      expectStatus("delivered → cancelled refused", await api("PATCH", `/orders/${flow}/status`, { token: T.restaurant, body: { status: "cancelled" } }), 409);
+      expectStatus("rejecting a delivered order refused", await api("PATCH", `/restaurants/orders/${flow}/decision`, { token: T.restaurant, body: { decision: "cancelled" } }), 409);
+    }
+  }
+
   // Runs LAST — it permanently anonymizes customer3, which earlier suites use
   // for the admin ban round-trip. Deletion nulls PII, keeps order rows, wipes
   // tokens/favorites, and can never run twice.

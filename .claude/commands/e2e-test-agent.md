@@ -6,7 +6,7 @@ When triggered, you run the full end-to-end API suite that exercises every role
 (customer/OG, restaurant, driver, admin, super_admin, delivery_admin) and the
 core CRUD + lifecycle flows the three apps drive, against a fresh local backend.
 
-## What it covers (89 checks across 11 suites)
+## What it covers (139 checks across 16 suites)
 - **Health & Auth** — health, OTP request→verify (pilot devCode), guest login, refresh, profile get/update
 - **Customer / OG** — search, trending, menu, favorites CRUD, offers, reviews create/list
 - **Order lifecycle (delivery)** — customer create → restaurant accept/prep → driver assign → location/eta → picked_up → out_for_delivery → delivered
@@ -18,6 +18,10 @@ core CRUD + lifecycle flows the three apps drive, against a fresh local backend.
 - **Admin Reports (Financials)** — all 8 registers + Refund Statement (JSON + CSV)
 - **Delivery Admin** — drivers, orders, assign, incentives
 - **RBAC negatives** — 401 unauth, 403 wrong-role on admin/reports/offers
+- **Regression guards (2026-09-29)** — restaurant Reject refunds a prepaid order + records
+  cancellation metadata; cross-tenant reads of `/restaurants/:id/orders|earnings` are 403 while
+  owner/admin access still works; order status transitions are enforced (no `delivered` without
+  pickup, terminal states final, driver cannot cancel via `/status`, in-flight re-assign refused)
 
 The harness lives in `backend/scripts/e2e/` (`run.ts`, `framework.ts`, `seeds.ts`).
 It drives the backend over HTTP exactly as the apps do; role tokens are minted

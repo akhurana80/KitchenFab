@@ -15,6 +15,7 @@ import {
 import { resolveCharges } from "../services/charge-config.service";
 import { getRestaurantPayoutStatuses } from "../services/payout.service";
 import { serviceAreaClause } from "../services/service-area";
+import { createRefundForPaidOrder } from "../services/payment.service";
 
 export const restaurantRoutes = Router();
 
@@ -711,6 +712,30 @@ restaurantRoutes.get("/mine", async (req, res, next) => {
 // ── Restaurant-owned drivers (Model 1) ──────────────────────────────────────
 // A driver becomes active only when BOTH gates pass: the owner vouches
 // (owner_approved) AND the platform verifies Aadhaar KYC (approval_status).
+/**
+ * Enforce that the caller owns the restaurant named in :restaurantId (admins
+ * bypass). Returns false and sends the response when it does not hold.
+ *
+ * The role guard on this router only proves the caller is *a* restaurant — not
+ * that it is *this* restaurant. Routes that read another tenant's data must
+ * call this, or the path param alone decides what you can see: a restaurant
+ * token could read any restaurant's orders, including customer names, phone
+ * numbers and delivery addresses. Mirrors financeConfigFor()'s check, which
+ * already gates the /finance routes correctly.
+ */
+async function assertOwnsRestaurant(req: Request, res: Response, restaurantId: string): Promise<boolean> {
+  if (["admin", "super_admin"].includes(req.user!.role)) return true;
+  const owned = await query<{ id: string }>(
+    "select id from restaurants where id = $1 and owner_id = $2",
+    [restaurantId, req.user!.id]
+  );
+  if (!owned.rows[0]) {
+    res.status(403).json({ error: "Not your restaurant" });
+    return false;
+  }
+  return true;
+}
+
 async function ownerRestaurantId(userId: string): Promise<string | null> {
   const r = await query<{ id: string }>(
     "select id from restaurants where owner_id = $1 order by is_active desc, updated_at desc limit 1",
@@ -1054,6 +1079,7 @@ restaurantRoutes.delete("/menu/:itemId", async (req, res, next) => {
 
 restaurantRoutes.get("/:restaurantId/orders", async (req, res, next) => {
   try {
+    if (!(await assertOwnsRestaurant(req, res, String(req.params.restaurantId)))) return;
     const isHistory = req.query.history === "true";
     const page  = Math.max(1, Number(req.query.page) || 1);
     const limit = isHistory ? Math.min(100, Math.max(1, Number(req.query.limit) || 50)) : 100;
@@ -1098,9 +1124,41 @@ restaurantRoutes.get("/:restaurantId/orders", async (req, res, next) => {
 restaurantRoutes.patch("/orders/:orderId/decision", async (req, res, next) => {
   try {
     const body = z.object({
-      decision: z.enum(["accepted", "cancelled"])
+      decision: z.enum(["accepted", "cancelled"]),
+      reason: z.string().min(3).max(300).optional()
     }).parse(req.body);
 
+    // Load the order under the same ownership predicate the update uses, so we
+    // can (a) 404 instead of silently no-op'ing, and (b) refuse decisions that
+    // do not make sense for the order's current state. Previously this endpoint
+    // accepted any decision from any state — it would "cancel" an order that
+    // was already delivered — and when the ownership predicate matched nothing
+    // it still wrote a status-history row and returned 200 with an empty body.
+    const existing = await query<{ id: string; status: string; customer_id: string | null }>(
+      `select o.id, o.status::text as status, o.customer_id
+         from orders o
+        where o.id = $1
+          and (o.restaurant_id in (select id from restaurants where owner_id = $2)
+               or $3 in ('admin', 'super_admin'))`,
+      [req.params.orderId, req.user!.id, req.user!.role]
+    );
+    const order = existing.rows[0];
+    if (!order) return res.status(404).json({ error: "Order not found, or not your restaurant" });
+
+    // Idempotent retry (the apps send an idempotency key and may re-send).
+    if (order.status === body.decision) return res.json(order);
+
+    if (body.decision === "accepted" && order.status !== "created") {
+      return res.status(409).json({ error: `Only a new order can be accepted (order is ${order.status})` });
+    }
+    // Mirrors canCancelOrder()'s policy on the /orders/:id/cancel path: no
+    // cancellation once the food is with a driver or the order is finished.
+    const CANCELLABLE = ["created", "accepted", "preparing", "ready", "on_the_way"];
+    if (body.decision === "cancelled" && !CANCELLABLE.includes(order.status)) {
+      return res.status(409).json({ error: `Order cannot be cancelled once it is ${order.status}` });
+    }
+
+    const cancelReason = body.reason ?? "Restaurant declined the order";
     const result = await query(
       `update orders
        set status = $1::order_status,
@@ -1108,18 +1166,33 @@ restaurantRoutes.patch("/orders/:orderId/decision", async (req, res, next) => {
              when $1::text = 'accepted' then coalesce(estimated_delivery_at, now() + interval '45 minutes')
              else estimated_delivery_at
            end,
+           cancellation_reason = case when $1::text = 'cancelled' then $5::text else cancellation_reason end,
+           cancelled_by         = case when $1::text = 'cancelled' then $3::uuid else cancelled_by end,
+           cancelled_at         = case when $1::text = 'cancelled' then now() else cancelled_at end,
            updated_at = now()
        where id = $2
          and (restaurant_id in (select id from restaurants where owner_id = $3)
               or $4 in ('admin', 'super_admin'))
        returning *`,
-      [body.decision, req.params.orderId, req.user!.id, req.user!.role]
+      [body.decision, req.params.orderId, req.user!.id, req.user!.role, cancelReason]
     );
+    if (!result.rows[0]) return res.status(404).json({ error: "Order not found, or not your restaurant" });
+
     await query(
       `insert into order_status_history (order_id, status, changed_by, note)
        values ($1, $2::order_status, $3, $4)`,
-      [req.params.orderId, body.decision, req.user!.id, `Restaurant ${body.decision} order`]
+      [req.params.orderId, body.decision, req.user!.id,
+       body.decision === "cancelled" ? `Restaurant cancelled order: ${cancelReason}` : `Restaurant ${body.decision} order`]
     );
+
+    // Refund a prepaid order the restaurant just rejected. This endpoint is what
+    // KREW's Reject button calls, and it never refunded — a customer who paid
+    // online simply lost the money. Called after the update commits, for the
+    // same deadlock reason documented on the /orders/:id/cancel path.
+    if (body.decision === "cancelled") {
+      await createRefundForPaidOrder(String(req.params.orderId), cancelReason);
+    }
+
     emitOrderUpdate(req.params.orderId, result.rows[0]);
 
     if (result.rows[0]?.customer_id) {
@@ -1203,6 +1276,7 @@ restaurantRoutes.post("/orders/:orderId/serve", async (req, res, next) => {
 
 restaurantRoutes.get("/:restaurantId/earnings", async (req, res, next) => {
   try {
+    if (!(await assertOwnsRestaurant(req, res, String(req.params.restaurantId)))) return;
     const result = await query(
       `select count(*) as orders,
               coalesce(sum(total_paise), 0) as gross_paise,
